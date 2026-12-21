@@ -1,0 +1,6 @@
+# Cloudflare Pages configuration (used by `wrangler pages deploy`).
+# Contains no secrets. Git-connected deployments use the dashboard settings:
+#   Build command: npm run build    Build output directory: dist
+name = "motionstudio"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"

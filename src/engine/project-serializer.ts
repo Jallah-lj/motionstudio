@@ -1,0 +1,85 @@
+import type { z } from 'zod'
+import { projectSchema } from './project-schema'
+import { CURRENT_SCHEMA_VERSION } from './types'
+import type { Project } from './types'
+import { normalizeZIndices } from './layer-operations'
+
+export type DeserializeResult = { ok: true; project: Project } | { ok: false; error: string }
+
+/** Hard cap on serialized size to avoid parsing absurd payloads. */
+export const MAX_SERIALIZED_BYTES = 10 * 1024 * 1024
+
+/**
+ * Migrations keyed by the version they upgrade *from*. Each receives untrusted
+ * data of that version and returns data of the next version. Validation runs
+ * only after all migrations so each step can stay simple.
+ */
+const MIGRATIONS: Record<number, (data: Record<string, unknown>) => Record<string, unknown>> = {}
+
+export function serializeProject(project: Project): string {
+  return JSON.stringify(project)
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function migrateProjectData(data: unknown): { ok: true; data: unknown } | { ok: false; error: string } {
+  if (!isRecord(data)) return { ok: false, error: 'Project data must be a JSON object.' }
+  let version = data.schemaVersion
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+    return { ok: false, error: 'Project data has no valid schemaVersion.' }
+  }
+  if (version > CURRENT_SCHEMA_VERSION) {
+    return {
+      ok: false,
+      error: `Project was saved by a newer version of MotionStudio (schema ${version}). Please update the app.`,
+    }
+  }
+  let current: Record<string, unknown> = data
+  while (version < CURRENT_SCHEMA_VERSION) {
+    const migrate = MIGRATIONS[version]
+    if (!migrate) return { ok: false, error: `No migration available from schema ${version}.` }
+    current = migrate(current)
+    version += 1
+  }
+  return { ok: true, data: current }
+}
+
+function formatZodError(error: z.ZodError): string {
+  const first = error.issues.slice(0, 3).map((issue) => {
+    const path = issue.path.length > 0 ? issue.path.join('.') : '(root)'
+    return `${path}: ${issue.message}`
+  })
+  const more = error.issues.length > 3 ? ` (+${error.issues.length - 3} more)` : ''
+  return `Invalid project data. ${first.join('; ')}${more}`
+}
+
+/** Validates already-parsed data (e.g. from a store) and returns a normalized project. */
+export function parseProjectData(data: unknown): DeserializeResult {
+  const migrated = migrateProjectData(data)
+  if (!migrated.ok) return migrated
+  const result = projectSchema.safeParse(migrated.data)
+  if (!result.success) return { ok: false, error: formatZodError(result.error) }
+  const project = result.data
+  return {
+    ok: true,
+    project: { ...project, scenes: project.scenes.map((scene) => ({ ...scene, layers: normalizeZIndices(scene.layers) })) },
+  }
+}
+
+/**
+ * Parses untrusted JSON text into a validated Project. Never throws.
+ * The JSON is only parsed (never evaluated) and every field is schema-checked.
+ */
+export function deserializeProject(json: string): DeserializeResult {
+  if (typeof json !== 'string' || json.length === 0) return { ok: false, error: 'Project data is empty.' }
+  if (json.length > MAX_SERIALIZED_BYTES) return { ok: false, error: 'Project data is too large.' }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(json)
+  } catch {
+    return { ok: false, error: 'Project data is not valid JSON.' }
+  }
+  return parseProjectData(parsed)
+}
