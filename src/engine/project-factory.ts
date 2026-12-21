@@ -1,6 +1,6 @@
 import { createId } from '../utils/id'
 import { CURRENT_SCHEMA_VERSION } from './types'
-import type { CircleLayer, Layer, LayerType, Project, RectangleLayer, Scene, TextLayer } from './types'
+import type { CircleLayer, ImageAsset, ImageLayer, Layer, Project, RectangleLayer, Scene, ShapeLayerType, TextLayer } from './types'
 
 export const DEFAULT_PROJECT_SETTINGS = {
   name: 'Untitled Project',
@@ -11,13 +11,13 @@ export const DEFAULT_PROJECT_SETTINGS = {
   background: '#ffffff',
 } as const
 
-export const DEFAULT_FILLS: Record<LayerType, string> = {
+export const DEFAULT_FILLS: Record<ShapeLayerType, string> = {
   rectangle: '#4c8dff',
   circle: '#ff7a59',
   text: '#1f2330',
 }
 
-export const DEFAULT_SIZES: Record<LayerType, { width: number; height: number }> = {
+export const DEFAULT_SIZES: Record<ShapeLayerType, { width: number; height: number }> = {
   rectangle: { width: 240, height: 140 },
   circle: { width: 160, height: 160 },
   text: { width: 360, height: 60 },
@@ -51,6 +51,7 @@ export function createProject(options: CreateProjectOptions = {}): Project {
     scenes: [
       createScene('Scene 1', options.durationFrames ?? DEFAULT_PROJECT_SETTINGS.durationFrames, options.background ?? DEFAULT_PROJECT_SETTINGS.background),
     ],
+    assets: [],
   }
 }
 
@@ -64,22 +65,13 @@ export interface CreateLayerOptions {
 }
 
 /** Builds a new layer of the given type with sensible defaults. zIndex is assigned by addLayer. */
-export function createLayer(type: LayerType, options: CreateLayerOptions): Layer {
+export function createLayer(type: ShapeLayerType, options: CreateLayerOptions): Layer {
   const size = DEFAULT_SIZES[type]
   const base = {
-    id: createId(),
-    name: options.name,
-    x: options.x,
-    y: options.y,
+    ...baseLayerFields(options),
+    fill: options.fill ?? DEFAULT_FILLS[type],
     width: Math.max(1, options.width ?? size.width),
     height: Math.max(1, options.height ?? size.height),
-    rotation: 0,
-    opacity: 1,
-    fill: options.fill ?? DEFAULT_FILLS[type],
-    visible: true,
-    locked: false,
-    zIndex: 0,
-    animation: { tracks: {} },
   }
   switch (type) {
     case 'rectangle':
@@ -96,5 +88,32 @@ export function createLayer(type: LayerType, options: CreateLayerOptions): Layer
         fontStyle: 'normal',
         align: 'left',
       } satisfies TextLayer
+  }
+}
+
+function baseLayerFields(options: CreateLayerOptions) {
+  return {
+    id: createId(),
+    name: options.name,
+    x: options.x,
+    y: options.y,
+    rotation: 0,
+    opacity: 1,
+    visible: true,
+    locked: false,
+    zIndex: 0,
+    animation: { tracks: {} },
+  }
+}
+
+/** Builds an image layer showing `asset`, sized to `width`/`height` (defaults to the asset's pixel size). */
+export function createImageLayer(asset: ImageAsset, options: CreateLayerOptions): ImageLayer {
+  return {
+    ...baseLayerFields(options),
+    type: 'image',
+    assetId: asset.id,
+    fill: '#808080',
+    width: Math.max(1, options.width ?? asset.width),
+    height: Math.max(1, options.height ?? asset.height),
   }
 }

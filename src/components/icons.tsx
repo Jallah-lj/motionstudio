@@ -159,6 +159,33 @@ export const Icons = {
       <path d="M10 2.5v11" />
     </Icon>
   ),
+  Magnet: (p: IconProps) => (
+    <Icon {...p}>
+      <path d="M3.5 3v5a4.5 4.5 0 0 0 9 0V3h-3v5a1.5 1.5 0 0 1-3 0V3z" />
+      <path d="M3.5 5.5h3M9.5 5.5h3" />
+    </Icon>
+  ),
+  Diamond: (p: IconProps) => (
+    <Icon {...p}>
+      <path d="M8 2.5 13.5 8 8 13.5 2.5 8z" />
+    </Icon>
+  ),
+  DiamondFilled: (p: IconProps) => (
+    <Icon {...p}>
+      <path d="M8 2.5 13.5 8 8 13.5 2.5 8z" fill="currentColor" />
+    </Icon>
+  ),
+  Duplicate: (p: IconProps) => (
+    <Icon {...p}>
+      <rect x="5.5" y="5.5" width="8" height="8" rx="1" />
+      <path d="M10.5 3.5v-1h-8v8h1" />
+    </Icon>
+  ),
+  ChevronRight: (p: IconProps) => (
+    <Icon {...p}>
+      <path d="m6 4 4 4-4 4" />
+    </Icon>
+  ),
   Close: (p: IconProps) => (
     <Icon {...p}>
       <path d="m4 4 8 8M12 4l-8 8" />

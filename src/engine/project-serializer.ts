@@ -14,7 +14,10 @@ export const MAX_SERIALIZED_BYTES = 10 * 1024 * 1024
  * data of that version and returns data of the next version. Validation runs
  * only after all migrations so each step can stay simple.
  */
-const MIGRATIONS: Record<number, (data: Record<string, unknown>) => Record<string, unknown>> = {}
+const MIGRATIONS: Record<number, (data: Record<string, unknown>) => Record<string, unknown>> = {
+  /** v1 → v2: introduces the project-level asset library (image layers). */
+  1: (data) => ({ ...data, schemaVersion: 2, assets: [] }),
+}
 
 export function serializeProject(project: Project): string {
   return JSON.stringify(project)

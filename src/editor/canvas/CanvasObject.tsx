@@ -1,9 +1,13 @@
 import { memo, useCallback, useLayoutEffect, useRef } from 'react'
 import type Konva from 'konva'
-import { Ellipse, Rect, Text } from 'react-konva'
-import type { Layer } from '../../engine/types'
+import { Ellipse, Image as KonvaImage, Rect, Text } from 'react-konva'
+import type { ImageLayer, Layer } from '../../engine/types'
+import { useImageElement } from '../../hooks/useImageElement'
 
 export interface CanvasObjectProps {
+  /** Data URL of the image asset, for image layers. */
+  imageSrc?: string
+  onDragMove?: (id: string, node: Konva.Node, event: Konva.KonvaEventObject<DragEvent>) => void
   /** Layer already resolved for the current frame. */
   layer: Layer
   /** Whether the object reacts to pointer input (select tool, not locked, not previewing). */
@@ -31,6 +35,8 @@ function CanvasObjectComponent({
   onHover,
   onDoubleClick,
   onTextMeasured,
+  imageSrc,
+  onDragMove,
 }: CanvasObjectProps) {
   const nodeRef = useRef<Konva.Node | null>(null)
   const ref = useCallback(
@@ -65,6 +71,7 @@ function CanvasObjectComponent({
     onMouseDown: (event: Konva.KonvaEventObject<MouseEvent>) => onPointerDown(layer.id, event),
     onTouchStart: (event: Konva.KonvaEventObject<TouchEvent>) => onPointerDown(layer.id, event),
     onDragEnd: () => onDragEnd(layer.id),
+    onDragMove: (event: Konva.KonvaEventObject<DragEvent>) => onDragMove?.(layer.id, event.target, event),
     onMouseEnter: () => onHover(layer.id),
     onMouseLeave: () => onHover(null),
     onDblClick: () => onDoubleClick(layer),
@@ -99,7 +106,20 @@ function CanvasObjectComponent({
           lineHeight={1.2}
         />
       )
+    case 'image':
+      return <ImageObject common={common} layer={layer} src={imageSrc} />
   }
+}
+
+type CommonProps = Record<string, unknown> & { ref: (node: Konva.Node | null) => void }
+
+/** Image layers show a neutral placeholder until the bitmap is decoded (or if it is missing). */
+function ImageObject({ common, layer, src }: { common: CommonProps; layer: ImageLayer; src?: string }) {
+  const image = useImageElement(src)
+  if (!image) {
+    return <Rect {...common} width={layer.width} height={layer.height} fill="#d5d8de" stroke="#9aa0ab" strokeWidth={1} dash={[6, 4]} />
+  }
+  return <KonvaImage {...common} image={image} width={layer.width} height={layer.height} fill={undefined} />
 }
 
 export const CanvasObject = memo(CanvasObjectComponent)

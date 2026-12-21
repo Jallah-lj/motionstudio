@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { ANIMATABLE_PROPERTIES, CURRENT_SCHEMA_VERSION, EASINGS, LIMITS } from './types'
-import type { KeyframeTracks, Layer, Project, ProjectSummary } from './types'
+import { ANIMATABLE_PROPERTIES, CURRENT_SCHEMA_VERSION, EASINGS, IMAGE_MIME_TYPES, LIMITS } from './types'
+import type { ImageAsset, KeyframeTracks, Layer, Project, ProjectSummary } from './types'
 
 /**
  * Runtime validation for anything that crosses a trust boundary
@@ -60,7 +60,22 @@ export const layerSchema: z.ZodType<Layer> = z.discriminatedUnion('type', [
     fontStyle: z.enum(['normal', 'bold', 'italic', 'italic bold']),
     align: z.enum(['left', 'center', 'right']),
   }),
+  z.object({ ...baseLayerShape, type: z.literal('image'), assetId: id }),
 ])
+
+/** Only base64 PNG/JPEG/WebP data URLs: no SVG (scriptable), no remote URLs. */
+const IMAGE_DATA_URL = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/
+
+export const imageAssetSchema: z.ZodType<ImageAsset> = z
+  .object({
+    id,
+    name,
+    mimeType: z.enum(IMAGE_MIME_TYPES),
+    width: z.number().int().min(1).max(LIMITS.maxImageDimension),
+    height: z.number().int().min(1).max(LIMITS.maxImageDimension),
+    dataUrl: z.string().max(LIMITS.maxAssetDataUrlLength).regex(IMAGE_DATA_URL, 'Expected a base64 PNG, JPEG or WebP data URL'),
+  })
+  .refine((asset) => asset.dataUrl.startsWith(`data:${asset.mimeType};`), { message: 'Data URL does not match mimeType', path: ['dataUrl'] })
 
 export const sceneSchema = z.object({
   id,
@@ -81,8 +96,11 @@ export const projectSchema: z.ZodType<Project> = z
     createdAt: isoDate,
     updatedAt: isoDate,
     scenes: z.array(sceneSchema).min(1).max(LIMITS.scenesPerProject),
+    assets: z.array(imageAssetSchema).max(LIMITS.assetsPerProject),
   })
   .superRefine((project, ctx) => {
+    const assetIds = new Set(project.assets.map((asset) => asset.id))
+    if (assetIds.size !== project.assets.length) ctx.addIssue({ code: 'custom', message: 'Duplicate asset id', path: ['assets'] })
     project.scenes.forEach((scene, sceneIndex) => {
       const seen = new Set<string>()
       scene.layers.forEach((layer, layerIndex) => {
@@ -94,6 +112,13 @@ export const projectSchema: z.ZodType<Project> = z
           })
         }
         seen.add(layer.id)
+        if (layer.type === 'image' && !assetIds.has(layer.assetId)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: `Image layer references missing asset "${layer.assetId}"`,
+            path: ['scenes', sceneIndex, 'layers', layerIndex, 'assetId'],
+          })
+        }
       })
     })
   })

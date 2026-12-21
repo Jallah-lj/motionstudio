@@ -52,11 +52,3 @@
   margin: 4px 0;
   background: var(--color-border);
 }
-
-.soon {
-  position: absolute;
-  bottom: -1px;
-  font-size: 8px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}

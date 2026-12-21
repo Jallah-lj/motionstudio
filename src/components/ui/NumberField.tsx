@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { roundTo } from '../../utils/math'
+import { Icons } from '../icons'
 import styles from './fields.module.css'
 
 export interface NumberFieldProps {
@@ -15,13 +16,15 @@ export interface NumberFieldProps {
   decimals?: number
   disabled?: boolean
   testId?: string
+  /** Keyframe toggle: 'none' (static), 'animated' (has keys, none here), 'key' (keyframe at playhead). */
+  keyframe?: { state: 'none' | 'animated' | 'key'; onToggle: () => void }
 }
 
 /**
  * Numeric input that keeps a local draft while typing and commits on Enter,
  * blur or arrow-key steps. Invalid text reverts to the last committed value.
  */
-export function NumberField({ label, value, onCommit, min, max, step = 1, suffix, decimals = 2, disabled, testId }: NumberFieldProps) {
+export function NumberField({ label, value, onCommit, min, max, step = 1, suffix, decimals = 2, disabled, testId, keyframe }: NumberFieldProps) {
   const id = useId()
   const display = String(roundTo(value, decimals))
   const [draft, setDraft] = useState<string | null>(null)
@@ -51,7 +54,7 @@ export function NumberField({ label, value, onCommit, min, max, step = 1, suffix
   }
 
   return (
-    <label className={styles.numberField} htmlFor={id} title={label}>
+    <label className={styles.numberField} htmlFor={id} title={label} data-animated={keyframe && keyframe.state !== 'none' ? true : undefined}>
       <span className={styles.numberLabel}>{label}</span>
       <input
         id={id}
@@ -70,6 +73,24 @@ export function NumberField({ label, value, onCommit, min, max, step = 1, suffix
         data-testid={testId}
       />
       {suffix && <span className={styles.numberSuffix}>{suffix}</span>}
+      {keyframe && (
+        <button
+          type="button"
+          className={styles.keyframeButton}
+          data-state={keyframe.state}
+          aria-label={keyframe.state === 'key' ? `Remove ${label} keyframe` : `Add ${label} keyframe`}
+          title={keyframe.state === 'key' ? 'Remove keyframe at playhead' : 'Add keyframe at playhead'}
+          aria-pressed={keyframe.state === 'key'}
+          disabled={disabled}
+          data-testid={testId ? `${testId}-keyframe` : undefined}
+          onClick={(event) => {
+            event.preventDefault()
+            keyframe.onToggle()
+          }}
+        >
+          {keyframe.state === 'key' ? <Icons.DiamondFilled /> : <Icons.Diamond />}
+        </button>
+      )}
     </label>
   )
 }

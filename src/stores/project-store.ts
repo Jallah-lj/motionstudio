@@ -9,10 +9,28 @@ import {
   updateLayers as updateLayersOp,
 } from '../engine/layer-operations'
 import type { LayerMove } from '../engine/layer-operations'
-import { createLayer, createProject } from '../engine/project-factory'
+import {
+  applyAnimatedPatch,
+  moveKeyframesInLayer,
+  removeKeyframesFromLayer,
+  setKeyframesEasingInLayer,
+  toggleKeyframe as toggleKeyframeOp,
+} from '../engine/keyframe-operations'
+import { createImageLayer, createLayer, createProject } from '../engine/project-factory'
 import type { CreateProjectOptions } from '../engine/project-factory'
 import { LIMITS } from '../engine/types'
-import type { Layer, LayerPatch, LayerType, Project, Scene } from '../engine/types'
+import type {
+  AnimatableProperty,
+  EasingName,
+  ImageAsset,
+  KeyframeRef,
+  Layer,
+  LayerPatch,
+  Project,
+  Scene,
+  ShapeLayerType,
+} from '../engine/types'
+import { createId } from '../utils/id'
 import { clamp } from '../utils/math'
 
 /**
@@ -25,6 +43,13 @@ import { clamp } from '../utils/math'
  */
 
 export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'error'
+
+export interface LayerBounds {
+  x: number
+  y: number
+  width?: number
+  height?: number
+}
 
 const HISTORY_LIMIT = 100
 /** Edits with the same coalesce key within this window merge into one undo step. */
@@ -58,12 +83,24 @@ export interface ProjectStoreState {
   updateActiveScene: (patch: Partial<Pick<Scene, 'name' | 'durationFrames' | 'background'>>) => void
 
   // ---- Layer slice ----
-  addLayer: (type: LayerType, bounds: { x: number; y: number; width?: number; height?: number }) => Layer
+  addLayer: (type: ShapeLayerType, bounds: LayerBounds) => Layer
+  addImageLayer: (asset: ImageAsset, bounds: LayerBounds) => Layer
+  /** Inserts copies of `layers` (fresh ids) above the current layers; returns the new ids. */
+  insertLayerCopies: (layers: readonly Layer[], assets: readonly ImageAsset[], offset: number) => string[]
   removeLayers: (ids: readonly string[]) => void
+  /** Static edit: always changes the base value, ignoring animation. */
   updateLayer: (id: string, patch: LayerPatch, options?: CommitOptions) => void
   updateLayers: (patches: ReadonlyMap<string, LayerPatch>) => void
+  /** User edit at the playhead: animated properties are keyframed at `frame`. */
+  editLayers: (patches: ReadonlyMap<string, LayerPatch>, frame: number, options?: CommitOptions) => void
   moveLayer: (id: string, move: LayerMove) => void
   moveLayerToIndex: (id: string, index: number) => void
+
+  // ---- Keyframe slice ----
+  toggleKeyframe: (layerId: string, property: AnimatableProperty, frame: number) => void
+  removeKeyframes: (refs: readonly KeyframeRef[], frame: number) => void
+  moveKeyframes: (refs: readonly KeyframeRef[], deltaFrames: number) => void
+  setKeyframesEasing: (refs: readonly KeyframeRef[], easing: EasingName) => void
 
   // ---- History slice ----
   undo: () => void
@@ -88,6 +125,32 @@ function replaceScene(project: Project, sceneId: string, update: (scene: Scene) 
     return next
   })
   return changed ? { ...project, scenes } : project
+}
+
+/** Drops assets no layer references any more, so deleted images free their storage. */
+function pruneAssets(project: Project): Project {
+  if (project.assets.length === 0) return project
+  const used = new Set<string>()
+  for (const scene of project.scenes) for (const layer of scene.layers) if (layer.type === 'image') used.add(layer.assetId)
+  const assets = project.assets.filter((asset) => used.has(asset.id))
+  return assets.length === project.assets.length ? project : { ...project, assets }
+}
+
+function groupRefsByLayer(refs: readonly KeyframeRef[]): Map<string, KeyframeRef[]> {
+  const byLayer = new Map<string, KeyframeRef[]>()
+  for (const ref of refs) byLayer.set(ref.layerId, [...(byLayer.get(ref.layerId) ?? []), ref])
+  return byLayer
+}
+
+/** Deep-copies a layer with new layer and keyframe ids. */
+function cloneLayerWithNewIds(layer: Layer, offset: number): Layer {
+  const tracks = Object.fromEntries(
+    Object.entries(layer.animation.tracks).map(([property, track]) => [
+      property,
+      track?.map((key) => ({ ...key, id: createId() })),
+    ]),
+  )
+  return { ...layer, id: createId(), x: layer.x + offset, y: layer.y + offset, animation: { tracks } }
 }
 
 const initialProject = createProject()
@@ -122,6 +185,31 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
         replaceScene(project, getActiveScene(project, activeSceneId).id, (scene) => {
           const layers = transform(scene.layers)
           return layers === scene.layers ? scene : { ...scene, layers }
+        }),
+      options,
+    )
+  }
+
+  /** Applies `transform` to the listed layers of the active scene. */
+  function commitPerLayer(
+    layerIds: Iterable<string>,
+    transform: (layer: Layer, scene: Scene) => Layer,
+    options?: CommitOptions,
+  ): void {
+    const ids = new Set(layerIds)
+    if (ids.size === 0) return
+    const { activeSceneId } = get()
+    commit(
+      (project) =>
+        replaceScene(project, getActiveScene(project, activeSceneId).id, (scene) => {
+          let changed = false
+          const layers = scene.layers.map((layer) => {
+            if (!ids.has(layer.id)) return layer
+            const next = transform(layer, scene)
+            if (next !== layer) changed = true
+            return next
+          })
+          return changed ? { ...scene, layers } : scene
         }),
       options,
     )
@@ -217,7 +305,90 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
       return selectLayers(get()).find((candidate) => candidate.id === layer.id) ?? layer
     },
 
-    removeLayers: (ids) => commitLayers((layers) => (ids.length === 0 ? layers : removeLayersOp(layers, ids))),
+    addImageLayer: (asset, bounds) => {
+      const { project, activeSceneId } = get()
+      const scene = getActiveScene(project, activeSceneId)
+      if (scene.layers.length >= LIMITS.layersPerScene) {
+        throw new Error(`A scene can contain at most ${LIMITS.layersPerScene} layers.`)
+      }
+      const hasAsset = project.assets.some((existing) => existing.id === asset.id)
+      if (!hasAsset && project.assets.length >= LIMITS.assetsPerProject) {
+        throw new Error(`A project can contain at most ${LIMITS.assetsPerProject} images.`)
+      }
+      const layer = createImageLayer(asset, { name: asset.name || nextLayerName(scene.layers, 'image'), ...bounds })
+      commit((current) => {
+        const withAsset = hasAsset ? current : { ...current, assets: [...current.assets, asset] }
+        return replaceScene(withAsset, getActiveScene(withAsset, activeSceneId).id, (target) => ({
+          ...target,
+          layers: addLayerOp(target.layers, layer),
+        }))
+      })
+      return selectLayers(get()).find((candidate) => candidate.id === layer.id) ?? layer
+    },
+
+    insertLayerCopies: (layers, assets, offset) => {
+      if (layers.length === 0) return []
+      const { project, activeSceneId } = get()
+      const scene = getActiveScene(project, activeSceneId)
+      if (scene.layers.length + layers.length > LIMITS.layersPerScene) {
+        throw new Error(`A scene can contain at most ${LIMITS.layersPerScene} layers.`)
+      }
+      // Keep stacking order of the copies, placing them above everything else.
+      const copies = [...layers].sort((a, b) => a.zIndex - b.zIndex).map((layer) => cloneLayerWithNewIds(layer, offset))
+      const knownAssets = new Set(project.assets.map((asset) => asset.id))
+      const neededAssetIds = new Set(copies.flatMap((layer) => (layer.type === 'image' ? [layer.assetId] : [])))
+      const newAssets = assets.filter((asset) => neededAssetIds.has(asset.id) && !knownAssets.has(asset.id))
+      const missing = [...neededAssetIds].some((assetId) => !knownAssets.has(assetId) && !newAssets.some((a) => a.id === assetId))
+      if (missing) throw new Error('The copied images are no longer available.')
+      if (project.assets.length + newAssets.length > LIMITS.assetsPerProject) {
+        throw new Error(`A project can contain at most ${LIMITS.assetsPerProject} images.`)
+      }
+      commit((current) => {
+        const withAssets = newAssets.length > 0 ? { ...current, assets: [...current.assets, ...newAssets] } : current
+        return replaceScene(withAssets, getActiveScene(withAssets, activeSceneId).id, (target) => ({
+          ...target,
+          layers: copies.reduce((acc, copy) => addLayerOp(acc, copy), target.layers),
+        }))
+      })
+      return copies.map((copy) => copy.id)
+    },
+
+    removeLayers: (ids) => {
+      if (ids.length === 0) return
+      const { activeSceneId } = get()
+      commit((project) =>
+        pruneAssets(
+          replaceScene(project, getActiveScene(project, activeSceneId).id, (scene) => {
+            const layers = removeLayersOp(scene.layers, ids)
+            return layers.length === scene.layers.length ? scene : { ...scene, layers }
+          }),
+        ),
+      )
+    },
+
+    editLayers: (patches, frame, options) =>
+      commitPerLayer(patches.keys(), (layer) => applyAnimatedPatch(layer, patches.get(layer.id) ?? {}, frame), options),
+
+    toggleKeyframe: (layerId, property, frame) =>
+      commitPerLayer([layerId], (layer) => toggleKeyframeOp(layer, property, frame)),
+
+    removeKeyframes: (refs, frame) => {
+      const byLayer = groupRefsByLayer(refs)
+      commitPerLayer(byLayer.keys(), (layer) => removeKeyframesFromLayer(layer, byLayer.get(layer.id) ?? [], frame))
+    },
+
+    moveKeyframes: (refs, deltaFrames) => {
+      const byLayer = groupRefsByLayer(refs)
+      commitPerLayer(byLayer.keys(), (layer, scene) =>
+        moveKeyframesInLayer(layer, byLayer.get(layer.id) ?? [], deltaFrames, scene.durationFrames - 1),
+      )
+    },
+
+    setKeyframesEasing: (refs, easing) => {
+      const byLayer = groupRefsByLayer(refs)
+      commitPerLayer(byLayer.keys(), (layer) => setKeyframesEasingInLayer(layer, byLayer.get(layer.id) ?? [], easing))
+    },
+
     updateLayer: (id, patch, options) => commitLayers((layers) => updateLayerOp(layers, id, patch), options),
     updateLayers: (patches) => commitLayers((layers) => updateLayersOp(layers, patches)),
     moveLayer: (id, move) => commitLayers((layers) => moveLayerOp(layers, id, move)),

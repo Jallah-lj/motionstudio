@@ -83,7 +83,7 @@
   position: sticky;
   top: 0;
   left: 0;
-  z-index: 4;
+  z-index: 7;
   display: flex;
   align-items: center;
   padding: 0 12px;
@@ -133,7 +133,8 @@
   pointer-events: none;
 }
 
-.rowContents {
+.rowContents,
+.rowGroup {
   display: contents;
 }
 
@@ -141,10 +142,11 @@
 .rowLabelEmpty {
   position: sticky;
   left: 0;
-  z-index: 2;
+  z-index: 6;
   display: flex;
   align-items: center;
-  padding: 0 12px;
+  gap: 2px;
+  padding: 0 8px 0 4px;
   overflow: hidden;
   background: var(--color-panel);
   border-right: 1px solid var(--color-border);
@@ -191,14 +193,100 @@
   opacity: 0.7;
 }
 
+.rowName {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.expander,
+.expanderSpacer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  color: var(--color-text-faint);
+}
+
+.expander:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.expander svg {
+  width: 12px;
+  height: 12px;
+  transition: transform 120ms ease;
+}
+
+.expander[data-expanded] svg {
+  transform: rotate(90deg);
+}
+
+.propertyLabel {
+  padding-left: 30px;
+  color: var(--color-text-faint);
+  font-size: 11px;
+}
+
+.propertyTrack {
+  background-color: rgba(255, 255, 255, 0.015);
+}
+
 .keyframe {
   position: absolute;
   top: 50%;
-  width: 8px;
-  height: 8px;
-  margin-left: -4px;
-  background: var(--color-text);
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  background: var(--color-panel);
+  border: 1.5px solid var(--color-keyframe);
   transform: translateY(-50%) rotate(45deg);
+  cursor: ew-resize;
+}
+
+.keyframe:hover {
+  background: rgba(255, 196, 0, 0.35);
+}
+
+.keyframe[data-selected] {
+  background: var(--color-keyframe);
+  box-shadow: 0 0 0 2px rgba(255, 196, 0, 0.25);
+}
+
+.keyTools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.keyCount {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.easingSelect {
+  height: 26px;
+  padding: 0 6px;
+  background: var(--color-input);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  outline: none;
+}
+
+.easingSelect:focus {
+  border-color: var(--color-accent);
 }
 
 .playhead {
@@ -208,6 +296,7 @@
   z-index: 5;
   width: 1px;
   background: var(--color-danger);
+  /* sits above tracks but below the sticky label column */
   pointer-events: none;
 }
 

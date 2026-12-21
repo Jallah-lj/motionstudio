@@ -1,4 +1,7 @@
+import { useRef } from 'react'
 import { TOOLS } from '../../editor/tools'
+import { IMAGE_ACCEPT_ATTRIBUTE } from '../../services/image-import'
+import { importAndPlaceImage } from '../../services/image-placement'
 import { useEditorStore } from '../../stores/editor-store'
 import { Icons } from '../icons'
 import styles from './LeftToolbar.module.css'
@@ -7,6 +10,7 @@ export function LeftToolbar() {
   const activeTool = useEditorStore((state) => state.activeTool)
   const setTool = useEditorStore((state) => state.setTool)
   const isPreviewing = useEditorStore((state) => state.isPreviewing)
+  const imageInputRef = useRef<HTMLInputElement>(null)
 
   return (
     <nav className={styles.toolbar} aria-label="Tools">
@@ -30,11 +34,30 @@ export function LeftToolbar() {
         ))}
       </div>
       <div className={styles.separator} />
-      {/* Image import arrives in Milestone 2; shown disabled so the layout is final. */}
-      <button type="button" className={styles.tool} disabled aria-label="Image (coming in Milestone 2)" title="Image — coming in Milestone 2" data-testid="tool-image">
+      <button
+        type="button"
+        className={styles.tool}
+        disabled={isPreviewing}
+        aria-label="Image"
+        title="Image (I) — import a PNG, JPEG, WebP or GIF; you can also drop files on the canvas"
+        data-testid="tool-image"
+        onClick={() => imageInputRef.current?.click()}
+      >
         <Icons.Image />
-        <span className={styles.soon}>soon</span>
       </button>
+      <input
+        ref={imageInputRef}
+        id="image-import-input"
+        type="file"
+        accept={IMAGE_ACCEPT_ATTRIBUTE}
+        hidden
+        data-testid="image-input"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file) void importAndPlaceImage(file)
+        }}
+      />
     </nav>
   )
 }

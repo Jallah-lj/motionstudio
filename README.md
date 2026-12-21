@@ -1,15 +1,15 @@
 # MotionStudio
 
-A browser-based animation editor. Milestone 1 delivers the editor foundation: a
+A browser-based animation editor. Milestone 1 delivered the editor foundation: a
 desktop-style workspace, an interactive Konva canvas, layer and property
-management, undo/redo, and local project persistence. The document model is
-already shaped for keyframe animation, cloud projects (Supabase) and a future
-Windows desktop build.
+management, undo/redo and local project persistence. Milestone 2 adds keyframe
+animation, image layers, copy/paste/duplicate and snapping. The document model
+is ready for cloud projects (Supabase) and a future Windows desktop build.
 
 > Note: the editor is 2D (Konva.js is a 2D canvas library). 3D would need a
 > different rendering engine (e.g. Three.js) and is not part of Milestone 1.
 
-## Features (Milestone 1)
+## Features
 
 - **Workspace**: top bar (project name, New, Save, Projects menu, save indicator, undo/redo, Preview), tool bar, canvas with zoom / fit-to-screen, properties + layers inspector, timeline with frame ruler, scrubbable playhead, layer rows and current-frame readout.
 - **Canvas** (react-konva): create rectangles, circles/ellipses and text by clicking or dragging; select (Shift/Ctrl for multi-select), drag, resize and rotate with the Konva Transformer; delete; nudge with the arrow keys. The canvas resolution is configurable (default 1280×720) and scales to fit the window.
@@ -17,12 +17,19 @@ Windows desktop build.
 - **Properties**: X/Y, width/height, rotation, opacity, fill colour, visibility, lock, corner radius, and text content/size/style/alignment. With nothing selected you get the project settings: resolution, background, fps and duration.
 - **Persistence**: debounced autosave to `localStorage`, a manual save (Ctrl+S), restore after refresh, recent projects, and JSON import/export. All stored and imported data is validated with Zod.
 - **Preview**: plays the timeline at the project fps with the editing overlays hidden and the canvas clipped to its bounds.
+- **Keyframe animation** (Milestone 2): click ◇ next to X, Y, W, H, rotation or opacity to animate that property. Once a property is animated, editing it at the playhead (in the panel, by dragging, resizing or nudging on the canvas) adds or updates a keyframe at that frame. The timeline shows keyframes per layer (expand a layer for per-property tracks). Click a keyframe to select it and jump to it, Shift-click to add to the selection, drag to retime, press Delete to remove, and pick an easing (linear, ease in/out/in-out, hold). Removing a property's last keyframe keeps the value it had at the playhead.
+- **Image layers** (Milestone 2): import PNG, JPEG, WebP or GIF with the Image tool (`I`) or by dropping a file on the canvas. Images are decoded and re-encoded in the browser (at most 2048 px), so only clean bitmap data is stored. Images live in a project asset library shared by duplicated layers, and unused images are removed when their layers are deleted.
+- **Editing** (Milestone 2): copy, cut, paste and duplicate layers, including their animation and images.
+- **Snapping** (Milestone 2): dragged objects snap to the canvas edges and centre and to other objects, with pink guides. Toggle it with the magnet button, or hold `Alt` while dragging to bypass it.
 
 ### Keyboard shortcuts
 
 | Action | Shortcut |
 | --- | --- |
 | Select / Rectangle / Circle / Text tool | `V` / `R` / `O` / `T` |
+| Import image | `I` |
+| Copy / Cut / Paste / Duplicate | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+D` |
+| Delete selected keyframes | `Delete` (when keyframes are selected) |
 | Delete selection | `Delete` / `Backspace` |
 | Undo / Redo | `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` |
 | Save | `Ctrl+S` |
@@ -51,11 +58,14 @@ src/
     properties/   PropertiesPanel
     tools/        Tool definitions (Selection, Rectangle, Circle, Text)
   engine/         Framework-free core: types, Zod schema, serializer and migrations,
-                  layer operations, project factory, keyframe interpolation
+                  layer operations, keyframe editing operations, project factory,
+                  keyframe interpolation
   stores/         Zustand stores: project (document, layers, history), selection, canvas (viewport), editor (UI)
   services/
     persistence/  ProjectRepository interface, localStorage implementation, autosave controller
     project-session.ts  Startup restore, new/open/import/export, manual save
+    clipboard.ts        In-app copy/cut/paste/duplicate
+    image-import.ts     Image validation and safe re-encoding; image-placement.ts adds them to the canvas
   hooks/          Keyboard shortcuts, playback clock, selection pruning
   styles/         Design tokens and global styles
   utils/          IDs (UUID v4), math, viewport math, formatting
@@ -67,9 +77,9 @@ tests/
 Key decisions:
 
 - **The engine is pure.** `src/engine` knows nothing about React, Konva or storage. Layer operations are immutable functions, so history and React rendering can rely on reference equality.
-- **Animation is separate from rendering.** The canvas draws `resolveLayerAtFrame(layer, frame)`. Every layer already has `animation.tracks` (per-property keyframes with easing), so Milestone 2 only needs editing UI for them.
+- **Animation is separate from rendering.** The canvas draws `resolveLayerAtFrame(layer, frame)`. Keyframe editing (`engine/keyframe-operations.ts`) is pure functions. Edits go through `editLayers(patches, frame)`, which keyframes animated properties and changes the rest directly.
 - **Persistence sits behind an interface.** Stores and UI call `services/project-session.ts`, which talks to a `ProjectRepository`. A Supabase repository can replace or wrap `LocalStorageProjectRepository` without touching the UI.
-- **Data is versioned.** Every project has `schemaVersion`. `project-serializer.ts` runs migrations before validation.
+- **Data is versioned.** Every project has `schemaVersion`. `project-serializer.ts` runs migrations before validation. v1 → v2 added the image asset library, and existing saved projects upgrade automatically.
 - **Undo/redo** keeps immutable project snapshots (up to 100). Rapid edits to one field are merged into a single step.
 
 ## Prerequisites
@@ -144,19 +154,22 @@ Milestone 1 needs **no environment variables**. See `.env.example` for the varia
 - Malformed `localStorage` data never crashes startup. It is moved to a `motionstudio.v1.recovery.*` key and the user is told.
 - All user text (layer names, text content, notifications) is rendered as React text or drawn on the canvas. The app has no `dangerouslySetInnerHTML`.
 - Colours and font families are validated with strict patterns so they can't smuggle CSS or URLs.
+- Images are accepted only as PNG, JPEG, WebP or GIF (never SVG). They are decoded with `createImageBitmap` and re-encoded on a canvas. Stored images must be base64 PNG/JPEG/WebP `data:` URLs that match their declared type, and every image layer must reference an existing asset.
 
 ## Current limitations
 
 - One scene per project in the UI. The data model already supports several.
-- Keyframes can't be created or edited in the UI yet. The model and the interpolation engine exist and are tested.
-- No image layers yet (the toolbar shows a disabled placeholder).
-- No snapping or alignment guides, marquee selection, grouping, copy/paste or duplicate.
-- Projects live only in this browser's `localStorage` (about 5 MB). Use **Projects → Export** for backups.
+- Objects rotate around their top-left corner, not their centre.
+- Only numeric properties can be animated. Colour and text keyframes, custom bezier easing curves and onion-skinning are not available yet.
+- Snapping works when dragging a single object, not a multi-selection or while resizing.
+- No grouping or marquee (drag-box) selection. The clipboard is in-app only, not shared with other apps.
+- Projects live only in this browser's `localStorage` (about 5 MB). Images count against that limit, so a few large images can fill it. Use **Projects → Export** for backups.
 - No video export.
 
 ## Roadmap
 
-- **Milestone 2: Animation.** Keyframe creation and editing on the timeline, easing curves, onion-skinning, image layers, copy/paste, grouping, snapping.
+- **Milestone 2: Animation** (done). Keyframe creation and editing, easing, image layers, copy/paste/duplicate, snapping.
+- **Milestone 2.5: Polish.** Centre-based rotation, grouping, marquee selection, colour keyframes, bezier easing editor, onion-skinning, assets in IndexedDB to lift the storage limit.
 - **Milestone 3: Cloud.** Supabase auth, cloud project storage through a `SupabaseProjectRepository`, sync and conflict handling, asset storage.
 - **Milestone 4: Export and sharing.** MP4/WebM/GIF rendering, share links, templates.
 - **Milestone 5: Desktop.** A Windows installer (Tauri or Electron) built from the same codebase, with native file access.

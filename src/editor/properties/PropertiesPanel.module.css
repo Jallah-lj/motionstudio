@@ -161,3 +161,20 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+
+.actionButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.actionButton:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}

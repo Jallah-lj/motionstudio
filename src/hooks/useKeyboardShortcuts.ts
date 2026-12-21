@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { findToolByShortcut } from '../editor/tools'
+import { resolveLayerAtFrame } from '../engine/animation'
 import type { LayerPatch } from '../engine/types'
+import { copySelection, cutSelection, duplicateSelection, pasteClipboard } from '../services/clipboard'
 import { saveNow } from '../services/project-session'
 import { useCanvasStore } from '../stores/canvas-store'
 import { useEditorStore } from '../stores/editor-store'
@@ -44,6 +46,14 @@ export function useKeyboardShortcuts(): void {
         project.redo()
         return
       }
+      if (mod && !editor.isPreviewing && (key === 'c' || key === 'x' || key === 'v' || key === 'd')) {
+        event.preventDefault()
+        if (key === 'c') copySelection()
+        else if (key === 'x') cutSelection()
+        else if (key === 'v') pasteClipboard()
+        else duplicateSelection()
+        return
+      }
       if (mod && key === 'a') {
         event.preventDefault()
         useSelectionStore.getState().setSelection(selectLayers(project).filter((layer) => !layer.locked).map((layer) => layer.id))
@@ -74,7 +84,14 @@ export function useKeyboardShortcuts(): void {
       }
       if (editor.isPreviewing) return
 
-      const selectedIds = useSelectionStore.getState().selectedIds
+      const { selectedIds, selectedKeyframes } = useSelectionStore.getState()
+      // Selected keyframes take priority: Delete removes them, not the layers.
+      if ((key === 'delete' || key === 'backspace') && selectedKeyframes.length > 0) {
+        event.preventDefault()
+        project.removeKeyframes(selectedKeyframes, editor.currentFrame)
+        useSelectionStore.getState().clearKeyframeSelection()
+        return
+      }
       if ((key === 'delete' || key === 'backspace') && selectedIds.length > 0) {
         event.preventDefault()
         project.removeLayers(selectedIds)
@@ -85,12 +102,18 @@ export function useKeyboardShortcuts(): void {
         const distance = event.shiftKey ? 10 : 1
         const dx = key === 'arrowleft' ? -distance : key === 'arrowright' ? distance : 0
         const dy = key === 'arrowup' ? -distance : key === 'arrowdown' ? distance : 0
-        const layers = selectLayers(project)
+        const frame = editor.currentFrame
         const patches = new Map<string, LayerPatch>()
-        for (const layer of layers) {
-          if (selectedIds.includes(layer.id) && !layer.locked) patches.set(layer.id, { x: layer.x + dx, y: layer.y + dy })
+        for (const layer of selectLayers(project)) {
+          if (!selectedIds.includes(layer.id) || layer.locked) continue
+          const resolved = resolveLayerAtFrame(layer, frame)
+          patches.set(layer.id, { x: resolved.x + dx, y: resolved.y + dy })
         }
-        project.updateLayers(patches)
+        project.editLayers(patches, frame, { coalesceKey: 'nudge' })
+        return
+      }
+      if (key === 'i' && !event.shiftKey) {
+        document.getElementById('image-import-input')?.click()
         return
       }
       const tool = findToolByShortcut(key)

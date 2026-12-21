@@ -12,10 +12,25 @@ export function ZoomControls({ scale }: { scale: number }) {
   const zoomBy = useCanvasStore((state) => state.zoomBy)
   const setZoom = useCanvasStore((state) => state.setZoom)
   const fitToScreen = useCanvasStore((state) => state.fitToScreen)
+  const snapEnabled = useCanvasStore((state) => state.snapEnabled)
+  const toggleSnap = useCanvasStore((state) => state.toggleSnap)
   const canvas = { width, height }
 
   return (
     <div className={styles.zoomControls} role="group" aria-label="Zoom">
+      <button
+        type="button"
+        className={styles.zoomButton}
+        data-active={snapEnabled || undefined}
+        aria-pressed={snapEnabled}
+        onClick={toggleSnap}
+        aria-label="Snapping"
+        title={`Snapping ${snapEnabled ? 'on' : 'off'} (hold Alt while dragging to bypass)`}
+        data-testid="snap-toggle"
+      >
+        <Icons.Magnet />
+      </button>
+      <span className={styles.zoomDivider} />
       <button type="button" className={styles.zoomButton} onClick={() => zoomBy(1 / ZOOM_STEP, canvas)} aria-label="Zoom out" title="Zoom out (Ctrl + -)">
         <Icons.Minus />
       </button>

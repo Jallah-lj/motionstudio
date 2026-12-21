@@ -6,7 +6,7 @@ test.describe('editor shell', () => {
     await openEditor(page)
     await expect(page.getByLabel('Project name')).toHaveValue('Untitled Project')
     for (const tool of ['select', 'rectangle', 'circle', 'text']) await expect(page.getByTestId(`tool-${tool}`)).toBeEnabled()
-    await expect(page.getByTestId('tool-image')).toBeDisabled()
+    await expect(page.getByTestId('tool-image')).toBeEnabled()
     await expect(page.getByTestId('canvas-container').locator('canvas').first()).toBeVisible()
     await expect(page.getByTestId('properties-panel')).toContainText('Resolution')
     await expect(page.getByTestId('timeline-ruler')).toBeVisible()

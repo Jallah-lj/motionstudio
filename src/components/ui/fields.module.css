@@ -122,3 +122,37 @@
   width: 24px;
   height: 24px;
 }
+
+.numberField[data-animated] {
+  border-color: rgba(255, 196, 0, 0.35);
+}
+
+.keyframeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: 2px;
+  border-radius: 4px;
+  color: var(--color-text-faint);
+}
+
+.keyframeButton svg {
+  width: 11px;
+  height: 11px;
+}
+
+.keyframeButton:hover:not(:disabled) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.keyframeButton[data-state='animated'] {
+  color: var(--color-keyframe);
+}
+
+.keyframeButton[data-state='key'] {
+  color: var(--color-keyframe);
+}

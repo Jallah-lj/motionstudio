@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useRef } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
-import { hasAnimation } from '../../engine/animation'
-import { ANIMATABLE_PROPERTIES } from '../../engine/types'
+import { listKeyframes } from '../../engine/keyframe-operations'
+import { EASINGS } from '../../engine/types'
+import type { AnimatableProperty, EasingName, KeyframeRef, Layer } from '../../engine/types'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
@@ -11,6 +12,28 @@ import { IconButton } from '../ui/IconButton'
 import styles from './BottomTimeline.module.css'
 
 export const PX_PER_FRAME = 8
+const LABEL_WIDTH = 168
+
+const PROPERTY_LABELS: Record<AnimatableProperty, string> = {
+  x: 'Position X',
+  y: 'Position Y',
+  width: 'Width',
+  height: 'Height',
+  rotation: 'Rotation',
+  opacity: 'Opacity',
+}
+
+const EASING_LABELS: Record<EasingName, string> = {
+  linear: 'Linear',
+  easeIn: 'Ease in',
+  easeOut: 'Ease out',
+  easeInOut: 'Ease in-out',
+  hold: 'Hold',
+}
+
+type TimelineKey = KeyframeRef & { frame: number; easing: EasingName }
+
+const refKey = (ref: KeyframeRef) => `${ref.layerId}:${ref.property}:${ref.keyframeId}`
 
 /** Picks a ruler label interval that keeps labels readable and their count bounded. */
 function labelStep(durationFrames: number): number {
@@ -18,21 +41,39 @@ function labelStep(durationFrames: number): number {
   return candidates.find((step) => durationFrames / step <= 400) ?? 10_000
 }
 
+interface KeyDrag {
+  pointerId: number
+  startX: number
+  /** Frame of the grabbed diamond when the drag began. */
+  startFrame: number
+  refs: KeyframeRef[]
+  delta: number
+  moved: boolean
+}
+
 /**
- * Timeline (Milestone 1): frame ruler, scrubbable playhead, one row per layer
- * and the current frame readout. Keyframe editing arrives in Milestone 2; rows
- * already render keyframe markers if a layer carries animation data.
+ * Timeline: frame ruler, scrubbable playhead, one row per layer with its
+ * keyframes (expand a layer to see per-property tracks). Keyframes can be
+ * selected (Shift/Ctrl to add), dragged in time, given an easing, or deleted.
  */
 export function BottomTimeline() {
   const scene = useProjectStore(selectActiveScene)
   const fps = useProjectStore((state) => state.project.fps)
+  const moveKeyframes = useProjectStore((state) => state.moveKeyframes)
+  const removeKeyframes = useProjectStore((state) => state.removeKeyframes)
+  const setKeyframesEasing = useProjectStore((state) => state.setKeyframesEasing)
   const currentFrame = useEditorStore((state) => state.currentFrame)
   const isPlaying = useEditorStore((state) => state.isPlaying)
   const setFrame = useEditorStore((state) => state.setFrame)
   const togglePlaying = useEditorStore((state) => state.togglePlaying)
   const selectedIds = useSelectionStore((state) => state.selectedIds)
+  const selectedKeyframes = useSelectionStore((state) => state.selectedKeyframes)
   const select = useSelectionStore((state) => state.select)
+  const selectKeyframes = useSelectionStore((state) => state.selectKeyframes)
+  const clearKeyframeSelection = useSelectionStore((state) => state.clearKeyframeSelection)
   const contentRef = useRef<HTMLDivElement>(null)
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+  const [drag, setDrag] = useState<KeyDrag | null>(null)
 
   const duration = scene.durationFrames
   const trackWidth = duration * PX_PER_FRAME
@@ -43,24 +84,99 @@ export function BottomTimeline() {
     for (let frame = 0; frame < duration; frame += step) result.push(frame)
     return result
   }, [duration, step])
+  const selectedKeySet = useMemo(() => new Set(selectedKeyframes.map(refKey)), [selectedKeyframes])
+  const draggingKeySet = useMemo(() => new Set(drag?.moved ? drag.refs.map(refKey) : []), [drag])
 
-  const frameFromPointer = useCallback(
-    (clientX: number) => {
-      const rect = contentRef.current?.getBoundingClientRect()
-      if (!rect) return 0
-      return Math.floor((clientX - rect.left) / PX_PER_FRAME)
-    },
-    [],
-  )
+  const allKeys = useMemo(() => {
+    const byRef = new Map<string, TimelineKey>()
+    for (const layer of scene.layers) for (const key of listKeyframes(layer)) byRef.set(refKey(key), key)
+    return byRef
+  }, [scene.layers])
+  const selectedEasings = new Set(selectedKeyframes.map((ref) => allKeys.get(refKey(ref))?.easing).filter(Boolean))
+  const sharedEasing = selectedEasings.size === 1 ? ([...selectedEasings][0] as EasingName) : ''
+
+  const frameFromPointer = useCallback((clientX: number) => {
+    const rect = contentRef.current?.getBoundingClientRect()
+    if (!rect) return 0
+    return Math.floor((clientX - rect.left) / PX_PER_FRAME)
+  }, [])
 
   const handleScrubStart = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)
+    if (!event.shiftKey) clearKeyframeSelection()
     setFrame(frameFromPointer(event.clientX), duration)
   }
   const handleScrubMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) setFrame(frameFromPointer(event.clientX), duration)
   }
+
+  // ---- Keyframe interaction ----
+
+  const handleKeyPointerDown = (event: ReactPointerEvent<HTMLButtonElement>, refs: KeyframeRef[], frame: number) => {
+    if (event.button !== 0) return
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const additive = event.shiftKey || event.ctrlKey || event.metaKey
+    const alreadySelected = refs.every((ref) => selectedKeySet.has(refKey(ref)))
+    if (additive) selectKeyframes(refs, { additive: true })
+    else if (!alreadySelected) selectKeyframes(refs)
+    setFrame(frame, duration)
+    // Drag the whole selection when grabbing a selected key, otherwise just this key.
+    const current = useSelectionStore.getState().selectedKeyframes
+    const dragRefs = additive || !alreadySelected ? (additive ? current : refs) : current
+    setDrag({ pointerId: event.pointerId, startX: event.clientX, startFrame: frame, refs: dragRefs, delta: 0, moved: false })
+  }
+
+  const handleKeyPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!drag || drag.pointerId !== event.pointerId) return
+    const delta = Math.round((event.clientX - drag.startX) / PX_PER_FRAME)
+    if (delta !== drag.delta || (!drag.moved && delta !== 0)) setDrag({ ...drag, delta, moved: drag.moved || delta !== 0 })
+  }
+
+  const handleKeyPointerUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!drag || drag.pointerId !== event.pointerId) return
+    setDrag(null)
+    if (drag.moved && drag.delta !== 0) {
+      moveKeyframes(drag.refs, drag.delta)
+      setFrame(drag.startFrame + drag.delta, duration)
+    }
+  }
+
+  const displayFrame = (key: TimelineKey) =>
+    draggingKeySet.has(refKey(key)) ? Math.min(Math.max(0, key.frame + (drag?.delta ?? 0)), duration - 1) : key.frame
+
+  const renderDiamond = (refs: TimelineKey[], frame: number, property: AnimatableProperty | 'summary', layer: Layer) => {
+    const selected = refs.every((ref) => selectedKeySet.has(refKey(ref)))
+    const label = property === 'summary' ? `${layer.name} keyframe at frame ${frame}` : `${PROPERTY_LABELS[property]} keyframe at frame ${frame}`
+    return (
+      <button
+        key={`${property}-${refs.map((ref) => ref.keyframeId).join('-')}`}
+        type="button"
+        className={styles.keyframe}
+        style={{ left: frame * PX_PER_FRAME + PX_PER_FRAME / 2 }}
+        data-selected={selected || undefined}
+        data-frame={frame}
+        data-property={property}
+        data-testid="keyframe"
+        aria-label={label}
+        aria-pressed={selected}
+        title={`${label}${refs.length === 1 ? ` · ${EASING_LABELS[refs[0].easing]}` : ''}`}
+        onPointerDown={(event) => handleKeyPointerDown(event, refs, frame)}
+        onPointerMove={handleKeyPointerMove}
+        onPointerUp={handleKeyPointerUp}
+        onPointerCancel={() => setDrag(null)}
+      />
+    )
+  }
+
+  const toggleExpanded = (id: string) =>
+    setExpanded((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
 
   return (
     <section className={styles.timeline} aria-label="Timeline">
@@ -82,12 +198,46 @@ export function BottomTimeline() {
           <span className={styles.timecode}>{formatTimecode(currentFrame, fps)}</span>
           <span className={styles.fps}>{fps} fps</span>
         </div>
-        <span className={styles.hint}>Keyframe animation arrives in Milestone 2</span>
+        {selectedKeyframes.length > 0 ? (
+          <div className={styles.keyTools} data-testid="keyframe-tools">
+            <span className={styles.keyCount}>
+              {selectedKeyframes.length} keyframe{selectedKeyframes.length === 1 ? '' : 's'}
+            </span>
+            <select
+              className={styles.easingSelect}
+              aria-label="Keyframe easing"
+              data-testid="keyframe-easing"
+              value={sharedEasing}
+              onChange={(event) => setKeyframesEasing(selectedKeyframes, event.target.value as EasingName)}
+            >
+              {sharedEasing === '' && (
+                <option value="" disabled>
+                  Mixed
+                </option>
+              )}
+              {EASINGS.map((easing) => (
+                <option key={easing} value={easing}>
+                  {EASING_LABELS[easing]}
+                </option>
+              ))}
+            </select>
+            <IconButton
+              label="Delete keyframes (Delete)"
+              icon={<Icons.Trash />}
+              onClick={() => {
+                removeKeyframes(selectedKeyframes, currentFrame)
+                clearKeyframeSelection()
+              }}
+            />
+          </div>
+        ) : (
+          <span className={styles.hint}>Click ◇ next to a property to animate it</span>
+        )}
       </header>
 
       <div className={styles.body}>
         <div className={styles.scroller}>
-          <div className={styles.grid} style={{ width: trackWidth + 168 }}>
+          <div className={styles.grid} style={{ width: trackWidth + LABEL_WIDTH }}>
             {/* Ruler row */}
             <div className={styles.cornerCell}>Layers</div>
             <div
@@ -115,26 +265,61 @@ export function BottomTimeline() {
               ))}
             </div>
 
-            {/* Layer rows */}
             {layers.map((layer) => {
               const selected = selectedIds.includes(layer.id)
+              const keys = listKeyframes(layer)
+              const isExpanded = expanded.has(layer.id) && keys.length > 0
+              // Summary diamonds: one per frame that holds any keyframe of this layer.
+              const byFrame = new Map<number, TimelineKey[]>()
+              for (const key of keys) {
+                const frame = displayFrame(key)
+                byFrame.set(frame, [...(byFrame.get(frame) ?? []), key])
+              }
+              const properties = [...new Set(keys.map((key) => key.property))]
               return (
-                <div key={layer.id} className={styles.rowContents} data-selected={selected || undefined} data-hidden={!layer.visible || undefined}>
-                  <button
-                    type="button"
-                    className={styles.rowLabel}
-                    onClick={(event) => select(layer.id, { additive: event.shiftKey || event.ctrlKey || event.metaKey })}
-                    data-testid="timeline-row"
-                  >
-                    {layer.name}
-                  </button>
-                  <div className={styles.track} style={{ width: trackWidth }} onPointerDown={handleScrubStart} onPointerMove={handleScrubMove}>
-                    <div className={styles.trackBar} style={{ background: layer.fill }} />
-                    {hasAnimation(layer) &&
-                      ANIMATABLE_PROPERTIES.flatMap((property) => layer.animation.tracks[property] ?? []).map((key) => (
-                        <span key={key.id} className={styles.keyframe} style={{ left: key.frame * PX_PER_FRAME }} />
-                      ))}
+                <div key={layer.id} className={styles.rowGroup}>
+                  <div className={styles.rowContents} data-selected={selected || undefined} data-hidden={!layer.visible || undefined}>
+                    <div className={styles.rowLabel}>
+                      {keys.length > 0 ? (
+                        <button
+                          type="button"
+                          className={styles.expander}
+                          data-expanded={isExpanded || undefined}
+                          aria-label={isExpanded ? `Collapse ${layer.name}` : `Expand ${layer.name}`}
+                          aria-expanded={isExpanded}
+                          onClick={() => toggleExpanded(layer.id)}
+                          data-testid="timeline-expand"
+                        >
+                          <Icons.ChevronRight />
+                        </button>
+                      ) : (
+                        <span className={styles.expanderSpacer} />
+                      )}
+                      <button
+                        type="button"
+                        className={styles.rowName}
+                        onClick={(event) => select(layer.id, { additive: event.shiftKey || event.ctrlKey || event.metaKey })}
+                        data-testid="timeline-row"
+                      >
+                        {layer.name}
+                      </button>
+                    </div>
+                    <div className={styles.track} style={{ width: trackWidth }} onPointerDown={handleScrubStart} onPointerMove={handleScrubMove}>
+                      <div className={styles.trackBar} style={{ background: layer.type === 'image' ? '#8b8f99' : layer.fill }} />
+                      {[...byFrame].map(([frame, refs]) => renderDiamond(refs, frame, 'summary', layer))}
+                    </div>
                   </div>
+                  {isExpanded &&
+                    properties.map((property) => (
+                      <div key={property} className={styles.rowContents} data-sub>
+                        <div className={`${styles.rowLabel} ${styles.propertyLabel}`}>{PROPERTY_LABELS[property]}</div>
+                        <div className={`${styles.track} ${styles.propertyTrack}`} style={{ width: trackWidth }} onPointerDown={handleScrubStart} onPointerMove={handleScrubMove}>
+                          {keys
+                            .filter((key) => key.property === property)
+                            .map((key) => renderDiamond([key], displayFrame(key), property, layer))}
+                        </div>
+                      </div>
+                    ))}
                 </div>
               )
             })}
@@ -145,7 +330,7 @@ export function BottomTimeline() {
               </div>
             )}
 
-            <div className={styles.playhead} style={{ left: 168 + currentFrame * PX_PER_FRAME }} data-testid="playhead">
+            <div className={styles.playhead} style={{ left: LABEL_WIDTH + currentFrame * PX_PER_FRAME + PX_PER_FRAME / 2 }} data-testid="playhead">
               <span className={styles.playheadHandle} />
             </div>
           </div>

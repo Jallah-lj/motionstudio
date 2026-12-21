@@ -133,7 +133,7 @@ export function moveLayerToIndex(layers: readonly Layer[], id: string, targetInd
   return ordered.map((layer, z) => (layer.zIndex === z ? layer : { ...layer, zIndex: z }))
 }
 
-const TYPE_LABELS: Record<LayerType, string> = { rectangle: 'Rectangle', circle: 'Circle', text: 'Text' }
+const TYPE_LABELS: Record<LayerType, string> = { rectangle: 'Rectangle', circle: 'Circle', text: 'Text', image: 'Image' }
 
 export function layerTypeLabel(type: LayerType): string {
   return TYPE_LABELS[type]

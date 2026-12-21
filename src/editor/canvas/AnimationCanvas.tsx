@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { DragEvent as ReactDragEvent } from 'react'
 import type Konva from 'konva'
-import { Group, Layer as KonvaLayer, Rect, Stage } from 'react-konva'
+import { Group, Layer as KonvaLayer, Line, Rect, Stage } from 'react-konva'
 import { resolveLayerAtFrame } from '../../engine/animation'
 import { DEFAULT_SIZES } from '../../engine/project-factory'
 import type { Layer, LayerPatch } from '../../engine/types'
@@ -8,7 +9,10 @@ import { getEffectiveScale, useCanvasStore } from '../../stores/canvas-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
+import { importAndPlaceImage } from '../../services/image-placement'
 import { roundTo } from '../../utils/math'
+import { computeSnap } from '../../utils/snapping'
+import type { Box, SnapGuide } from '../../utils/snapping'
 import { computeCanvasOrigin, screenToLogical } from '../../utils/viewport'
 import type { Point } from '../../utils/viewport'
 import { TOOLS_BY_ID } from '../tools'
@@ -42,10 +46,15 @@ export function AnimationCanvas() {
   const pendingDragIds = useRef(new Set<string>())
   const [draft, setDraft] = useState<Draft | null>(null)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
+  const [guides, setGuides] = useState<SnapGuide[]>([])
+  const contentGroupRef = useRef<Konva.Group>(null)
+  /** Boxes to snap against, captured once per drag. */
+  const snapTargets = useRef<Box[] | null>(null)
 
   const project = useProjectStore((state) => state.project)
   const scene = useProjectStore(selectActiveScene)
-  const updateLayers = useProjectStore((state) => state.updateLayers)
+  const editLayers = useProjectStore((state) => state.editLayers)
+  const assets = useProjectStore((state) => state.project.assets)
   const addLayer = useProjectStore((state) => state.addLayer)
 
   const selectedIds = useSelectionStore((state) => state.selectedIds)
@@ -67,6 +76,8 @@ export function AnimationCanvas() {
   const setViewport = useCanvasStore((state) => state.setViewport)
   const zoomBy = useCanvasStore((state) => state.zoomBy)
   const panBy = useCanvasStore((state) => state.panBy)
+  const snapEnabled = useCanvasStore((state) => state.snapEnabled)
+  const assetUrls = useMemo(() => new Map(assets.map((asset) => [asset.id, asset.dataUrl])), [assets])
 
   const canvasSize = useMemo(() => ({ width: project.width, height: project.height }), [project.width, project.height])
   const scale = getEffectiveScale({ fitMode, zoom, viewport }, canvasSize)
@@ -125,6 +136,8 @@ export function AnimationCanvas() {
       const alreadySelected = useSelectionStore.getState().selectedIds.includes(id)
       // Keep a multi-selection intact when starting to drag one of its members.
       if (additive || !alreadySelected) select(id, { additive })
+      // Editing while playing would fight the playhead; pause first.
+      if (useEditorStore.getState().isPlaying) useEditorStore.getState().setPlaying(false)
     },
     [select],
   )
@@ -135,6 +148,8 @@ export function AnimationCanvas() {
    */
   const handleObjectDragEnd = useCallback(
     (id: string) => {
+      snapTargets.current = null
+      setGuides([])
       pendingDragIds.current.add(id)
       if (pendingDragIds.current.size > 1) return
       queueMicrotask(() => {
@@ -144,10 +159,46 @@ export function AnimationCanvas() {
           if (node) patches.set(dragId, { x: roundTo(node.x()), y: roundTo(node.y()) })
         }
         pendingDragIds.current.clear()
-        updateLayers(patches)
+        editLayers(patches, useEditorStore.getState().currentFrame)
       })
     },
-    [updateLayers],
+    [editLayers],
+  )
+
+  /** Snaps a single dragged object to the canvas and other objects (hold Alt to bypass). */
+  const handleObjectDragMove = useCallback(
+    (id: string, node: Konva.Node, event: Konva.KonvaEventObject<DragEvent>) => {
+      const group = contentGroupRef.current
+      const multiple = useSelectionStore.getState().selectedIds.length > 1
+      if (!snapEnabled || !group || multiple || event.evt.altKey) {
+        if (guides.length > 0) setGuides([])
+        return
+      }
+      if (!snapTargets.current) {
+        const boxes: Box[] = [{ x: 0, y: 0, width: project.width, height: project.height }]
+        for (const [otherId, other] of nodesRef.current) {
+          if (otherId !== id && other.isVisible()) boxes.push(other.getClientRect({ relativeTo: group, skipShadow: true }))
+        }
+        snapTargets.current = boxes
+      }
+      const box = node.getClientRect({ relativeTo: group, skipShadow: true })
+      const result = computeSnap(box, snapTargets.current, 6 / scale)
+      if (result.dx !== 0 || result.dy !== 0) node.position({ x: node.x() + result.dx, y: node.y() + result.dy })
+      setGuides(result.guides)
+    },
+    [snapEnabled, project.width, project.height, scale, guides.length],
+  )
+
+  const handleFileDrop = useCallback(
+    (event: ReactDragEvent<HTMLDivElement>) => {
+      const file = [...event.dataTransfer.files].find((candidate) => candidate.type.startsWith('image/'))
+      if (!file || !editing) return
+      event.preventDefault()
+      const rect = event.currentTarget.getBoundingClientRect()
+      const point = screenToLogical({ x: event.clientX - rect.left, y: event.clientY - rect.top }, origin, scale)
+      void importAndPlaceImage(file, point)
+    },
+    [editing, origin, scale],
   )
 
   const handleTransformEnd = useCallback(
@@ -174,9 +225,9 @@ export function AnimationCanvas() {
         }
         patches.set(layer.id, patch)
       }
-      updateLayers(patches)
+      editLayers(patches, useEditorStore.getState().currentFrame)
     },
-    [layersById, updateLayers],
+    [layersById, editLayers],
   )
 
   const handleTextMeasured = useCallback(
@@ -290,7 +341,12 @@ export function AnimationCanvas() {
       data-scale={scale.toFixed(4)}
       data-origin-x={origin.x.toFixed(2)}
       data-origin-y={origin.y.toFixed(2)}
+      data-guides={guides.length}
       style={{ cursor: creationType ? 'crosshair' : 'default' }}
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes('Files')) event.preventDefault()
+      }}
+      onDrop={handleFileDrop}
     >
       <Stage
         width={viewport.width}
@@ -302,7 +358,7 @@ export function AnimationCanvas() {
         onWheel={handleWheel}
       >
         <KonvaLayer>
-          <Group x={origin.x} y={origin.y} scaleX={scale} scaleY={scale}>
+          <Group ref={contentGroupRef} x={origin.x} y={origin.y} scaleX={scale} scaleY={scale}>
             <Rect
               name="canvas-background"
               width={project.width}
@@ -331,6 +387,8 @@ export function AnimationCanvas() {
                   onHover={setHoveredId}
                   onDoubleClick={handleDoubleClick}
                   onTextMeasured={handleTextMeasured}
+                  onDragMove={handleObjectDragMove}
+                  imageSrc={layer.type === 'image' ? assetUrls.get(layer.assetId) : undefined}
                 />
               ))}
             </Group>
@@ -370,6 +428,20 @@ export function AnimationCanvas() {
                 listening={false}
               />
             )}
+            {guides.map((guide, index) => (
+              <Line
+                key={`guide-${index}`}
+                points={
+                  guide.orientation === 'vertical'
+                    ? [guide.position, guide.start, guide.position, guide.end]
+                    : [guide.start, guide.position, guide.end, guide.position]
+                }
+                stroke="#ff4d8d"
+                strokeWidth={outlineWidth}
+                listening={false}
+                name="snap-guide"
+              />
+            ))}
             {draftRect && (
               <Rect
                 {...draftRect}

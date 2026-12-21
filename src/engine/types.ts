@@ -7,9 +7,11 @@
  */
 
 /** Bump when the persisted shape changes; add a migration in project-serializer.ts. */
-export const CURRENT_SCHEMA_VERSION = 1
+export const CURRENT_SCHEMA_VERSION = 2
 
-export type LayerType = 'rectangle' | 'circle' | 'text'
+export type LayerType = 'rectangle' | 'circle' | 'text' | 'image'
+/** Layer types that the drawing tools create directly. */
+export type ShapeLayerType = Exclude<LayerType, 'image'>
 
 /** Numeric layer properties that the animation engine can interpolate. */
 export const ANIMATABLE_PROPERTIES = ['x', 'y', 'width', 'height', 'rotation', 'opacity'] as const
@@ -76,7 +78,36 @@ export interface TextLayer extends BaseLayer {
   align: TextAlign
 }
 
-export type Layer = RectangleLayer | CircleLayer | TextLayer
+/** A bitmap placed on the canvas. Pixels live in `Project.assets`, referenced by id. */
+export interface ImageLayer extends BaseLayer {
+  type: 'image'
+  assetId: string
+}
+
+export type Layer = RectangleLayer | CircleLayer | TextLayer | ImageLayer
+
+export const IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
+export type ImageMimeType = (typeof IMAGE_MIME_TYPES)[number]
+
+/**
+ * An imported image. Stored as a base64 data URL produced by our own
+ * re-encoder (never the raw uploaded bytes), so it is always a plain bitmap.
+ */
+export interface ImageAsset {
+  id: string
+  name: string
+  mimeType: ImageMimeType
+  width: number
+  height: number
+  dataUrl: string
+}
+
+/** Identifies one keyframe within a project scene. */
+export interface KeyframeRef {
+  layerId: string
+  property: AnimatableProperty
+  keyframeId: string
+}
 
 /** Editable fields common to all layers. */
 export type BaseLayerPatch = Partial<Omit<BaseLayer, 'id' | 'type' | 'animation'>>
@@ -105,6 +136,8 @@ export interface Project {
   createdAt: string
   updatedAt: string
   scenes: Scene[]
+  /** Shared media referenced by layers (images). */
+  assets: ImageAsset[]
 }
 
 export interface ProjectSummary {
@@ -129,4 +162,9 @@ export const LIMITS = {
   maxCoordinate: 1_000_000,
   minFontSize: 1,
   maxFontSize: 1000,
+  assetsPerProject: 200,
+  /** Max length of an encoded image data URL (~1.5 MB of image data). */
+  maxAssetDataUrlLength: 2_100_000,
+  maxImageDimension: 2048,
+  maxImportImageBytes: 15 * 1024 * 1024,
 } as const

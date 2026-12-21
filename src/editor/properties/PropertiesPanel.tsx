@@ -4,9 +4,12 @@ import { Icons } from '../../components/icons'
 import { ColorField } from '../../components/ui/ColorField'
 import { IconButton } from '../../components/ui/IconButton'
 import { NumberField } from '../../components/ui/NumberField'
+import { resolveLayerAtFrame } from '../../engine/animation'
+import { isPropertyAnimated, keyframeAtFrame } from '../../engine/keyframe-operations'
 import { layerTypeLabel } from '../../engine/layer-operations'
 import { LIMITS } from '../../engine/types'
-import type { Layer, LayerPatch, TextLayer } from '../../engine/types'
+import type { AnimatableProperty, Layer, LayerPatch, TextLayer } from '../../engine/types'
+import { duplicateSelection } from '../../services/clipboard'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, selectLayers, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
@@ -45,31 +48,52 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function LayerProperties({ layer }: { layer: Layer }) {
-  const updateLayer = useProjectStore((state) => state.updateLayer)
-  const update = (patch: LayerPatch, coalesceKey?: string) => updateLayer(layer.id, patch, { coalesceKey })
+  const editLayers = useProjectStore((state) => state.editLayers)
+  const toggleKeyframe = useProjectStore((state) => state.toggleKeyframe)
+  const removeLayers = useProjectStore((state) => state.removeLayers)
+  const frame = useEditorStore((state) => state.currentFrame)
+  const assets = useProjectStore((state) => state.project.assets)
+  // Fields show the layer as it appears at the playhead.
+  const shown = resolveLayerAtFrame(layer, frame)
+  const update = (patch: LayerPatch, coalesceKey?: string) => editLayers(new Map([[layer.id, patch]]), frame, { coalesceKey })
+  const keyframe = (property: AnimatableProperty) => ({
+    state: keyframeAtFrame(layer, property, frame) ? ('key' as const) : isPropertyAnimated(layer, property) ? ('animated' as const) : ('none' as const),
+    onToggle: () => toggleKeyframe(layer.id, property, frame),
+  })
   const max = LIMITS.maxCoordinate
+  const asset = layer.type === 'image' ? assets.find((candidate) => candidate.id === layer.assetId) : undefined
 
   return (
     <>
       <div className={styles.group}>
         <Row label="Position">
-          <NumberField label="X" value={layer.x} min={-max} max={max} onCommit={(x) => update({ x })} testId="prop-x" />
-          <NumberField label="Y" value={layer.y} min={-max} max={max} onCommit={(y) => update({ y })} testId="prop-y" />
+          <NumberField label="X" value={shown.x} min={-max} max={max} onCommit={(x) => update({ x })} testId="prop-x" keyframe={keyframe('x')} />
+          <NumberField label="Y" value={shown.y} min={-max} max={max} onCommit={(y) => update({ y })} testId="prop-y" keyframe={keyframe('y')} />
         </Row>
         <Row label="Size">
-          <NumberField label="W" value={layer.width} min={1} max={max} onCommit={(width) => update({ width })} testId="prop-width" />
+          <NumberField label="W" value={shown.width} min={1} max={max} onCommit={(width) => update({ width })} testId="prop-width" keyframe={keyframe('width')} />
           <NumberField
             label="H"
-            value={layer.height}
+            value={shown.height}
             min={1}
             max={max}
             disabled={layer.type === 'text'}
             onCommit={(height) => update({ height })}
             testId="prop-height"
+            keyframe={layer.type === 'text' ? undefined : keyframe('height')}
           />
         </Row>
         <Row label="Rotation">
-          <NumberField label="R" value={layer.rotation} suffix="°" min={-360} max={360} onCommit={(rotation) => update({ rotation })} testId="prop-rotation" />
+          <NumberField
+            label="R"
+            value={shown.rotation}
+            suffix="°"
+            min={-36000}
+            max={36000}
+            onCommit={(rotation) => update({ rotation })}
+            testId="prop-rotation"
+            keyframe={keyframe('rotation')}
+          />
           {layer.type === 'rectangle' ? (
             <NumberField
               label="◜"
@@ -93,23 +117,33 @@ function LayerProperties({ layer }: { layer: Layer }) {
             min={0}
             max={100}
             step={1}
-            value={Math.round(layer.opacity * 100)}
+            value={Math.round(shown.opacity * 100)}
             aria-label="Opacity slider"
             onChange={(event) => update({ opacity: Number(event.target.value) / 100 }, `opacity-${layer.id}`)}
           />
           <NumberField
             label="%"
-            value={Math.round(layer.opacity * 100)}
+            value={Math.round(shown.opacity * 100)}
             min={0}
             max={100}
             decimals={0}
             onCommit={(value) => update({ opacity: value / 100 })}
             testId="prop-opacity"
+            keyframe={keyframe('opacity')}
           />
         </Row>
-        <Row label="Fill">
-          <ColorField label="Fill colour" value={layer.fill} onCommit={(fill) => update({ fill }, `fill-${layer.id}`)} testId="prop-fill" />
-        </Row>
+        {layer.type === 'image' ? (
+          <Row label="Image">
+            <span className={styles.hint} data-testid="prop-image-info">
+              {asset ? `${asset.width} × ${asset.height} px` : 'Missing image'}
+            </span>
+            <span />
+          </Row>
+        ) : (
+          <Row label="Fill">
+            <ColorField label="Fill colour" value={layer.fill} onCommit={(fill) => update({ fill }, `fill-${layer.id}`)} testId="prop-fill" />
+          </Row>
+        )}
       </div>
 
       {layer.type === 'text' && <TextProperties layer={layer} onUpdate={update} />}
@@ -124,6 +158,14 @@ function LayerProperties({ layer }: { layer: Layer }) {
             <input type="checkbox" checked={layer.locked} onChange={(event) => update({ locked: event.target.checked })} data-testid="prop-locked" />
             Locked
           </label>
+        </Row>
+        <Row label="Actions">
+          <button type="button" className={styles.actionButton} onClick={() => duplicateSelection()} data-testid="duplicate-layer">
+            <Icons.Duplicate /> Duplicate
+          </button>
+          <button type="button" className={styles.actionButton} onClick={() => removeLayers([layer.id])}>
+            <Icons.Trash /> Delete
+          </button>
         </Row>
       </div>
     </>
