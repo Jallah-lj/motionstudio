@@ -1,0 +1,62 @@
+import { create } from 'zustand'
+import { createId } from '../utils/id'
+
+export type ToolId = 'select' | 'rectangle' | 'circle' | 'text'
+
+export type NotificationKind = 'info' | 'success' | 'error'
+export interface EditorNotification {
+  id: string
+  kind: NotificationKind
+  message: string
+}
+
+/** Transient editor UI state: never persisted with the project. */
+export interface EditorStoreState {
+  activeTool: ToolId
+  currentFrame: number
+  isPlaying: boolean
+  /** Preview hides editing chrome (selection, handles) and plays the scene. */
+  isPreviewing: boolean
+  rightPanelOpen: boolean
+  notifications: EditorNotification[]
+  /** Incremented to ask the properties panel to focus the text field. */
+  textFocusRequest: number
+
+  setTool: (tool: ToolId) => void
+  setFrame: (frame: number, durationFrames: number) => void
+  setPlaying: (playing: boolean) => void
+  togglePlaying: () => void
+  startPreview: () => void
+  stopPreview: () => void
+  toggleRightPanel: () => void
+  requestTextFocus: () => void
+  notify: (kind: NotificationKind, message: string) => string
+  dismissNotification: (id: string) => void
+}
+
+export const useEditorStore = create<EditorStoreState>()((set) => ({
+  activeTool: 'select',
+  currentFrame: 0,
+  isPlaying: false,
+  isPreviewing: false,
+  // On narrow screens the inspector overlays the canvas, so it starts closed there.
+  rightPanelOpen: typeof window === 'undefined' || window.innerWidth > 900,
+  notifications: [],
+  textFocusRequest: 0,
+
+  setTool: (tool) => set({ activeTool: tool }),
+  setFrame: (frame, durationFrames) =>
+    set({ currentFrame: Math.min(Math.max(0, Math.round(frame)), Math.max(0, durationFrames - 1)) }),
+  setPlaying: (playing) => set((state) => ({ isPlaying: playing, isPreviewing: playing ? state.isPreviewing : false })),
+  togglePlaying: () => set((state) => ({ isPlaying: !state.isPlaying, isPreviewing: state.isPlaying ? false : state.isPreviewing })),
+  startPreview: () => set({ isPreviewing: true, isPlaying: true, activeTool: 'select' }),
+  stopPreview: () => set({ isPreviewing: false, isPlaying: false }),
+  toggleRightPanel: () => set((state) => ({ rightPanelOpen: !state.rightPanelOpen })),
+  requestTextFocus: () => set((state) => ({ textFocusRequest: state.textFocusRequest + 1 })),
+  notify: (kind, message) => {
+    const id = createId()
+    set((state) => ({ notifications: [...state.notifications.slice(-3), { id, kind, message }] }))
+    return id
+  },
+  dismissNotification: (id) => set((state) => ({ notifications: state.notifications.filter((item) => item.id !== id) })),
+}))

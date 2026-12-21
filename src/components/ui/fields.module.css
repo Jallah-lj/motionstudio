@@ -1,0 +1,124 @@
+.numberField {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 28px;
+  min-width: 0;
+  background: var(--color-input);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  transition: border-color 120ms ease;
+}
+
+.numberField:focus-within {
+  border-color: var(--color-accent);
+}
+
+.numberLabel {
+  flex: none;
+  min-width: 22px;
+  padding: 0 4px 0 8px;
+  color: var(--color-text-faint);
+  font-size: 11px;
+  user-select: none;
+}
+
+.numberInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px 0 2px;
+  background: transparent;
+  border: 0;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.numberInput:disabled {
+  color: var(--color-text-faint);
+}
+
+.numberSuffix {
+  padding-right: 8px;
+  color: var(--color-text-faint);
+  font-size: 11px;
+}
+
+.colorField {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 4px;
+  background: var(--color-input);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.colorField:focus-within {
+  border-color: var(--color-accent);
+}
+
+.colorSwatch {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+.colorSwatch::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.colorSwatch::-webkit-color-swatch {
+  border: 0;
+  border-radius: 3px;
+}
+
+.colorText {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  outline: none;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.iconButton:hover:not(:disabled) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.iconButton[data-active] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.iconButton:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.iconButtonSm {
+  width: 24px;
+  height: 24px;
+}

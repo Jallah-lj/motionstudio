@@ -1,0 +1,19 @@
+import { LayerPanel } from '../../editor/layers/LayerPanel'
+import { PropertiesPanel } from '../../editor/properties/PropertiesPanel'
+import { useEditorStore } from '../../stores/editor-store'
+import styles from './RightPropertiesPanel.module.css'
+
+/** Right sidebar: properties of the selection on top, layer manager below. */
+export function RightPropertiesPanel() {
+  const open = useEditorStore((state) => state.rightPanelOpen)
+  return (
+    <aside className={styles.sidebar} data-open={open || undefined} aria-label="Inspector">
+      <div className={styles.properties}>
+        <PropertiesPanel />
+      </div>
+      <div className={styles.layers}>
+        <LayerPanel />
+      </div>
+    </aside>
+  )
+}

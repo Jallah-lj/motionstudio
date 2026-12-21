@@ -1,0 +1,222 @@
+.topBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 10px;
+  background: var(--color-panel);
+  border-bottom: 1px solid var(--color-border);
+  min-width: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.logo {
+  display: inline-flex;
+}
+
+.brandName {
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+
+.divider {
+  width: 1px;
+  height: 20px;
+  background: var(--color-border);
+  flex: none;
+}
+
+.projectName {
+  width: 220px;
+  min-width: 80px;
+  height: 28px;
+  padding: 0 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-weight: 500;
+  outline: none;
+  text-overflow: ellipsis;
+}
+
+.projectName:hover {
+  border-color: var(--color-border);
+}
+
+.projectName:focus {
+  background: var(--color-input);
+  border-color: var(--color-accent);
+}
+
+.saveStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--color-text-faint);
+  font-size: 12px;
+}
+
+.saveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+.saveStatus[data-status='unsaved'] .saveDot,
+.saveStatus[data-status='saving'] .saveDot {
+  background: var(--color-warning);
+}
+
+.saveStatus[data-status='error'] {
+  color: var(--color-danger);
+}
+
+.saveStatus[data-status='error'] .saveDot {
+  background: var(--color-danger);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.textButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.textButton:hover,
+.textButton[aria-expanded='true'] {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.previewButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: #fff;
+  font-weight: 500;
+  flex: none;
+}
+
+.previewButton:hover {
+  background: var(--color-accent-hover);
+}
+
+.previewButton[data-active] {
+  background: var(--color-danger);
+}
+
+.menuRoot {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 50;
+  width: 260px;
+  padding: 4px;
+  background: var(--color-panel-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-float);
+}
+
+.menuSection {
+  padding: 6px 8px 4px;
+  color: var(--color-text-faint);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.menuEmpty {
+  padding: 6px 8px;
+  color: var(--color-text-faint);
+  font-size: 12px;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  text-align: left;
+}
+
+.menuItem:hover {
+  background: var(--color-hover);
+}
+
+.menuItemName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menuItemMeta {
+  color: var(--color-accent);
+  font-size: 11px;
+}
+
+.menuSeparator {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--color-border);
+}
+
+.panelToggle {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .buttonLabel,
+  .brandName {
+    display: none;
+  }
+  .projectName {
+    width: 150px;
+  }
+}
+
+@media (max-width: 900px) {
+  .panelToggle {
+    display: inline-flex;
+  }
+  .saveLabel {
+    display: none;
+  }
+}
