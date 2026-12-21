@@ -1,0 +1,253 @@
+import { useEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
+import { Icons } from '../../components/icons'
+import { ColorField } from '../../components/ui/ColorField'
+import { IconButton } from '../../components/ui/IconButton'
+import { NumberField } from '../../components/ui/NumberField'
+import { layerTypeLabel } from '../../engine/layer-operations'
+import { LIMITS } from '../../engine/types'
+import type { Layer, LayerPatch, TextLayer } from '../../engine/types'
+import { useEditorStore } from '../../stores/editor-store'
+import { selectActiveScene, selectLayers, useProjectStore } from '../../stores/project-store'
+import { useSelectionStore } from '../../stores/selection-store'
+import styles from './PropertiesPanel.module.css'
+
+/** Shows editable properties of the selection, or project/scene settings when nothing is selected. */
+export function PropertiesPanel() {
+  const layers = useProjectStore(selectLayers)
+  const selectedIds = useSelectionStore((state) => state.selectedIds)
+  const selected = selectedIds
+    .map((id) => layers.find((layer) => layer.id === id))
+    .filter((layer): layer is Layer => layer !== undefined)
+
+  return (
+    <section className={styles.panel} aria-label="Properties" data-testid="properties-panel">
+      <header className={styles.header}>
+        <h2 className={styles.title}>Properties</h2>
+        {selected.length === 1 && <span className={styles.badge}>{layerTypeLabel(selected[0].type)}</span>}
+      </header>
+      <div className={styles.body}>
+        {selected.length === 0 && <ProjectSettings />}
+        {selected.length === 1 && <LayerProperties key={selected[0].id} layer={selected[0]} />}
+        {selected.length > 1 && <MultiSelection layers={selected} />}
+      </div>
+    </section>
+  )
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className={styles.row}>
+      <span className={styles.rowLabel}>{label}</span>
+      <div className={styles.rowFields}>{children}</div>
+    </div>
+  )
+}
+
+function LayerProperties({ layer }: { layer: Layer }) {
+  const updateLayer = useProjectStore((state) => state.updateLayer)
+  const update = (patch: LayerPatch, coalesceKey?: string) => updateLayer(layer.id, patch, { coalesceKey })
+  const max = LIMITS.maxCoordinate
+
+  return (
+    <>
+      <div className={styles.group}>
+        <Row label="Position">
+          <NumberField label="X" value={layer.x} min={-max} max={max} onCommit={(x) => update({ x })} testId="prop-x" />
+          <NumberField label="Y" value={layer.y} min={-max} max={max} onCommit={(y) => update({ y })} testId="prop-y" />
+        </Row>
+        <Row label="Size">
+          <NumberField label="W" value={layer.width} min={1} max={max} onCommit={(width) => update({ width })} testId="prop-width" />
+          <NumberField
+            label="H"
+            value={layer.height}
+            min={1}
+            max={max}
+            disabled={layer.type === 'text'}
+            onCommit={(height) => update({ height })}
+            testId="prop-height"
+          />
+        </Row>
+        <Row label="Rotation">
+          <NumberField label="R" value={layer.rotation} suffix="°" min={-360} max={360} onCommit={(rotation) => update({ rotation })} testId="prop-rotation" />
+          {layer.type === 'rectangle' ? (
+            <NumberField
+              label="◜"
+              value={layer.cornerRadius}
+              min={0}
+              max={max}
+              onCommit={(cornerRadius) => update({ cornerRadius })}
+              testId="prop-corner-radius"
+            />
+          ) : (
+            <span />
+          )}
+        </Row>
+      </div>
+
+      <div className={styles.group}>
+        <Row label="Opacity">
+          <input
+            type="range"
+            className={styles.slider}
+            min={0}
+            max={100}
+            step={1}
+            value={Math.round(layer.opacity * 100)}
+            aria-label="Opacity slider"
+            onChange={(event) => update({ opacity: Number(event.target.value) / 100 }, `opacity-${layer.id}`)}
+          />
+          <NumberField
+            label="%"
+            value={Math.round(layer.opacity * 100)}
+            min={0}
+            max={100}
+            decimals={0}
+            onCommit={(value) => update({ opacity: value / 100 })}
+            testId="prop-opacity"
+          />
+        </Row>
+        <Row label="Fill">
+          <ColorField label="Fill colour" value={layer.fill} onCommit={(fill) => update({ fill }, `fill-${layer.id}`)} testId="prop-fill" />
+        </Row>
+      </div>
+
+      {layer.type === 'text' && <TextProperties layer={layer} onUpdate={update} />}
+
+      <div className={styles.group}>
+        <Row label="Layer">
+          <label className={styles.toggle}>
+            <input type="checkbox" checked={layer.visible} onChange={(event) => update({ visible: event.target.checked })} data-testid="prop-visible" />
+            Visible
+          </label>
+          <label className={styles.toggle}>
+            <input type="checkbox" checked={layer.locked} onChange={(event) => update({ locked: event.target.checked })} data-testid="prop-locked" />
+            Locked
+          </label>
+        </Row>
+      </div>
+    </>
+  )
+}
+
+function TextProperties({ layer, onUpdate }: { layer: TextLayer; onUpdate: (patch: LayerPatch, coalesceKey?: string) => void }) {
+  const textRef = useRef<HTMLTextAreaElement>(null)
+  const focusRequest = useEditorStore((state) => state.textFocusRequest)
+  const initialRequest = useRef(focusRequest)
+
+  useEffect(() => {
+    if (focusRequest === initialRequest.current && focusRequest === 0) return
+    textRef.current?.focus()
+    textRef.current?.select()
+  }, [focusRequest])
+
+  return (
+    <div className={styles.group}>
+      <Row label="Text">
+        <textarea
+          ref={textRef}
+          className={styles.textarea}
+          value={layer.text}
+          maxLength={LIMITS.textLength}
+          rows={3}
+          aria-label="Text content"
+          data-testid="prop-text"
+          onChange={(event) => onUpdate({ text: event.target.value }, `text-${layer.id}`)}
+        />
+      </Row>
+      <Row label="Font">
+        <NumberField
+          label="Aa"
+          value={layer.fontSize}
+          min={LIMITS.minFontSize}
+          max={LIMITS.maxFontSize}
+          onCommit={(fontSize) => onUpdate({ fontSize })}
+          testId="prop-font-size"
+        />
+        <select
+          className={styles.select}
+          value={layer.fontStyle}
+          aria-label="Font style"
+          onChange={(event) => onUpdate({ fontStyle: event.target.value as TextLayer['fontStyle'] })}
+        >
+          <option value="normal">Regular</option>
+          <option value="bold">Bold</option>
+          <option value="italic">Italic</option>
+          <option value="italic bold">Bold italic</option>
+        </select>
+      </Row>
+      <Row label="Align">
+        <div className={styles.segmented} role="radiogroup" aria-label="Text alignment">
+          {(['left', 'center', 'right'] as const).map((align) => (
+            <button
+              key={align}
+              type="button"
+              role="radio"
+              aria-checked={layer.align === align}
+              data-active={layer.align === align || undefined}
+              onClick={() => onUpdate({ align })}
+            >
+              {align[0].toUpperCase() + align.slice(1)}
+            </button>
+          ))}
+        </div>
+      </Row>
+    </div>
+  )
+}
+
+function MultiSelection({ layers }: { layers: Layer[] }) {
+  const updateLayers = useProjectStore((state) => state.updateLayers)
+  const removeLayers = useProjectStore((state) => state.removeLayers)
+  const allVisible = layers.every((layer) => layer.visible)
+  const allLocked = layers.every((layer) => layer.locked)
+  const patchAll = (patch: LayerPatch) => updateLayers(new Map(layers.map((layer) => [layer.id, patch])))
+
+  return (
+    <div className={styles.group}>
+      <p className={styles.note}>{layers.length} layers selected</p>
+      <Row label="Fill">
+        <ColorField label="Fill colour" value={layers[layers.length - 1].fill} onCommit={(fill) => patchAll({ fill })} />
+      </Row>
+      <Row label="Layers">
+        <IconButton label={allVisible ? 'Hide all' : 'Show all'} icon={allVisible ? <Icons.Eye /> : <Icons.EyeOff />} onClick={() => patchAll({ visible: !allVisible })} />
+        <IconButton label={allLocked ? 'Unlock all' : 'Lock all'} icon={allLocked ? <Icons.Lock /> : <Icons.Unlock />} onClick={() => patchAll({ locked: !allLocked })} />
+        <IconButton label="Delete selected" icon={<Icons.Trash />} onClick={() => removeLayers(layers.map((layer) => layer.id))} />
+      </Row>
+    </div>
+  )
+}
+
+function ProjectSettings() {
+  const project = useProjectStore((state) => state.project)
+  const scene = useProjectStore(selectActiveScene)
+  const updateProjectSettings = useProjectStore((state) => state.updateProjectSettings)
+  const updateActiveScene = useProjectStore((state) => state.updateActiveScene)
+
+  return (
+    <>
+      <p className={styles.note}>Nothing selected. Pick a tool on the left or select a layer.</p>
+      <div className={styles.group}>
+        <h3 className={styles.groupTitle}>Canvas</h3>
+        <Row label="Resolution">
+          <NumberField label="W" value={project.width} min={LIMITS.minCanvasSize} max={LIMITS.maxCanvasSize} decimals={0} onCommit={(width) => updateProjectSettings({ width })} testId="project-width" />
+          <NumberField label="H" value={project.height} min={LIMITS.minCanvasSize} max={LIMITS.maxCanvasSize} decimals={0} onCommit={(height) => updateProjectSettings({ height })} testId="project-height" />
+        </Row>
+        <Row label="Background">
+          <ColorField label="Background colour" value={scene.background} onCommit={(background) => updateActiveScene({ background })} testId="scene-background" />
+        </Row>
+      </div>
+      <div className={styles.group}>
+        <h3 className={styles.groupTitle}>Timing</h3>
+        <Row label="Frame rate">
+          <NumberField label="fps" value={project.fps} min={LIMITS.minFps} max={LIMITS.maxFps} decimals={0} onCommit={(fps) => updateProjectSettings({ fps })} testId="project-fps" />
+          <span />
+        </Row>
+        <Row label="Duration">
+          <NumberField label="fr" value={scene.durationFrames} min={1} max={LIMITS.maxDurationFrames} decimals={0} onCommit={(durationFrames) => updateActiveScene({ durationFrames })} testId="scene-duration" />
+          <span className={styles.hint}>{(scene.durationFrames / project.fps).toFixed(2)}s</span>
+        </Row>
+      </div>
+    </>
+  )
+}

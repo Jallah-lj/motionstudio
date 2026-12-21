@@ -1,0 +1,152 @@
+import { clamp } from '../utils/math'
+import { LIMITS } from './types'
+import type { Layer, LayerPatch, LayerType } from './types'
+
+/**
+ * Pure, immutable operations on a scene's layer list. Every function returns a
+ * new array (and new objects for changed layers) so React/Zustand can rely on
+ * reference equality, and undo history can share unchanged layers.
+ */
+
+export function sortByZIndex(layers: readonly Layer[]): Layer[] {
+  return [...layers].sort((a, b) => a.zIndex - b.zIndex)
+}
+
+/** Re-numbers zIndex to a dense 0..n-1 sequence, preserving relative order. */
+export function normalizeZIndices(layers: readonly Layer[]): Layer[] {
+  return sortByZIndex(layers).map((layer, index) => (layer.zIndex === index ? layer : { ...layer, zIndex: index }))
+}
+
+export function addLayer(layers: readonly Layer[], layer: Layer): Layer[] {
+  const topZ = layers.reduce((max, current) => Math.max(max, current.zIndex), -1)
+  return normalizeZIndices([...layers, { ...layer, zIndex: topZ + 1 }])
+}
+
+export function removeLayers(layers: readonly Layer[], ids: ReadonlySet<string> | readonly string[]): Layer[] {
+  const toRemove = ids instanceof Set ? ids : new Set(ids)
+  if (toRemove.size === 0) return [...layers]
+  return normalizeZIndices(layers.filter((layer) => !toRemove.has(layer.id)))
+}
+
+
+function finite(value: number | undefined, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
+/**
+ * Applies a patch with validation: clamps numeric ranges, ignores fields that
+ * don't belong to the layer type, and rejects empty names. Returns the same
+ * object when nothing actually changed.
+ */
+export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T {
+  const next: Record<string, unknown> = { ...layer }
+  const max = LIMITS.maxCoordinate
+
+  if (patch.name !== undefined) {
+    const trimmed = patch.name.trim().slice(0, LIMITS.nameLength)
+    if (trimmed.length > 0) next.name = trimmed
+  }
+  if (patch.x !== undefined) next.x = clamp(finite(patch.x, layer.x), -max, max)
+  if (patch.y !== undefined) next.y = clamp(finite(patch.y, layer.y), -max, max)
+  if (patch.width !== undefined) next.width = clamp(finite(patch.width, layer.width), LIMITS.minLayerSize, max)
+  if (patch.height !== undefined) next.height = clamp(finite(patch.height, layer.height), LIMITS.minLayerSize, max)
+  if (patch.rotation !== undefined) next.rotation = normalizeRotation(finite(patch.rotation, layer.rotation))
+  if (patch.opacity !== undefined) next.opacity = clamp(finite(patch.opacity, layer.opacity), 0, 1)
+  if (patch.fill !== undefined && /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(patch.fill)) next.fill = patch.fill.toLowerCase()
+  if (patch.visible !== undefined) next.visible = patch.visible
+  if (patch.locked !== undefined) next.locked = patch.locked
+  if (patch.zIndex !== undefined) next.zIndex = Math.max(0, Math.round(finite(patch.zIndex, layer.zIndex)))
+
+  if (layer.type === 'text') {
+    if (patch.text !== undefined) next.text = patch.text.slice(0, LIMITS.textLength)
+    if (patch.fontSize !== undefined) {
+      next.fontSize = clamp(finite(patch.fontSize, layer.fontSize), LIMITS.minFontSize, LIMITS.maxFontSize)
+    }
+    if (patch.fontFamily !== undefined && /^[\w\s,'"-]{1,120}$/.test(patch.fontFamily)) next.fontFamily = patch.fontFamily
+    if (patch.fontStyle !== undefined) next.fontStyle = patch.fontStyle
+    if (patch.align !== undefined) next.align = patch.align
+  } else if (layer.type === 'rectangle') {
+    if (patch.cornerRadius !== undefined) {
+      next.cornerRadius = clamp(finite(patch.cornerRadius, layer.cornerRadius), 0, max)
+    }
+  }
+
+  const keys = Object.keys(next) as (keyof T)[]
+  const changed = keys.some((key) => next[key as string] !== layer[key])
+  return changed ? (next as T) : layer
+}
+
+/** Keeps rotation in (-180, 180] so values stay readable after repeated spins. */
+export function normalizeRotation(degrees: number): number {
+  let value = degrees % 360
+  if (value > 180) value -= 360
+  if (value <= -180) value += 360
+  return Object.is(value, -0) ? 0 : value
+}
+
+export function updateLayer(layers: readonly Layer[], id: string, patch: LayerPatch): Layer[] {
+  let changed = false
+  const result = layers.map((layer) => {
+    if (layer.id !== id) return layer
+    const next = applyLayerPatch(layer, patch)
+    if (next !== layer) changed = true
+    return next
+  })
+  if (!changed) return layers as Layer[]
+  return patch.zIndex !== undefined ? normalizeZIndices(result) : result
+}
+
+export function updateLayers(layers: readonly Layer[], patches: ReadonlyMap<string, LayerPatch>): Layer[] {
+  let changed = false
+  const result = layers.map((layer) => {
+    const patch = patches.get(layer.id)
+    if (!patch) return layer
+    const next = applyLayerPatch(layer, patch)
+    if (next !== layer) changed = true
+    return next
+  })
+  return changed ? result : (layers as Layer[])
+}
+
+export type LayerMove = 'forward' | 'backward' | 'front' | 'back'
+
+/** Moves a layer within the stacking order. Returns the input when it's already at the limit. */
+export function moveLayer(layers: readonly Layer[], id: string, move: LayerMove): Layer[] {
+  const ordered = normalizeZIndices(layers)
+  const index = ordered.findIndex((layer) => layer.id === id)
+  if (index === -1) return layers as Layer[]
+  const lastIndex = ordered.length - 1
+  const target =
+    move === 'forward' ? index + 1 : move === 'backward' ? index - 1 : move === 'front' ? lastIndex : 0
+  return moveLayerToIndex(layers, id, target)
+}
+
+/** Places a layer at an absolute stacking index (0 = bottom), shifting the others. */
+export function moveLayerToIndex(layers: readonly Layer[], id: string, targetIndex: number): Layer[] {
+  const ordered = normalizeZIndices(layers)
+  const index = ordered.findIndex((layer) => layer.id === id)
+  if (index === -1) return layers as Layer[]
+  const target = clamp(Math.round(targetIndex), 0, ordered.length - 1)
+  if (target === index) return layers as Layer[]
+  const [moving] = ordered.splice(index, 1)
+  ordered.splice(target, 0, moving)
+  return ordered.map((layer, z) => (layer.zIndex === z ? layer : { ...layer, zIndex: z }))
+}
+
+const TYPE_LABELS: Record<LayerType, string> = { rectangle: 'Rectangle', circle: 'Circle', text: 'Text' }
+
+export function layerTypeLabel(type: LayerType): string {
+  return TYPE_LABELS[type]
+}
+
+/** Next free default name, e.g. "Rectangle 3". */
+export function nextLayerName(layers: readonly Layer[], type: LayerType): string {
+  const label = TYPE_LABELS[type]
+  const pattern = new RegExp(`^${label} (\\d+)$`)
+  const highest = layers.reduce((max, layer) => {
+    const match = pattern.exec(layer.name)
+    return match ? Math.max(max, Number(match[1])) : max
+  }, 0)
+  return `${label} ${highest + 1}`
+}
+
