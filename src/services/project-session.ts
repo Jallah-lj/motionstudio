@@ -5,6 +5,7 @@ import { useProjectStore } from '../stores/project-store'
 import { useSelectionStore } from '../stores/selection-store'
 import { useCanvasStore } from '../stores/canvas-store'
 import { createId } from '../utils/id'
+import { downloadBlob } from '../utils/download'
 import { toSafeFilename } from '../utils/format'
 import { createAutosave } from './persistence/autosave'
 import type { AutosaveController } from './persistence/autosave'
@@ -145,14 +146,5 @@ export async function importProjectFile(file: File): Promise<{ ok: true } | { ok
 /** Downloads the current project as a JSON file. */
 export function exportCurrentProject(): void {
   const { project } = useProjectStore.getState()
-  const blob = new Blob([serializeProject(project)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = toSafeFilename(project.name, 'motionstudio.json')
-  anchor.rel = 'noopener'
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 0)
+  downloadBlob(new Blob([serializeProject(project)], { type: 'application/json' }), toSafeFilename(project.name, 'motionstudio.json'))
 }

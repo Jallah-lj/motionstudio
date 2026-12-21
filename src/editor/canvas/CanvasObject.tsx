@@ -3,6 +3,7 @@ import type Konva from 'konva'
 import { Ellipse, Image as KonvaImage, Rect, Text } from 'react-konva'
 import type { ImageLayer, Layer } from '../../engine/types'
 import { useImageElement } from '../../hooks/useImageElement'
+import { baseAttrs, geometryAttrs } from '../../render/layer-shapes'
 
 export interface CanvasObjectProps {
   /** Data URL of the image asset, for image layers. */
@@ -59,12 +60,7 @@ function CanvasObjectComponent({
     ref,
     id: layer.id,
     name: 'layer-object',
-    x: layer.x,
-    y: layer.y,
-    rotation: layer.rotation,
-    opacity: layer.opacity,
-    visible: layer.visible,
-    fill: layer.fill,
+    ...baseAttrs(layer),
     listening: interactive,
     draggable: interactive,
     perfectDrawEnabled: false,
@@ -80,32 +76,11 @@ function CanvasObjectComponent({
 
   switch (layer.type) {
     case 'rectangle':
-      return <Rect {...common} width={layer.width} height={layer.height} cornerRadius={layer.cornerRadius} />
+      return <Rect {...common} {...geometryAttrs(layer, false)} />
     case 'circle':
-      return (
-        <Ellipse
-          {...common}
-          radiusX={layer.width / 2}
-          radiusY={layer.height / 2}
-          // Negative offset moves the ellipse centre to (w/2, h/2) so the node origin is the top-left.
-          offsetX={-layer.width / 2}
-          offsetY={-layer.height / 2}
-        />
-      )
+      return <Ellipse {...common} {...(geometryAttrs(layer, false) as { radiusX: number; radiusY: number })} />
     case 'text':
-      return (
-        <Text
-          {...common}
-          width={layer.width}
-          text={layer.text}
-          fontSize={layer.fontSize}
-          fontFamily={layer.fontFamily}
-          fontStyle={layer.fontStyle}
-          align={layer.align}
-          wrap="word"
-          lineHeight={1.2}
-        />
-      )
+      return <Text {...common} {...geometryAttrs(layer, false)} />
     case 'image':
       return <ImageObject common={common} layer={layer} src={imageSrc} />
   }
@@ -116,10 +91,8 @@ type CommonProps = Record<string, unknown> & { ref: (node: Konva.Node | null) =>
 /** Image layers show a neutral placeholder until the bitmap is decoded (or if it is missing). */
 function ImageObject({ common, layer, src }: { common: CommonProps; layer: ImageLayer; src?: string }) {
   const image = useImageElement(src)
-  if (!image) {
-    return <Rect {...common} width={layer.width} height={layer.height} fill="#d5d8de" stroke="#9aa0ab" strokeWidth={1} dash={[6, 4]} />
-  }
-  return <KonvaImage {...common} image={image} width={layer.width} height={layer.height} fill={undefined} />
+  if (!image) return <Rect {...common} {...geometryAttrs(layer, false)} />
+  return <KonvaImage {...common} {...geometryAttrs(layer, true)} image={image} />
 }
 
 export const CanvasObject = memo(CanvasObjectComponent)

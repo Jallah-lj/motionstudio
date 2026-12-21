@@ -8,6 +8,8 @@ import { selectCanRedo, selectCanUndo, useProjectStore } from '../../stores/proj
 import type { SaveStatus } from '../../stores/project-store'
 import { formatClockTime } from '../../utils/format'
 import { AccountMenu } from './AccountMenu'
+import { ExportDialog } from './ExportDialog'
+import { ShareDialog } from './ShareDialog'
 import { ProjectMenu } from './ProjectMenu'
 import styles from './TopBar.module.css'
 
@@ -36,6 +38,7 @@ export function TopBar() {
   const notify = useEditorStore((state) => state.notify)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [nameDraft, setNameDraft] = useState<string | null>(null)
+  const [dialog, setDialog] = useState<'export' | 'share' | null>(null)
 
   const handleNewProject = async () => {
     const confirmed = window.confirm('Start a new project? Your current project stays saved.')
@@ -126,6 +129,19 @@ export function TopBar() {
 
       <div className={styles.divider} />
 
+      <div className={styles.group}>
+        <button type="button" className={styles.textButton} onClick={() => setDialog('export')} data-testid="export-open" title="Export as MP4, GIF or Lottie">
+          <Icons.Download />
+          <span className={styles.buttonLabel}>Export</span>
+        </button>
+        <button type="button" className={styles.textButton} onClick={() => setDialog('share')} data-testid="share-open" title="Share a view-only link">
+          <Icons.Link />
+          <span className={styles.buttonLabel}>Share</span>
+        </button>
+      </div>
+
+      <div className={styles.divider} />
+
       <button
         type="button"
         className={styles.previewButton}
@@ -147,6 +163,8 @@ export function TopBar() {
         onClick={toggleRightPanel}
         className={styles.panelToggle}
       />
+      {dialog === 'export' && <ExportDialog onClose={() => setDialog(null)} />}
+      {dialog === 'share' && <ShareDialog onClose={() => setDialog(null)} />}
     </header>
   )
 }

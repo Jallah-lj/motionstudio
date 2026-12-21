@@ -13,7 +13,7 @@ import type { FirebaseApp } from 'firebase/app'
 import type { CollectionReference, DocumentReference, Firestore } from 'firebase/firestore/lite'
 import type * as FirestoreLiteModule from 'firebase/firestore/lite'
 import type { ProjectSummary } from '../../engine/types'
-import { CloudError } from './cloud-backend'
+import { CloudError, createShareId, SHARE_ID_PATTERN } from './cloud-backend'
 import type { CloudBackend, CloudProjectRecord } from './cloud-backend'
 import type { FirebaseWebConfig } from './firebase-config'
 
@@ -29,6 +29,12 @@ import type { FirebaseWebConfig } from './firebase-config'
  * Projects (images included) can exceed Firestore's 1 MiB document limit, so
  * the JSON is split into ≤ CHUNK_SIZE slices written in one atomic batch.
  * Only the owner can read or write anything under users/{uid}.
+ *
+ *   shares/{shareId}                 ownerUid, projectId, name, updatedAt, savedAt, chunkCount, size
+ *   shares/{shareId}/chunks/{index}  data
+ *
+ * A share is a read-only snapshot: anyone with the (unguessable) id can read
+ * it; only its owner can create, update, list or delete it.
  */
 export const CHUNK_SIZE = 700_000
 /** Firestore batches are capped at 500 writes; keep well under. */
@@ -66,6 +72,30 @@ export function createFirebaseBackend(config: FirebaseWebConfig): CloudBackend {
   // No popup/redirect resolver: email/password only, so no auth iframe is loaded.
   const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] })
   const firestore = lazyFirestore(app)
+
+  /** Writes a share snapshot (metadata + chunks) atomically, deleting leftover chunks from a larger previous version. */
+  async function writeShare(uid: string, shareId: string, projectId: string, name: string, serialized: string, previousCount: number) {
+    const chunks = splitIntoChunks(serialized)
+    if (chunks.length > MAX_CHUNKS) throw new CloudError('Project is too large to share.', 'too-large')
+    try {
+      const { fs, db, shareRef, shareChunkRef } = await firestore()
+      const batch = fs.writeBatch(db)
+      batch.set(shareRef(shareId), {
+        ownerUid: uid,
+        projectId,
+        name,
+        updatedAt: new Date().toISOString(),
+        savedAt: fs.serverTimestamp(),
+        chunkCount: chunks.length,
+        size: serialized.length,
+      })
+      chunks.forEach((data, index) => batch.set(shareChunkRef(shareId, index), { data }))
+      for (let index = chunks.length; index < Math.min(previousCount, MAX_CHUNKS); index += 1) batch.delete(shareChunkRef(shareId, index))
+      await batch.commit()
+    } catch (error) {
+      throw toCloudError(error, 'Could not publish the share link.')
+    }
+  }
 
   return {
     onAuthChanged: (listener) =>
@@ -172,6 +202,68 @@ export function createFirebaseBackend(config: FirebaseWebConfig): CloudBackend {
         throw toCloudError(error, 'Could not delete the cloud project.')
       }
     },
+
+    async createShare(uid, projectId, name, serialized) {
+      const shareId = createShareId()
+      await writeShare(uid, shareId, projectId, name, serialized, 0)
+      return shareId
+    },
+
+    async updateShare(uid, shareId, projectId, name, serialized) {
+      const { fs, shareRef } = await firestore()
+      const previous = await fs.getDoc(shareRef(shareId)).catch((error: unknown) => {
+        throw toCloudError(error, 'Could not update the share link.')
+      })
+      if (!previous.exists()) throw new CloudError('This share link no longer exists.', 'not-found')
+      await writeShare(uid, shareId, projectId, name, serialized, Number(previous.data().chunkCount) || 0)
+    },
+
+    async findShare(uid, projectId) {
+      try {
+        const { fs, db } = await firestore()
+        const snapshot = await fs.getDocs(
+          fs.query(fs.collection(db, 'shares'), fs.where('ownerUid', '==', uid), fs.where('projectId', '==', projectId), fs.limit(1)),
+        )
+        const entry = snapshot.docs[0]
+        return entry ? { id: entry.id, projectId, updatedAt: String(entry.data().updatedAt) } : null
+      } catch (error) {
+        throw toCloudError(error, 'Could not check the share link.')
+      }
+    },
+
+    async revokeShare(_uid, shareId) {
+      try {
+        const { fs, db, shareRef, shareChunkRef } = await firestore()
+        const meta = await fs.getDoc(shareRef(shareId))
+        if (!meta.exists()) return
+        const count = Math.min(Number(meta.data().chunkCount) || 0, MAX_CHUNKS)
+        const batch = fs.writeBatch(db)
+        for (let index = 0; index < count; index += 1) batch.delete(shareChunkRef(shareId, index))
+        batch.delete(shareRef(shareId))
+        await batch.commit()
+      } catch (error) {
+        throw toCloudError(error, 'Could not revoke the share link.')
+      }
+    },
+
+    async loadShare(shareId) {
+      if (!SHARE_ID_PATTERN.test(shareId)) return null
+      try {
+        const { fs, shareRef, shareChunkRef } = await firestore()
+        const meta = await fs.getDoc(shareRef(shareId))
+        if (!meta.exists()) return null
+        const data = meta.data()
+        const count = Number(data.chunkCount)
+        if (!Number.isInteger(count) || count < 1 || count > MAX_CHUNKS) throw new CloudError('This shared animation is damaged.', 'invalid-data')
+        const chunks = await Promise.all(Array.from({ length: count }, (_, index) => fs.getDoc(shareChunkRef(shareId, index))))
+        const parts = chunks.map((chunk) => chunk.data()?.data)
+        if (!parts.every((part): part is string => typeof part === 'string')) throw new CloudError('This shared animation is incomplete.', 'invalid-data')
+        return { name: String(data.name), serialized: parts.join('') }
+      } catch (error) {
+        if (error instanceof CloudError) throw error
+        throw toCloudError(error, 'Could not load the shared animation.')
+      }
+    },
   }
 }
 
@@ -188,6 +280,8 @@ interface FirestoreHandles {
   projectsRef: (uid: string) => CollectionReference
   projectRef: (uid: string, id: string) => DocumentReference
   chunkRef: (uid: string, id: string, index: number) => DocumentReference
+  shareRef: (shareId: string) => DocumentReference
+  shareChunkRef: (shareId: string, index: number) => DocumentReference
 }
 
 function lazyFirestore(app: FirebaseApp): () => Promise<FirestoreHandles> {
@@ -201,6 +295,8 @@ function lazyFirestore(app: FirebaseApp): () => Promise<FirestoreHandles> {
         projectsRef: (uid) => fs.collection(db, 'users', uid, 'projects'),
         projectRef: (uid, id) => fs.doc(db, 'users', uid, 'projects', id),
         chunkRef: (uid, id, index) => fs.doc(db, 'users', uid, 'projects', id, 'chunks', String(index)),
+        shareRef: (shareId) => fs.doc(db, 'shares', shareId),
+        shareChunkRef: (shareId, index) => fs.doc(db, 'shares', shareId, 'chunks', String(index)),
       }
     })
     return loading

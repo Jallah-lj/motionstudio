@@ -2,6 +2,7 @@ rules_version = '2';
 
 // MotionStudio Firestore security rules.
 // Each user can only read and write documents under users/{their uid}.
+// Share links under shares/ are publicly readable by id and owner-managed.
 // Everything else is denied. Deploy from the Firebase console (Firestore >
 // Rules) or with `firebase deploy --only firestore:rules`.
 service cloud.firestore {
@@ -33,6 +34,49 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['data'])
           && request.resource.data.data is string
           && request.resource.data.data.size() <= 700000;
+      }
+    }
+
+    // Read-only share links. Anyone with the unguessable id can read a share;
+    // only its owner can create, update, list or delete it.
+    function validShare() {
+      return request.resource.data.keys().hasOnly(['ownerUid', 'projectId', 'name', 'updatedAt', 'savedAt', 'chunkCount', 'size'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.projectId is string
+        && request.resource.data.projectId.matches('^[A-Za-z0-9_-]{1,64}$')
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.updatedAt is string
+        && request.resource.data.updatedAt.size() <= 40
+        && request.resource.data.savedAt == request.time
+        && request.resource.data.chunkCount is int
+        && request.resource.data.chunkCount >= 1
+        && request.resource.data.chunkCount <= 400
+        && request.resource.data.size is int;
+    }
+
+    match /shares/{shareId} {
+      allow get: if true;
+      allow list: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+      allow create: if request.auth != null
+        && shareId.matches('^[A-Za-z0-9]{20,40}$')
+        && validShare();
+      allow update: if request.auth != null
+        && resource.data.ownerUid == request.auth.uid
+        && validShare();
+      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+
+      match /chunks/{index} {
+        allow get: if true;
+        // Chunks are written in the same batch as the share document, so check its post-batch owner.
+        allow create, update: if request.auth != null
+          && index.matches('^[0-9]{1,3}$')
+          && getAfter(/databases/$(database)/documents/shares/$(shareId)).data.ownerUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 700000;
+        allow delete: if request.auth != null
+          && get(/databases/$(database)/documents/shares/$(shareId)).data.ownerUid == request.auth.uid;
       }
     }
 

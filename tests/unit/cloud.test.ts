@@ -4,7 +4,19 @@ import { serializeProject } from '../../src/engine/project-serializer'
 import type { ProjectSummary } from '../../src/engine/types'
 import { CloudError } from '../../src/services/cloud/cloud-backend'
 import type { CloudBackend, CloudUser } from '../../src/services/cloud/cloud-backend'
-import { createSyncedRepository, disposeCloud, initializeCloud, signIn, signOut, signUp } from '../../src/services/cloud/cloud-session'
+import {
+  createSyncedRepository,
+  disposeCloud,
+  findCurrentShare,
+  initializeCloud,
+  loadSharedProject,
+  publishCurrentShare,
+  revokeShare,
+  signIn,
+  signOut,
+  signUp,
+} from '../../src/services/cloud/cloud-session'
+import { createShareId, SHARE_ID_PATTERN } from '../../src/services/cloud/cloud-backend'
 import { readFirebaseConfig } from '../../src/services/cloud/firebase-config'
 import { splitIntoChunks } from '../../src/services/cloud/firebase-backend'
 import { LocalStorageProjectRepository } from '../../src/services/persistence/local-storage'
@@ -63,6 +75,31 @@ class FakeBackend implements CloudBackend {
   }
   async removeProject(uid: string, id: string) {
     this.bucket(uid).delete(id)
+  }
+  readonly shares = new Map<string, { ownerUid: string; projectId: string; name: string; serialized: string; updatedAt: string }>()
+  private nextShare = 0
+  async createShare(uid: string, projectId: string, name: string, serialized: string) {
+    this.bucket(uid)
+    const id = `share${String(++this.nextShare).padStart(20, '0')}`
+    this.shares.set(id, { ownerUid: uid, projectId, name, serialized, updatedAt: new Date().toISOString() })
+    return id
+  }
+  async updateShare(uid: string, shareId: string, projectId: string, name: string, serialized: string) {
+    const share = this.shares.get(shareId)
+    if (!share || share.ownerUid !== uid) throw new CloudError('You do not have access to that project.', 'permission-denied')
+    this.shares.set(shareId, { ...share, projectId, name, serialized })
+  }
+  async findShare(uid: string, projectId: string) {
+    for (const [id, share] of this.shares) if (share.ownerUid === uid && share.projectId === projectId) return { id, projectId, updatedAt: share.updatedAt }
+    return null
+  }
+  async revokeShare(uid: string, shareId: string) {
+    if (this.shares.get(shareId)?.ownerUid !== uid) throw new CloudError('You do not have access to that project.', 'permission-denied')
+    this.shares.delete(shareId)
+  }
+  async loadShare(shareId: string) {
+    const share = this.shares.get(shareId)
+    return share ? { name: share.name, serialized: share.serialized } : null
   }
 }
 
@@ -217,5 +254,59 @@ describe('cloud session', () => {
       throw new Error('network')
     })
     expect(useAuthStore.getState().status).toBe('disabled')
+  })
+})
+
+describe('share links', () => {
+  let backend: FakeBackend
+
+  beforeEach(async () => {
+    resetStores()
+    disposeCloud()
+    useAuthStore.setState({ status: 'disabled', user: null, syncStatus: 'idle', syncError: null, authDialogOpen: false })
+    backend = new FakeBackend()
+    createSyncedRepository(new LocalStorageProjectRepository(new MemoryStorage()))
+    await initializeCloud(async () => backend)
+  })
+
+  it('creates unguessable share ids', () => {
+    const ids = new Set(Array.from({ length: 200 }, () => createShareId()))
+    expect(ids.size).toBe(200)
+    for (const id of ids) expect(id).toMatch(SHARE_ID_PATTERN)
+  })
+
+  it('requires sign-in to share', async () => {
+    expect(await publishCurrentShare()).toEqual({ ok: false, error: 'Sign in to create share links.' })
+  })
+
+  it('creates, finds, updates, views and revokes a share', async () => {
+    await signUp('owner@example.com', 'secret1')
+    await flush()
+    useProjectStore.getState().renameProject('Shared one')
+    const created = await publishCurrentShare()
+    expect(created.ok).toBe(true)
+    const shareId = created.ok ? created.value : ''
+    const found = await findCurrentShare()
+    expect(found.ok && found.value?.id).toBe(shareId)
+
+    useProjectStore.getState().renameProject('Shared two')
+    expect((await publishCurrentShare(shareId)).ok).toBe(true)
+    const viewed = await loadSharedProject(shareId, async () => backend)
+    expect(viewed.ok && viewed.value.name).toBe('Shared two')
+
+    expect((await revokeShare(shareId)).ok).toBe(true)
+    expect(await loadSharedProject(shareId, async () => backend)).toEqual({
+      ok: false,
+      error: 'This share link does not exist or was revoked by its owner.',
+    })
+  })
+
+  it('rejects malformed ids and damaged snapshots', async () => {
+    expect((await loadSharedProject('../../etc', async () => backend)).ok).toBe(false)
+    backend.shares.set('badshare0000000000000000', { ownerUid: 'x', projectId: 'p', name: 'x', serialized: '{"evil":true}', updatedAt: '' })
+    expect(await loadSharedProject('badshare0000000000000000', async () => backend)).toEqual({
+      ok: false,
+      error: 'This shared animation is damaged and cannot be played.',
+    })
   })
 })

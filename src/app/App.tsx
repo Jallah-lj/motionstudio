@@ -5,7 +5,8 @@ import { disposeProjectSession, initializeProjectSession } from '../services/pro
 import { useEditorStore } from '../stores/editor-store'
 import { EditorPage } from './EditorPage'
 import { NotFoundPage } from './NotFoundPage'
-import { resolveRoute } from './routes'
+import { matchRoute } from './routes'
+import { SharePage } from './SharePage'
 import styles from './App.module.css'
 
 function createRepository(): LocalStorageProjectRepository | null {
@@ -32,8 +33,16 @@ function withTimeout(promise: Promise<unknown>, ms: number): Promise<void> {
   })
 }
 
-/** Boots persistence (restore last project + autosave), then renders the active route. */
+/** Picks the screen for the current URL. The share viewer never boots the editor or touches local projects. */
 export function App() {
+  const route = matchRoute(window.location.pathname)
+  if (route.id === 'share') return <SharePage shareId={route.shareId} />
+  if (route.id === 'not-found') return <NotFoundPage />
+  return <EditorApp />
+}
+
+/** Boots persistence (restore last project + autosave), then renders the editor. */
+function EditorApp() {
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
@@ -63,5 +72,5 @@ export function App() {
       </div>
     )
   }
-  return resolveRoute(window.location.pathname) === 'editor' ? <EditorPage /> : <NotFoundPage />
+  return <EditorPage />
 }

@@ -1,0 +1,176 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Project } from '../engine/types'
+import { loadProjectImages, SceneRenderer } from '../render/scene-renderer'
+import { loadSharedProject } from '../services/cloud/cloud-session'
+import { formatTimecode } from '../utils/format'
+import { Icons } from '../components/icons'
+import styles from './SharePage.module.css'
+
+type LoadState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; project: Project }
+
+/**
+ * Public, read-only viewer for a shared animation (/share/<id>).
+ * Loads the snapshot without sign-in, validates it, and plays it with the same
+ * renderer used for export. Visitors cannot edit or see anything else.
+ */
+export function SharePage({ shareId }: { shareId: string }) {
+  const [state, setState] = useState<LoadState>({ status: 'loading' })
+
+  useEffect(() => {
+    let active = true
+    loadSharedProject(shareId).then((result) => {
+      if (!active) return
+      setState(result.ok ? { status: 'ready', project: result.value } : { status: 'error', message: result.error })
+    })
+    return () => {
+      active = false
+    }
+  }, [shareId])
+
+  useEffect(() => {
+    document.title = state.status === 'ready' ? `${state.project.name} · MotionStudio` : 'Shared animation · MotionStudio'
+  }, [state])
+
+  return (
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <a className={styles.brand} href="/" title="Open MotionStudio">
+          <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true">
+            <rect width="32" height="32" rx="7" fill="#24262c" />
+            <path d="M7 23V9l9 8 9-8v14" fill="none" stroke="#5b9dff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          MotionStudio
+        </a>
+        {state.status === 'ready' && (
+          <h1 className={styles.title} data-testid="share-title">
+            {state.project.name}
+          </h1>
+        )}
+        <span className={styles.badge}>View only</span>
+      </header>
+      <main className={styles.main}>
+        {state.status === 'loading' && (
+          <div className={styles.message} role="status">
+            Loading animation…
+          </div>
+        )}
+        {state.status === 'error' && (
+          <div className={styles.message} role="alert" data-testid="share-error">
+            {state.message}
+          </div>
+        )}
+        {state.status === 'ready' && <Player project={state.project} />}
+      </main>
+    </div>
+  )
+}
+
+function Player({ project }: { project: Project }) {
+  const scene = project.scenes[0]
+  const stageRef = useRef<HTMLDivElement>(null)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const rendererRef = useRef<SceneRenderer | null>(null)
+  const [frame, setFrame] = useState(0)
+  const [playing, setPlaying] = useState(true)
+  const [fit, setFit] = useState(1)
+  const [ready, setReady] = useState(false)
+  const duration = scene.durationFrames
+
+  // Build the renderer once images are decoded.
+  useEffect(() => {
+    let active = true
+    loadProjectImages(project).then((images) => {
+      if (!active || !stageRef.current) return
+      rendererRef.current = new SceneRenderer(project, scene, { container: stageRef.current, images })
+      rendererRef.current.renderFrame(0)
+      setReady(true)
+    })
+    return () => {
+      active = false
+      rendererRef.current?.destroy()
+      rendererRef.current = null
+    }
+  }, [project, scene])
+
+  // Scale the full-resolution stage to fit the window.
+  useEffect(() => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+    const update = () => {
+      const { width, height } = viewport.getBoundingClientRect()
+      setFit(Math.min(1, width / project.width, height / project.height))
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [project.width, project.height])
+
+  useEffect(() => {
+    if (ready) rendererRef.current?.renderFrame(frame)
+  }, [frame, ready])
+
+  // Playback clock: advance by elapsed time so speed is right at any refresh rate.
+  useEffect(() => {
+    if (!playing || !ready) return
+    let raf = 0
+    let last = performance.now()
+    let position = frame
+    const tick = (now: number) => {
+      position = (position + ((now - last) / 1000) * project.fps) % duration
+      last = now
+      setFrame(Math.floor(position))
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+    // `frame` is only the starting point; restarting on every frame would stall playback.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, ready, project.fps, duration])
+
+  const scrub = useCallback(
+    (value: number) => {
+      setPlaying(false)
+      setFrame(Math.min(duration - 1, Math.max(0, value)))
+    },
+    [duration],
+  )
+
+  return (
+    <div className={styles.player}>
+      <div className={styles.viewport} ref={viewportRef}>
+        <div
+          className={styles.stage}
+          style={{ width: project.width, height: project.height, transform: `translate(-50%, -50%) scale(${fit})` }}
+          ref={stageRef}
+          data-testid="share-stage"
+          data-frame={frame}
+        />
+      </div>
+      <div className={styles.controls}>
+        <button
+          type="button"
+          className={styles.play}
+          onClick={() => setPlaying((value) => !value)}
+          aria-label={playing ? 'Pause' : 'Play'}
+          data-testid="share-play"
+        >
+          {playing ? <Icons.Pause /> : <Icons.Play />}
+        </button>
+        <input
+          type="range"
+          className={styles.scrubber}
+          min={0}
+          max={duration - 1}
+          step={1}
+          value={frame}
+          aria-label="Playback position"
+          onChange={(event) => scrub(Number(event.target.value))}
+        />
+        <span className={styles.time}>
+          {formatTimecode(frame, project.fps)} / {formatTimecode(duration - 1, project.fps)}
+        </span>
+      </div>
+    </div>
+  )
+}

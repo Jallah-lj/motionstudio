@@ -3,8 +3,10 @@ import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { SyncedProjectRepository } from '../persistence/synced-repository'
 import type { ProjectRepository } from '../persistence/project-repository'
-import type { CloudBackend } from './cloud-backend'
-import { CloudError } from './cloud-backend'
+import type { CloudBackend, ShareInfo } from './cloud-backend'
+import { CloudError, SHARE_ID_PATTERN } from './cloud-backend'
+import { deserializeProject, serializeProject } from '../../engine/project-serializer'
+import type { Project } from '../../engine/types'
 import { readFirebaseConfig } from './firebase-config'
 
 /**
@@ -31,7 +33,7 @@ export function createSyncedRepository(local: ProjectRepository): SyncedProjectR
   return repository
 }
 
-async function loadBackend(): Promise<CloudBackend | null> {
+export async function loadBackend(): Promise<CloudBackend | null> {
   const config = readFirebaseConfig()
   if (!config) return null
   const { createFirebaseBackend } = await import('./firebase-backend')
@@ -132,4 +134,78 @@ export async function signOut(): Promise<void> {
 /** Uploads the open project now (used by the account menu's "Sync now"). */
 export async function syncNow(): Promise<boolean> {
   return repository ? repository.pushToCloud(useProjectStore.getState().project) : false
+}
+
+// ---- Share links ----
+
+export function shareUrl(shareId: string): string {
+  return `${window.location.origin}/share/${shareId}`
+}
+
+export type ShareResult<T> = { ok: true; value: T } | { ok: false; error: string }
+
+function requireSignedIn(): { backend: CloudBackend; uid: string } | string {
+  const target = getCloudTarget()
+  return target ?? 'Sign in to create share links.'
+}
+
+async function attempt<T>(action: () => Promise<T>, fallback: string): Promise<ShareResult<T>> {
+  try {
+    return { ok: true, value: await action() }
+  } catch (error) {
+    return { ok: false, error: messageOf(error, fallback) }
+  }
+}
+
+/** The existing share link for the open project, if any. */
+export async function findCurrentShare(): Promise<ShareResult<ShareInfo | null>> {
+  const target = requireSignedIn()
+  if (typeof target === 'string') return { ok: false, error: target }
+  const projectId = useProjectStore.getState().project.id
+  return attempt(() => target.backend.findShare(target.uid, projectId), 'Could not check the share link.')
+}
+
+/** Publishes the open project as a read-only snapshot (or refreshes an existing link). */
+export async function publishCurrentShare(existingShareId?: string): Promise<ShareResult<string>> {
+  const target = requireSignedIn()
+  if (typeof target === 'string') return { ok: false, error: target }
+  const { project } = useProjectStore.getState()
+  const serialized = serializeProject(project)
+  return attempt(async () => {
+    if (existingShareId) {
+      await target.backend.updateShare(target.uid, existingShareId, project.id, project.name, serialized)
+      return existingShareId
+    }
+    return target.backend.createShare(target.uid, project.id, project.name, serialized)
+  }, 'Could not publish the share link.')
+}
+
+export async function revokeShare(shareId: string): Promise<ShareResult<void>> {
+  const target = requireSignedIn()
+  if (typeof target === 'string') return { ok: false, error: target }
+  return attempt(() => target.backend.revokeShare(target.uid, shareId), 'Could not revoke the share link.')
+}
+
+/**
+ * Loads a shared animation for the public viewer. The snapshot is
+ * schema-validated like any other untrusted project data.
+ */
+export async function loadSharedProject(
+  shareId: string,
+  backendFactory: () => Promise<CloudBackend | null> = loadBackend,
+): Promise<ShareResult<Project>> {
+  if (!SHARE_ID_PATTERN.test(shareId)) return { ok: false, error: 'This share link is not valid.' }
+  let viewerBackend: CloudBackend | null
+  try {
+    viewerBackend = backend ?? (await backendFactory())
+  } catch {
+    viewerBackend = null
+  }
+  if (!viewerBackend) return { ok: false, error: 'Shared animations are not available in this build.' }
+  const active = viewerBackend
+  const result = await attempt(() => active.loadShare(shareId), 'Could not load the shared animation.')
+  if (!result.ok) return result
+  if (!result.value) return { ok: false, error: 'This share link does not exist or was revoked by its owner.' }
+  const parsed = deserializeProject(result.value.serialized)
+  return parsed.ok ? { ok: true, value: parsed.project } : { ok: false, error: 'This shared animation is damaged and cannot be played.' }
 }

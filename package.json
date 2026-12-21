@@ -16,7 +16,9 @@
   },
   "dependencies": {
     "firebase": "^13.5.1",
+    "gifenc": "^1.0.3",
     "konva": "^10.14.0",
+    "mediabunny": "^1.66.8",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-konva": "^19.3.2",

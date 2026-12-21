@@ -5,7 +5,8 @@ desktop-style workspace, an interactive Konva canvas, layer and property
 management, undo/redo and local project persistence. Milestone 2 adds keyframe
 animation, image layers, copy/paste/duplicate and snapping. Milestone 3 adds
 optional accounts (Firebase Authentication) and cloud project sync (Cloud
-Firestore). The document model is ready for a future Windows desktop build.
+Firestore). Milestone 4 adds MP4, GIF and Lottie export and read-only share
+links. The document model is ready for a future Windows desktop build.
 
 > Note: the editor is 2D (Konva.js is a 2D canvas library). 3D would need a
 > different rendering engine (e.g. Three.js) and is not part of Milestone 1.
@@ -16,12 +17,14 @@ Firestore). The document model is ready for a future Windows desktop build.
 - **Canvas** (react-konva): create rectangles, circles/ellipses and text by clicking or dragging; select (Shift/Ctrl for multi-select), drag, resize and rotate with the Konva Transformer; delete; nudge with the arrow keys. The canvas resolution is configurable (default 1280×720) and scales to fit the window.
 - **Layers**: rename (double-click), delete, hide/show, lock/unlock, reorder (buttons or drag-and-drop), select from the list or the timeline.
 - **Properties**: X/Y, width/height, rotation, opacity, fill colour, visibility, lock, corner radius, and text content/size/style/alignment. With nothing selected you get the project settings: resolution, background, fps and duration.
-- **Accounts and cloud sync** (Milestone 3): sign up or sign in with email and password (with password reset). When signed in, every autosave also goes to your account, so projects open on any device. The account menu shows sync status and has **Sync now** and **Sign out**. The project list marks cloud projects with a cloud icon. Signing in is optional: signed out, MotionStudio works exactly as before and saves in this browser.
+- **Accounts and cloud sync** (Milestone 3): sign up or sign in with email and password (with password reset). The sign-in screen pairs an animated preview of the editor with the form: Sign in / Create account tabs, a show/hide password toggle, a Caps Lock warning, a password strength meter, email checks before anything is sent, and a "Continue without an account" option. When signed in, every autosave also goes to your account, so projects open on any device. The account menu shows sync status and has **Sync now** and **Sign out**. The project list marks cloud projects with a cloud icon. Signing in is optional: signed out, MotionStudio works exactly as before and saves in this browser.
 - **Persistence**: debounced autosave to `localStorage`, a manual save (Ctrl+S), restore after refresh, recent projects, and JSON import/export. All stored and imported data is validated with Zod.
 - **Preview**: plays the timeline at the project fps with the editing overlays hidden and the canvas clipped to its bounds.
 - **Keyframe animation** (Milestone 2): click ◇ next to X, Y, W, H, rotation or opacity to animate that property. Once a property is animated, editing it at the playhead (in the panel, by dragging, resizing or nudging on the canvas) adds or updates a keyframe at that frame. The timeline shows keyframes per layer (expand a layer for per-property tracks). Click a keyframe to select it and jump to it, Shift-click to add to the selection, drag to retime, press Delete to remove, and pick an easing (linear, ease in/out/in-out, hold). Removing a property's last keyframe keeps the value it had at the playhead.
 - **Image layers** (Milestone 2): import PNG, JPEG, WebP or GIF with the Image tool (`I`) or by dropping a file on the canvas. Images are decoded and re-encoded in the browser (at most 2048 px), so only clean bitmap data is stored. Images live in a project asset library shared by duplicated layers, and unused images are removed when their layers are deleted.
 - **Editing** (Milestone 2): copy, cut, paste and duplicate layers, including their animation and images.
+- **Export** (Milestone 4): **Export** in the top bar renders the scene to **MP4** (H.264, using the browser's WebCodecs encoder), **GIF** (10–30 fps, up to 1280 px) or **Lottie JSON** (vector, plays in lottie-web and the iOS/Android Lottie players). Video is rendered frame by frame in a Web Worker with a progress bar and Cancel, and nothing is uploaded.
+- **Share links** (Milestone 4): signed in, **Share** publishes a read-only snapshot of the open project and gives you a link (`/share/<id>`). Anyone with the link can watch it with play/pause and a scrubber, without an account and without seeing the editor or your other projects. **Update to current version** republishes your latest edits to the same link, and **Stop sharing** revokes it immediately.
 - **Snapping** (Milestone 2): dragged objects snap to the canvas edges and centre and to other objects, with pink guides. Toggle it with the magnet button, or hold `Alt` while dragging to bypass it.
 
 ### Keyboard shortcuts
@@ -50,10 +53,10 @@ React 19 · TypeScript (strict) · Vite 8 · Konva + react-konva · Zustand · Z
 
 ```
 src/
-  app/            App bootstrap, route table, editor page shell
+  app/            App bootstrap, route table, editor page shell, read-only share viewer (SharePage)
   components/
     layout/       TopBar, LeftToolbar, RightPropertiesPanel, BottomTimeline, menus, notifications
-    ui/           Reusable inputs (NumberField, ColorField, IconButton)
+    ui/           Reusable inputs (NumberField, ColorField, IconButton) and Modal
   editor/
     canvas/       AnimationCanvas, CanvasObject, CanvasTransformer, ZoomControls
     layers/       LayerPanel, LayerItem
@@ -62,6 +65,8 @@ src/
   engine/         Framework-free core: types, Zod schema, serializer and migrations,
                   layer operations, keyframe editing operations, project factory,
                   keyframe interpolation
+  render/         Konva attribute helpers shared by editor/export/viewer, imperative SceneRenderer
+  export/         Video export (main thread renders, encoder.worker.ts encodes GIF/MP4), Lottie exporter
   stores/         Zustand stores: project (document, layers, history), selection, canvas (viewport), editor (UI)
   services/
     persistence/  ProjectRepository interface, localStorage implementation, synced (local + cloud) repository, autosave controller
@@ -85,6 +90,10 @@ Key decisions:
 - **The cloud provider sits behind `CloudBackend`.** `firebase-backend.ts` implements it with Firebase Auth and the Firestore Lite client. The Firebase SDK is loaded on demand (auth about 76 KB, Firestore about 154 KB on first sync), so local-only use stays light. Unit tests use an in-memory fake backend. Another provider could be added by implementing the same interface.
 - **Cloud data layout.** `users/{uid}/projects/{projectId}` holds the project name, `updatedAt` and a chunk count. `users/{uid}/projects/{projectId}/chunks/{n}` holds the serialized project split into 700 KB pieces, because Firestore documents are limited to 1 MiB and projects with images can be larger. All pieces are written in one atomic batch.
 - **Data is versioned.** Every project has `schemaVersion`. `project-serializer.ts` runs migrations before validation. v1 → v2 added the image asset library, and existing saved projects upgrade automatically.
+- **One renderer, three uses.** The editor canvas, video export and the share viewer all build Konva nodes from `render/layer-shapes.ts`, so exports and shared links look exactly like the editor. `SceneRenderer` draws any frame into an off-screen canvas.
+- **Export runs off the main thread where it can.** Frames are drawn on the main thread (Konva needs the DOM), transferred as `ImageBitmap`s to `export/encoder.worker.ts`, and encoded there: GIF with gifenc (per-frame 256-colour palette), MP4 with Mediabunny over WebCodecs (H.264, fast-start). One frame is in flight at a time, so memory stays flat for long animations.
+- **Lottie is a direct mapping**, not a rasterisation: rectangles and ellipses become shape layers, text becomes text layers, images are embedded, keyframes keep their easing as bezier handles (hold keys stay hold). When width and height keyframes don't line up they are baked per frame.
+- **Share links are snapshots.** `shares/{shareId}` (plus `chunks/{n}`) stores a copy of the project with its owner's uid. The id is 22 random base62 characters (about 131 bits), so links can't be guessed. The viewer validates the snapshot with the same Zod schema as any other project data.
 - **Undo/redo** keeps immutable project snapshots (up to 100). Rapid edits to one field are merged into a single step.
 
 ## Prerequisites
@@ -165,6 +174,8 @@ The Firebase project `motionstudio-a0e59` (Spark, no-cost plan) has Email/Passwo
 npx firebase-tools@14 deploy --only firestore:rules --project motionstudio-a0e59
 ```
 
+Share links need the `shares` rules from the same file, published on 21 December 2026.
+
 `public/_headers` allows the browser to connect to `firestore.googleapis.com`, `identitytoolkit.googleapis.com` and `securetoken.googleapis.com` and nothing else outside the site.
 
 ## Security notes
@@ -178,6 +189,8 @@ npx firebase-tools@14 deploy --only firestore:rules --project motionstudio-a0e59
 - Firestore security rules allow a signed-in user to read and write only documents under `users/{their uid}`, restrict each document to known fields with size limits, and deny everything else. Anonymous requests are refused.
 - Sign-in uses email and password only, so no third-party sign-in pages or iframes are loaded. Credentials go directly to Firebase Authentication; MotionStudio never stores them.
 - Cloud copies are validated with the same Zod schema as local and imported data. A damaged cloud copy is ignored in favour of the local one.
+- Share links: anyone can **get** a share by its exact id, but nobody can list shares except their owner, and only the owner can create, change or delete one (checked against the share's `ownerUid`, including for its chunks). The viewer route only accepts 20–40 character alphanumeric ids, and shared data is schema-validated before it is drawn.
+- Exports are produced entirely in the browser; no project data is sent anywhere to render video.
 
 ## Current limitations
 
@@ -191,7 +204,10 @@ npx firebase-tools@14 deploy --only firestore:rules --project motionstudio-a0e59
 - Cloud projects you open are also cached in the browser, and that copy stays after you sign out. On a shared computer, delete it from the browser's site data.
 - No email verification, Google sign-in or account deletion from inside the app yet. Projects can't be deleted from the app either (only replaced).
 - Firestore's free tier allows 1 GiB of stored data and 20,000 writes a day. Each autosave writes a few documents.
-- No video export.
+- MP4 export needs a browser with WebCodecs H.264 encoding (current Chrome, Edge and Safari; Firefox on Windows may refuse). The dialog says so and suggests GIF instead. There is no audio and no WebM option.
+- GIF uses a separate 256-colour palette per frame without dithering, so smooth gradients and photos band.
+- Lottie: text uses the font by name, so players need that font installed (the dialog warns). Corner radius on animated-size rectangles is fixed, and the Lottie file is not re-imported into MotionStudio.
+- A share link is a snapshot: later edits are not visible until you press **Update to current version**. Each project has one link at a time.
 
 ## Roadmap
 
@@ -199,5 +215,6 @@ npx firebase-tools@14 deploy --only firestore:rules --project motionstudio-a0e59
 - **Milestone 2.5: Polish.** Centre-based rotation, grouping, marquee selection, colour keyframes, bezier easing editor, onion-skinning, assets in IndexedDB to lift the storage limit.
 - **Milestone 3: Cloud** (done). Firebase email/password accounts, cloud project sync through Firestore, owner-only security rules.
 - **Milestone 3.5: Cloud polish.** Conflict detection, project deletion and account deletion, email verification, Google sign-in.
-- **Milestone 4: Export and sharing.** MP4/WebM/GIF rendering, share links, templates.
+- **Milestone 4: Export and sharing** (done). MP4 (H.264) and GIF export in a worker, Lottie JSON export, read-only share links with owner revoke.
+- **Milestone 4.5: Export polish.** WebM, audio tracks, dithered GIFs, PNG sequence, templates, share-link previews (thumbnails).
 - **Milestone 5: Desktop.** A Windows installer (Tauri or Electron) built from the same codebase, with native file access.

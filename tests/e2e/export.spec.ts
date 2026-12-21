@@ -1,0 +1,123 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { createObject, openEditor, setField } from './helpers'
+
+/** A short animated scene: a rectangle moving right over 10 frames. */
+async function buildAnimation(page: Page): Promise<void> {
+  await openEditor(page)
+  await setField(page, 'scene-duration', '10')
+  await createObject(page, 'rectangle', 300, 300)
+  await page.getByTestId('prop-x-keyframe').click()
+  const ruler = page.getByTestId('timeline-ruler')
+  const box = (await ruler.boundingBox())!
+  await page.mouse.click(box.x + 9 * 8 + 4, box.y + box.height / 2)
+  await setField(page, 'prop-x', '900')
+  await page.getByTestId('export-open').click()
+}
+
+async function exportAndRead(page: Page): Promise<Buffer> {
+  const downloadPromise = page.waitForEvent('download', { timeout: 60_000 })
+  await page.getByTestId('export-start').click()
+  const download = await downloadPromise
+  return readFile((await download.path())!)
+}
+
+test.describe('export', () => {
+  test('exports a GIF', async ({ page }) => {
+    await buildAnimation(page)
+    await page.getByTestId('export-format-gif').click()
+    await page.getByTestId('export-scale').selectOption('0.25')
+    await page.getByTestId('export-fps').selectOption('10')
+    await expect(page.getByTestId('export-summary')).toContainText('320 × 180 px · 10 fps · 0.33 s · 3 frames')
+    const bytes = await exportAndRead(page)
+    expect(bytes.subarray(0, 6).toString('ascii')).toBe('GIF89a')
+    expect(bytes.readUInt16LE(6)).toBe(320)
+    expect(bytes.readUInt16LE(8)).toBe(180)
+    await expect(page.getByTestId('export-dialog')).toHaveCount(0)
+  })
+
+  test('exports an MP4 or explains why it cannot', async ({ page }) => {
+    await buildAnimation(page)
+    await page.getByTestId('export-scale').selectOption('0.5')
+    const supported = await page.evaluate(async () => {
+      if (typeof VideoEncoder === 'undefined') return false
+      const result = await VideoEncoder.isConfigSupported({ codec: 'avc1.42001f', width: 640, height: 360 })
+      return Boolean(result.supported)
+    })
+    if (!supported) {
+      await page.getByTestId('export-start').click()
+      await expect(page.getByTestId('export-error')).toContainText(/cannot encode MP4/)
+      return
+    }
+    const bytes = await exportAndRead(page)
+    expect(bytes.subarray(4, 8).toString('ascii')).toBe('ftyp')
+    expect(bytes.includes(Buffer.from('avc1'))).toBe(true)
+  })
+
+  test('exports Lottie JSON', async ({ page }) => {
+    await buildAnimation(page)
+    await page.getByTestId('export-format-lottie').click()
+    const bytes = await exportAndRead(page)
+    const json = JSON.parse(bytes.toString('utf8'))
+    expect(json).toMatchObject({ v: '5.7.4', fr: 30, op: 10, w: 1280, h: 720 })
+    expect(json.layers).toHaveLength(2)
+    expect(json.layers[0].ks.p.x.k.map((key: { t: number }) => key.t)).toEqual([0, 9])
+  })
+})
+
+test.describe('share UI', () => {
+  test('asks to sign in before sharing', async ({ page }) => {
+    await openEditor(page)
+    await page.getByTestId('share-open').click()
+    await expect(page.getByTestId('share-dialog')).toContainText('Sign in to create a view-only link')
+    await page.getByTestId('share-sign-in').click()
+    await expect(page.getByTestId('auth-dialog')).toBeVisible()
+  })
+
+  test('shows a clear message for a link that does not exist', async ({ page }) => {
+    await page.goto('/share/DoesNotExist0000000000')
+    await expect(page.getByTestId('share-error')).toContainText('does not exist or was revoked', { timeout: 20_000 })
+  })
+})
+
+test.describe('share viewer', () => {
+  test('plays a shared animation read-only', async ({ page }) => {
+    // Build a project in the editor, then serve it as a share through a mocked Firestore.
+    await openEditor(page)
+    await createObject(page, 'circle', 640, 360)
+    await page.getByTestId('project-name').fill('Shared demo')
+    await page.getByTestId('project-name').press('Enter')
+    await expect(page.getByTestId('save-status')).toHaveText('Saved')
+    const serialized = await page.evaluate(() => {
+      const id = localStorage.getItem('motionstudio.v1.last')
+      return localStorage.getItem(`motionstudio.v1.project.${id}`)!
+    })
+    const shareId = 'MockedShare00000000000'
+    await page.route('https://firestore.googleapis.com/**', async (route) => {
+      const body = route.request().postDataJSON() as { documents?: string[] } | null
+      const found = (body?.documents ?? []).map((name) => {
+        const fields = name.endsWith(`/shares/${shareId}`)
+          ? { name: { stringValue: 'Shared demo' }, chunkCount: { integerValue: '1' }, ownerUid: { stringValue: 'owner' } }
+          : name.endsWith(`/shares/${shareId}/chunks/0`)
+            ? { data: { stringValue: serialized } }
+            : null
+        const time = '2026-12-21T00:00:00Z'
+        return fields ? { found: { name, fields, createTime: time, updateTime: time }, readTime: time } : { missing: name, readTime: time }
+      })
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(found) })
+    })
+    await page.goto(`/share/${shareId}`)
+    await expect(page.getByTestId('share-title')).toHaveText('Shared demo', { timeout: 20_000 })
+    await expect(page.locator('[data-testid=share-stage] canvas')).toHaveCount(1)
+    // Plays by default, pauses on click.
+    await expect.poll(async () => Number(await page.getByTestId('share-stage').getAttribute('data-frame'))).toBeGreaterThan(3)
+    await page.getByTestId('share-play').click()
+    const paused = await page.getByTestId('share-stage').getAttribute('data-frame')
+    await page.waitForTimeout(300)
+    await expect(page.getByTestId('share-stage')).toHaveAttribute('data-frame', paused!)
+    // No editing UI on the viewer.
+    await expect(page.getByTestId('tool-rectangle')).toHaveCount(0)
+    await expect(page.getByTestId('export-open')).toHaveCount(0)
+  })
+})
