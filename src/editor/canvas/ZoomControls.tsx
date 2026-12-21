@@ -1,0 +1,47 @@
+import { Icons } from '../../components/icons'
+import { useCanvasStore } from '../../stores/canvas-store'
+import { useProjectStore } from '../../stores/project-store'
+import styles from './AnimationCanvas.module.css'
+
+const ZOOM_STEP = 1.25
+
+export function ZoomControls({ scale }: { scale: number }) {
+  const width = useProjectStore((state) => state.project.width)
+  const height = useProjectStore((state) => state.project.height)
+  const fitMode = useCanvasStore((state) => state.fitMode)
+  const zoomBy = useCanvasStore((state) => state.zoomBy)
+  const setZoom = useCanvasStore((state) => state.setZoom)
+  const fitToScreen = useCanvasStore((state) => state.fitToScreen)
+  const canvas = { width, height }
+
+  return (
+    <div className={styles.zoomControls} role="group" aria-label="Zoom">
+      <button type="button" className={styles.zoomButton} onClick={() => zoomBy(1 / ZOOM_STEP, canvas)} aria-label="Zoom out" title="Zoom out (Ctrl + -)">
+        <Icons.Minus />
+      </button>
+      <button
+        type="button"
+        className={styles.zoomValue}
+        onClick={() => setZoom(1, canvas)}
+        title="Reset to 100%"
+        data-testid="zoom-value"
+      >
+        {Math.round(scale * 100)}%
+      </button>
+      <button type="button" className={styles.zoomButton} onClick={() => zoomBy(ZOOM_STEP, canvas)} aria-label="Zoom in" title="Zoom in (Ctrl + +)">
+        <Icons.Plus />
+      </button>
+      <span className={styles.zoomDivider} />
+      <button
+        type="button"
+        className={styles.zoomButton}
+        data-active={fitMode || undefined}
+        onClick={fitToScreen}
+        aria-label="Fit to screen"
+        title="Fit to screen (Shift + 1)"
+      >
+        <Icons.Fit />
+      </button>
+    </div>
+  )
+}

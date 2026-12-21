@@ -1,0 +1,52 @@
+import { create } from 'zustand'
+import { clamp } from '../utils/math'
+import { computeFitScale, MAX_ZOOM, MIN_ZOOM, panForZoomAtPoint } from '../utils/viewport'
+import type { Point, Size } from '../utils/viewport'
+
+/** Viewport state of the canvas editor: zoom, pan and the size of the drawing area. */
+export interface CanvasStoreState {
+  viewport: Size
+  /** When true the zoom tracks the viewport so the whole canvas is visible. */
+  fitMode: boolean
+  zoom: number
+  pan: Point
+  setViewport: (size: Size) => void
+  /** Sets an absolute zoom; `anchor` (screen point) stays fixed, defaults to the viewport centre. */
+  setZoom: (zoom: number, canvas: Size, anchor?: Point) => void
+  zoomBy: (factor: number, canvas: Size, anchor?: Point) => void
+  fitToScreen: () => void
+  panBy: (delta: Point) => void
+}
+
+/** The scale actually used for rendering. */
+export function getEffectiveScale(state: Pick<CanvasStoreState, 'fitMode' | 'zoom' | 'viewport'>, canvas: Size): number {
+  return state.fitMode ? computeFitScale(state.viewport, canvas) : state.zoom
+}
+
+export const useCanvasStore = create<CanvasStoreState>()((set, get) => ({
+  viewport: { width: 800, height: 600 },
+  fitMode: true,
+  zoom: 1,
+  pan: { x: 0, y: 0 },
+  setViewport: (size) =>
+    set((state) =>
+      state.viewport.width === size.width && state.viewport.height === size.height ? state : { viewport: size },
+    ),
+  setZoom: (zoom, canvas, anchor) => {
+    const state = get()
+    const oldScale = getEffectiveScale(state, canvas)
+    const newScale = clamp(zoom, MIN_ZOOM, MAX_ZOOM)
+    const point = anchor ?? { x: state.viewport.width / 2, y: state.viewport.height / 2 }
+    set({
+      fitMode: false,
+      zoom: newScale,
+      pan: panForZoomAtPoint(state.viewport, canvas, state.pan, oldScale, newScale, point),
+    })
+  },
+  zoomBy: (factor, canvas, anchor) => {
+    const state = get()
+    state.setZoom(getEffectiveScale(state, canvas) * factor, canvas, anchor)
+  },
+  fitToScreen: () => set({ fitMode: true, pan: { x: 0, y: 0 } }),
+  panBy: (delta) => set((state) => ({ pan: { x: state.pan.x + delta.x, y: state.pan.y + delta.y } })),
+}))

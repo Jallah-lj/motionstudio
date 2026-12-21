@@ -1,0 +1,396 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type Konva from 'konva'
+import { Group, Layer as KonvaLayer, Rect, Stage } from 'react-konva'
+import { resolveLayerAtFrame } from '../../engine/animation'
+import { DEFAULT_SIZES } from '../../engine/project-factory'
+import type { Layer, LayerPatch } from '../../engine/types'
+import { getEffectiveScale, useCanvasStore } from '../../stores/canvas-store'
+import { useEditorStore } from '../../stores/editor-store'
+import { selectActiveScene, useProjectStore } from '../../stores/project-store'
+import { useSelectionStore } from '../../stores/selection-store'
+import { roundTo } from '../../utils/math'
+import { computeCanvasOrigin, screenToLogical } from '../../utils/viewport'
+import type { Point } from '../../utils/viewport'
+import { TOOLS_BY_ID } from '../tools'
+import { CanvasObject } from './CanvasObject'
+import { CanvasTransformer } from './CanvasTransformer'
+import { ZoomControls } from './ZoomControls'
+import styles from './AnimationCanvas.module.css'
+
+const ACCENT = '#4c8dff'
+/** Drags shorter than this (logical px) count as a click and create a default-sized object. */
+const CLICK_THRESHOLD = 4
+
+interface Draft {
+  start: Point
+  current: Point
+}
+
+function draftBounds(draft: Draft) {
+  return {
+    x: Math.min(draft.start.x, draft.current.x),
+    y: Math.min(draft.start.y, draft.current.y),
+    width: Math.abs(draft.current.x - draft.start.x),
+    height: Math.abs(draft.current.y - draft.start.y),
+  }
+}
+
+/** The main editing surface: renders the active scene with react-konva and handles direct manipulation. */
+export function AnimationCanvas() {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const nodesRef = useRef(new Map<string, Konva.Node>())
+  const pendingDragIds = useRef(new Set<string>())
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [hoveredId, setHoveredId] = useState<string | null>(null)
+
+  const project = useProjectStore((state) => state.project)
+  const scene = useProjectStore(selectActiveScene)
+  const updateLayers = useProjectStore((state) => state.updateLayers)
+  const addLayer = useProjectStore((state) => state.addLayer)
+
+  const selectedIds = useSelectionStore((state) => state.selectedIds)
+  const select = useSelectionStore((state) => state.select)
+  const setSelection = useSelectionStore((state) => state.setSelection)
+  const clearSelection = useSelectionStore((state) => state.clearSelection)
+
+  const activeTool = useEditorStore((state) => state.activeTool)
+  const currentFrame = useEditorStore((state) => state.currentFrame)
+  const isPreviewing = useEditorStore((state) => state.isPreviewing)
+  const setTool = useEditorStore((state) => state.setTool)
+  const requestTextFocus = useEditorStore((state) => state.requestTextFocus)
+  const notify = useEditorStore((state) => state.notify)
+
+  const viewport = useCanvasStore((state) => state.viewport)
+  const fitMode = useCanvasStore((state) => state.fitMode)
+  const zoom = useCanvasStore((state) => state.zoom)
+  const pan = useCanvasStore((state) => state.pan)
+  const setViewport = useCanvasStore((state) => state.setViewport)
+  const zoomBy = useCanvasStore((state) => state.zoomBy)
+  const panBy = useCanvasStore((state) => state.panBy)
+
+  const canvasSize = useMemo(() => ({ width: project.width, height: project.height }), [project.width, project.height])
+  const scale = getEffectiveScale({ fitMode, zoom, viewport }, canvasSize)
+  const origin = computeCanvasOrigin(viewport, canvasSize, scale, pan)
+  const creationType = TOOLS_BY_ID[activeTool].creates
+  const editing = !isPreviewing
+
+  // Keep the stage sized to its container.
+  useEffect(() => {
+    const element = containerRef.current
+    if (!element) return
+    const update = () => setViewport({ width: Math.max(1, element.clientWidth), height: Math.max(1, element.clientHeight) })
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [setViewport])
+
+  const resolvedLayers = useMemo(
+    () => scene.layers.map((layer) => resolveLayerAtFrame(layer, currentFrame)),
+    [scene.layers, currentFrame],
+  )
+  const layersById = useMemo(() => new Map(resolvedLayers.map((layer) => [layer.id, layer])), [resolvedLayers])
+
+  const transformableIds = useMemo(
+    () =>
+      editing
+        ? selectedIds.filter((id) => {
+            const layer = layersById.get(id)
+            return layer !== undefined && layer.visible && !layer.locked
+          })
+        : [],
+    [editing, selectedIds, layersById],
+  )
+
+  const registerNode = useCallback((id: string, node: Konva.Node | null) => {
+    if (node) nodesRef.current.set(id, node)
+    else nodesRef.current.delete(id)
+  }, [])
+  const getNode = useCallback((id: string) => nodesRef.current.get(id), [])
+
+  const toLogical = useCallback(
+    (stage: Konva.Stage | null): Point | null => {
+      const pointer = stage?.getPointerPosition()
+      return pointer ? screenToLogical(pointer, origin, scale) : null
+    },
+    [origin, scale],
+  )
+
+  // ---- Object interaction ----
+
+  const handleObjectPointerDown = useCallback(
+    (id: string, event: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+      event.cancelBubble = true
+      const additive = event.evt.shiftKey || event.evt.ctrlKey || event.evt.metaKey
+      const alreadySelected = useSelectionStore.getState().selectedIds.includes(id)
+      // Keep a multi-selection intact when starting to drag one of its members.
+      if (additive || !alreadySelected) select(id, { additive })
+    },
+    [select],
+  )
+
+  /**
+   * The Transformer moves all attached nodes together and each fires dragend,
+   * so drag results are batched into a single store update (one undo step).
+   */
+  const handleObjectDragEnd = useCallback(
+    (id: string) => {
+      pendingDragIds.current.add(id)
+      if (pendingDragIds.current.size > 1) return
+      queueMicrotask(() => {
+        const patches = new Map<string, LayerPatch>()
+        for (const dragId of pendingDragIds.current) {
+          const node = nodesRef.current.get(dragId)
+          if (node) patches.set(dragId, { x: roundTo(node.x()), y: roundTo(node.y()) })
+        }
+        pendingDragIds.current.clear()
+        updateLayers(patches)
+      })
+    },
+    [updateLayers],
+  )
+
+  const handleTransformEnd = useCallback(
+    (nodes: Konva.Node[]) => {
+      const patches = new Map<string, LayerPatch>()
+      for (const node of nodes) {
+        const layer = layersById.get(node.id())
+        if (!layer) continue
+        const scaleX = Math.abs(node.scaleX())
+        const scaleY = Math.abs(node.scaleY())
+        // Bake scale into width/height so strokes and text never render stretched.
+        node.scale({ x: 1, y: 1 })
+        const patch: LayerPatch = {
+          x: roundTo(node.x()),
+          y: roundTo(node.y()),
+          width: roundTo(Math.max(1, layer.width * scaleX)),
+          rotation: roundTo(node.rotation()),
+        }
+        if (layer.type === 'text') {
+          // Text height follows its content; vertical scaling changes the font size instead.
+          if (Math.abs(scaleY - 1) > 0.001) patch.fontSize = roundTo(Math.max(1, layer.fontSize * scaleY))
+        } else {
+          patch.height = roundTo(Math.max(1, layer.height * scaleY))
+        }
+        patches.set(layer.id, patch)
+      }
+      updateLayers(patches)
+    },
+    [layersById, updateLayers],
+  )
+
+  const handleTextMeasured = useCallback(
+    (id: string, height: number) => useProjectStore.getState().updateLayer(id, { height }, { mergeWithPrevious: true }),
+    [],
+  )
+
+  const handleDoubleClick = useCallback(
+    (layer: Layer) => {
+      if (layer.type !== 'text') return
+      setSelection([layer.id])
+      requestTextFocus()
+    },
+    [setSelection, requestTextFocus],
+  )
+
+  // ---- Stage interaction: creation and deselection ----
+
+  const finishDraft = useCallback(
+    (finalDraft: Draft) => {
+      if (!creationType) return
+      const bounds = draftBounds(finalDraft)
+      const isClick = bounds.width < CLICK_THRESHOLD && bounds.height < CLICK_THRESHOLD
+      const size = DEFAULT_SIZES[creationType]
+      const rect = isClick
+        ? { x: finalDraft.start.x - size.width / 2, y: finalDraft.start.y - size.height / 2, width: size.width, height: size.height }
+        : { ...bounds, width: Math.max(bounds.width, 4), height: Math.max(bounds.height, 4) }
+      try {
+        const layer = addLayer(creationType, {
+          x: Math.round(rect.x),
+          y: Math.round(rect.y),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+        })
+        setSelection([layer.id])
+        setTool('select')
+        if (layer.type === 'text') requestTextFocus()
+      } catch (error) {
+        notify('error', error instanceof Error ? error.message : 'Could not create the object.')
+      }
+    },
+    [creationType, addLayer, setSelection, setTool, requestTextFocus, notify],
+  )
+
+  const handleStagePointerDown = useCallback(
+    (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+      if (!editing) return
+      if ('button' in event.evt && event.evt.button !== 0) return
+      // Pointer-downs on transform handles bubble here; they must not clear the selection.
+      if (event.target.findAncestor('.selection-transformer')) return
+      const stage = event.target.getStage()
+      const point = toLogical(stage)
+      if (!point) return
+      if (creationType) {
+        setDraft({ start: point, current: point })
+        return
+      }
+      const additive = event.evt.shiftKey || event.evt.ctrlKey || event.evt.metaKey
+      if (!additive) clearSelection()
+    },
+    [editing, creationType, toLogical, clearSelection],
+  )
+
+  const handleStagePointerMove = useCallback(
+    (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+      if (!draft) return
+      const point = toLogical(event.target.getStage())
+      if (point) setDraft({ start: draft.start, current: point })
+    },
+    [draft, toLogical],
+  )
+
+  // Finish drawing even if the pointer is released outside the canvas.
+  useEffect(() => {
+    if (!draft) return
+    const handleUp = () => {
+      setDraft(null)
+      finishDraft(draft)
+    }
+    window.addEventListener('pointerup', handleUp)
+    return () => window.removeEventListener('pointerup', handleUp)
+  }, [draft, finishDraft])
+
+  const handleWheel = useCallback(
+    (event: Konva.KonvaEventObject<WheelEvent>) => {
+      event.evt.preventDefault()
+      const { deltaX, deltaY, ctrlKey, metaKey, shiftKey } = event.evt
+      if (ctrlKey || metaKey) {
+        const pointer = event.target.getStage()?.getPointerPosition() ?? undefined
+        zoomBy(Math.exp(-deltaY * 0.0015), canvasSize, pointer)
+      } else {
+        panBy(shiftKey ? { x: -deltaY, y: 0 } : { x: -deltaX, y: -deltaY })
+      }
+    },
+    [zoomBy, panBy, canvasSize],
+  )
+
+  const selectedLayers = editing
+    ? selectedIds.map((id) => layersById.get(id)).filter((layer): layer is Layer => layer !== undefined && layer.visible)
+    : []
+  const hoveredLayer = editing && hoveredId && !selectedIds.includes(hoveredId) ? layersById.get(hoveredId) : undefined
+  const draftRect = draft ? draftBounds(draft) : null
+  const outlineWidth = 1 / scale
+
+  return (
+    <div
+      ref={containerRef}
+      className={styles.container}
+      data-testid="canvas-container"
+      data-tool={activeTool}
+      data-scale={scale.toFixed(4)}
+      data-origin-x={origin.x.toFixed(2)}
+      data-origin-y={origin.y.toFixed(2)}
+      style={{ cursor: creationType ? 'crosshair' : 'default' }}
+    >
+      <Stage
+        width={viewport.width}
+        height={viewport.height}
+        onMouseDown={handleStagePointerDown}
+        onTouchStart={handleStagePointerDown}
+        onMouseMove={handleStagePointerMove}
+        onTouchMove={handleStagePointerMove}
+        onWheel={handleWheel}
+      >
+        <KonvaLayer>
+          <Group x={origin.x} y={origin.y} scaleX={scale} scaleY={scale}>
+            <Rect
+              name="canvas-background"
+              width={project.width}
+              height={project.height}
+              fill={scene.background}
+              shadowColor="#000000"
+              shadowBlur={24}
+              shadowOpacity={0.45}
+              shadowForStrokeEnabled={false}
+              listening={false}
+            />
+            <Group
+              clipX={isPreviewing ? 0 : undefined}
+              clipY={isPreviewing ? 0 : undefined}
+              clipWidth={isPreviewing ? project.width : undefined}
+              clipHeight={isPreviewing ? project.height : undefined}
+            >
+              {resolvedLayers.map((layer) => (
+                <CanvasObject
+                  key={layer.id}
+                  layer={layer}
+                  interactive={editing && activeTool === 'select' && !layer.locked}
+                  registerNode={registerNode}
+                  onPointerDown={handleObjectPointerDown}
+                  onDragEnd={handleObjectDragEnd}
+                  onHover={setHoveredId}
+                  onDoubleClick={handleDoubleClick}
+                  onTextMeasured={handleTextMeasured}
+                />
+              ))}
+            </Group>
+            {/* Canvas boundary */}
+            <Rect
+              width={project.width}
+              height={project.height}
+              stroke="#3a3d45"
+              strokeWidth={outlineWidth}
+              listening={false}
+            />
+            {/* Selection outlines (also shown for locked layers, which get no transform handles) */}
+            {selectedLayers.map((layer) => (
+              <Rect
+                key={`outline-${layer.id}`}
+                x={layer.x}
+                y={layer.y}
+                width={layer.width}
+                height={layer.height}
+                rotation={layer.rotation}
+                stroke={layer.locked ? '#9aa0ab' : ACCENT}
+                strokeWidth={outlineWidth}
+                dash={layer.locked ? [4 / scale, 3 / scale] : undefined}
+                listening={false}
+              />
+            ))}
+            {hoveredLayer && (
+              <Rect
+                x={hoveredLayer.x}
+                y={hoveredLayer.y}
+                width={hoveredLayer.width}
+                height={hoveredLayer.height}
+                rotation={hoveredLayer.rotation}
+                stroke={ACCENT}
+                strokeWidth={outlineWidth}
+                opacity={0.6}
+                listening={false}
+              />
+            )}
+            {draftRect && (
+              <Rect
+                {...draftRect}
+                stroke={ACCENT}
+                strokeWidth={outlineWidth}
+                dash={[4 / scale, 4 / scale]}
+                fill="rgba(76, 141, 255, 0.08)"
+                listening={false}
+              />
+            )}
+          </Group>
+          <CanvasTransformer
+            nodeIds={transformableIds}
+            getNode={getNode}
+            layoutKey={resolvedLayers}
+            onTransformEnd={handleTransformEnd}
+          />
+        </KonvaLayer>
+      </Stage>
+      <ZoomControls scale={scale} />
+      {isPreviewing && <div className={styles.previewBadge}>Preview</div>}
+    </div>
+  )
+}

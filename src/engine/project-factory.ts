@@ -1,0 +1,100 @@
+import { createId } from '../utils/id'
+import { CURRENT_SCHEMA_VERSION } from './types'
+import type { CircleLayer, Layer, LayerType, Project, RectangleLayer, Scene, TextLayer } from './types'
+
+export const DEFAULT_PROJECT_SETTINGS = {
+  name: 'Untitled Project',
+  width: 1280,
+  height: 720,
+  fps: 30,
+  durationFrames: 150,
+  background: '#ffffff',
+} as const
+
+export const DEFAULT_FILLS: Record<LayerType, string> = {
+  rectangle: '#4c8dff',
+  circle: '#ff7a59',
+  text: '#1f2330',
+}
+
+export const DEFAULT_SIZES: Record<LayerType, { width: number; height: number }> = {
+  rectangle: { width: 240, height: 140 },
+  circle: { width: 160, height: 160 },
+  text: { width: 360, height: 60 },
+}
+
+export interface CreateProjectOptions {
+  name?: string
+  width?: number
+  height?: number
+  fps?: number
+  durationFrames?: number
+  background?: string
+  now?: Date
+}
+
+export function createScene(name = 'Scene 1', durationFrames: number = DEFAULT_PROJECT_SETTINGS.durationFrames, background: string = DEFAULT_PROJECT_SETTINGS.background): Scene {
+  return { id: createId(), name, durationFrames, background, layers: [] }
+}
+
+export function createProject(options: CreateProjectOptions = {}): Project {
+  const timestamp = (options.now ?? new Date()).toISOString()
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    id: createId(),
+    name: options.name?.trim() || DEFAULT_PROJECT_SETTINGS.name,
+    width: options.width ?? DEFAULT_PROJECT_SETTINGS.width,
+    height: options.height ?? DEFAULT_PROJECT_SETTINGS.height,
+    fps: options.fps ?? DEFAULT_PROJECT_SETTINGS.fps,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    scenes: [
+      createScene('Scene 1', options.durationFrames ?? DEFAULT_PROJECT_SETTINGS.durationFrames, options.background ?? DEFAULT_PROJECT_SETTINGS.background),
+    ],
+  }
+}
+
+export interface CreateLayerOptions {
+  name: string
+  x: number
+  y: number
+  width?: number
+  height?: number
+  fill?: string
+}
+
+/** Builds a new layer of the given type with sensible defaults. zIndex is assigned by addLayer. */
+export function createLayer(type: LayerType, options: CreateLayerOptions): Layer {
+  const size = DEFAULT_SIZES[type]
+  const base = {
+    id: createId(),
+    name: options.name,
+    x: options.x,
+    y: options.y,
+    width: Math.max(1, options.width ?? size.width),
+    height: Math.max(1, options.height ?? size.height),
+    rotation: 0,
+    opacity: 1,
+    fill: options.fill ?? DEFAULT_FILLS[type],
+    visible: true,
+    locked: false,
+    zIndex: 0,
+    animation: { tracks: {} },
+  }
+  switch (type) {
+    case 'rectangle':
+      return { ...base, type, cornerRadius: 0 } satisfies RectangleLayer
+    case 'circle':
+      return { ...base, type } satisfies CircleLayer
+    case 'text':
+      return {
+        ...base,
+        type,
+        text: 'Your text here',
+        fontSize: 36,
+        fontFamily: 'Inter, Segoe UI, sans-serif',
+        fontStyle: 'normal',
+        align: 'left',
+      } satisfies TextLayer
+  }
+}
