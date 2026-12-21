@@ -7,6 +7,7 @@ import { useEditorStore } from '../../stores/editor-store'
 import { selectCanRedo, selectCanUndo, useProjectStore } from '../../stores/project-store'
 import type { SaveStatus } from '../../stores/project-store'
 import { formatClockTime } from '../../utils/format'
+import { AccountMenu } from './AccountMenu'
 import { ProjectMenu } from './ProjectMenu'
 import styles from './TopBar.module.css'
 
@@ -37,7 +38,7 @@ export function TopBar() {
   const [nameDraft, setNameDraft] = useState<string | null>(null)
 
   const handleNewProject = async () => {
-    const confirmed = window.confirm('Start a new project? Your current project stays saved in this browser.')
+    const confirmed = window.confirm('Start a new project? Your current project stays saved.')
     if (confirmed) await startNewProject()
   }
 
@@ -136,6 +137,8 @@ export function TopBar() {
         {isPreviewing ? <Icons.Stop /> : <Icons.Play />}
         <span>{isPreviewing ? 'Stop' : 'Preview'}</span>
       </button>
+
+      <AccountMenu />
 
       <IconButton
         label={rightPanelOpen ? 'Hide side panel' : 'Show side panel'}

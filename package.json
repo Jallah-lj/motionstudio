@@ -15,6 +15,7 @@
     "deploy:pages": "npm run build && npx wrangler@4 pages deploy dist --project-name motionstudio"
   },
   "dependencies": {
+    "firebase": "^13.5.1",
     "konva": "^10.14.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

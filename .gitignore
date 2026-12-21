@@ -21,6 +21,8 @@ npm-debug.log*
 .env
 .env.*
 !.env.example
+# Public Firebase web config (not secret; see .env.production)
+!.env.production
 *.local
 
 # Cloudflare / Wrangler

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createSyncedRepository, disposeCloud, initializeCloud } from '../services/cloud/cloud-session'
 import { LocalStorageProjectRepository } from '../services/persistence/local-storage'
 import { disposeProjectSession, initializeProjectSession } from '../services/project-session'
 import { useEditorStore } from '../stores/editor-store'
@@ -16,15 +17,33 @@ function createRepository(): LocalStorageProjectRepository | null {
   }
 }
 
+const CLOUD_BOOT_TIMEOUT_MS = 4000
+
+/** Resolves when `promise` settles or after `ms`, whichever is first; never rejects. */
+function withTimeout(promise: Promise<unknown>, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms)
+    promise
+      .catch((error: unknown) => console.error('Cloud startup failed', error))
+      .finally(() => {
+        clearTimeout(timer)
+        resolve()
+      })
+  })
+}
+
 /** Boots persistence (restore last project + autosave), then renders the active route. */
 export function App() {
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
     let active = true
-    const repository = createRepository()
-    const boot = repository ? initializeProjectSession(repository) : Promise.resolve()
-    if (!repository) useEditorStore.getState().notify('error', 'Browser storage is unavailable. Changes will not be saved.')
+    const local = createRepository()
+    if (!local) useEditorStore.getState().notify('error', 'Browser storage is unavailable. Changes will not be saved.')
+    // Learn the signed-in user first (bounded wait) so the last project can come from the cloud.
+    const boot = withTimeout(initializeCloud(), CLOUD_BOOT_TIMEOUT_MS).then(() =>
+      local ? initializeProjectSession(createSyncedRepository(local)) : undefined,
+    )
     boot
       .catch((error: unknown) => console.error('Startup failed', error))
       .finally(() => {
@@ -33,6 +52,7 @@ export function App() {
     return () => {
       active = false
       disposeProjectSession()
+      disposeCloud()
     }
   }, [])
 

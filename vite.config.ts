@@ -37,6 +37,9 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'konva', test: /node_modules[\\/](konva|react-konva)[\\/]/ },
+            // Loaded on demand by cloud-session.ts; keeps local-only startup light.
+            { name: 'firestore', test: /node_modules[\\/](@firebase[\\/](firestore|webchannel-wrapper)|firebase[\\/]firestore)[\\/]?/ },
+            { name: 'firebase', test: /node_modules[\\/](firebase|@firebase)[\\/]/ },
             { name: 'vendor', test: /node_modules[\\/]/ },
           ],
         },

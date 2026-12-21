@@ -186,6 +186,17 @@ export const Icons = {
       <path d="m6 4 4 4-4 4" />
     </Icon>
   ),
+  Cloud: (p: IconProps) => (
+    <Icon {...p}>
+      <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.6 2.5 2.5 0 0 0 4.5 12.5z" />
+    </Icon>
+  ),
+  User: (p: IconProps) => (
+    <Icon {...p}>
+      <circle cx="8" cy="5.5" r="2.5" />
+      <path d="M3 13.5c.6-2.4 2.6-3.7 5-3.7s4.4 1.3 5 3.7" />
+    </Icon>
+  ),
   Close: (p: IconProps) => (
     <Icon {...p}>
       <path d="m4 4 8 8M12 4l-8 8" />

@@ -3,8 +3,9 @@
 A browser-based animation editor. Milestone 1 delivered the editor foundation: a
 desktop-style workspace, an interactive Konva canvas, layer and property
 management, undo/redo and local project persistence. Milestone 2 adds keyframe
-animation, image layers, copy/paste/duplicate and snapping. The document model
-is ready for cloud projects (Supabase) and a future Windows desktop build.
+animation, image layers, copy/paste/duplicate and snapping. Milestone 3 adds
+optional accounts (Firebase Authentication) and cloud project sync (Cloud
+Firestore). The document model is ready for a future Windows desktop build.
 
 > Note: the editor is 2D (Konva.js is a 2D canvas library). 3D would need a
 > different rendering engine (e.g. Three.js) and is not part of Milestone 1.
@@ -15,6 +16,7 @@ is ready for cloud projects (Supabase) and a future Windows desktop build.
 - **Canvas** (react-konva): create rectangles, circles/ellipses and text by clicking or dragging; select (Shift/Ctrl for multi-select), drag, resize and rotate with the Konva Transformer; delete; nudge with the arrow keys. The canvas resolution is configurable (default 1280×720) and scales to fit the window.
 - **Layers**: rename (double-click), delete, hide/show, lock/unlock, reorder (buttons or drag-and-drop), select from the list or the timeline.
 - **Properties**: X/Y, width/height, rotation, opacity, fill colour, visibility, lock, corner radius, and text content/size/style/alignment. With nothing selected you get the project settings: resolution, background, fps and duration.
+- **Accounts and cloud sync** (Milestone 3): sign up or sign in with email and password (with password reset). When signed in, every autosave also goes to your account, so projects open on any device. The account menu shows sync status and has **Sync now** and **Sign out**. The project list marks cloud projects with a cloud icon. Signing in is optional: signed out, MotionStudio works exactly as before and saves in this browser.
 - **Persistence**: debounced autosave to `localStorage`, a manual save (Ctrl+S), restore after refresh, recent projects, and JSON import/export. All stored and imported data is validated with Zod.
 - **Preview**: plays the timeline at the project fps with the editing overlays hidden and the canvas clipped to its bounds.
 - **Keyframe animation** (Milestone 2): click ◇ next to X, Y, W, H, rotation or opacity to animate that property. Once a property is animated, editing it at the playhead (in the panel, by dragging, resizing or nudging on the canvas) adds or updates a keyframe at that frame. The timeline shows keyframes per layer (expand a layer for per-property tracks). Click a keyframe to select it and jump to it, Shift-click to add to the selection, drag to retime, press Delete to remove, and pick an easing (linear, ease in/out/in-out, hold). Removing a property's last keyframe keeps the value it had at the playhead.
@@ -62,7 +64,8 @@ src/
                   keyframe interpolation
   stores/         Zustand stores: project (document, layers, history), selection, canvas (viewport), editor (UI)
   services/
-    persistence/  ProjectRepository interface, localStorage implementation, autosave controller
+    persistence/  ProjectRepository interface, localStorage implementation, synced (local + cloud) repository, autosave controller
+    cloud/        CloudBackend interface, Firebase implementation (loaded on demand), config, auth/sync session
     project-session.ts  Startup restore, new/open/import/export, manual save
     clipboard.ts        In-app copy/cut/paste/duplicate
     image-import.ts     Image validation and safe re-encoding; image-placement.ts adds them to the canvas
@@ -78,7 +81,9 @@ Key decisions:
 
 - **The engine is pure.** `src/engine` knows nothing about React, Konva or storage. Layer operations are immutable functions, so history and React rendering can rely on reference equality.
 - **Animation is separate from rendering.** The canvas draws `resolveLayerAtFrame(layer, frame)`. Keyframe editing (`engine/keyframe-operations.ts`) is pure functions. Edits go through `editLayers(patches, frame)`, which keyframes animated properties and changes the rest directly.
-- **Persistence sits behind an interface.** Stores and UI call `services/project-session.ts`, which talks to a `ProjectRepository`. A Supabase repository can replace or wrap `LocalStorageProjectRepository` without touching the UI.
+- **Persistence sits behind an interface.** Stores and UI call `services/project-session.ts`, which talks to a `ProjectRepository`. `SyncedProjectRepository` wraps the local repository: it always saves to the browser first, then mirrors to the cloud when signed in. Loads pick the newer copy (last write wins), and cloud data is schema-validated exactly like local data.
+- **The cloud provider sits behind `CloudBackend`.** `firebase-backend.ts` implements it with Firebase Auth and the Firestore Lite client. The Firebase SDK is loaded on demand (auth about 76 KB, Firestore about 154 KB on first sync), so local-only use stays light. Unit tests use an in-memory fake backend. Another provider could be added by implementing the same interface.
+- **Cloud data layout.** `users/{uid}/projects/{projectId}` holds the project name, `updatedAt` and a chunk count. `users/{uid}/projects/{projectId}/chunks/{n}` holds the serialized project split into 700 KB pieces, because Firestore documents are limited to 1 MiB and projects with images can be larger. All pieces are written in one atomic batch.
 - **Data is versioned.** Every project has `schemaVersion`. `project-serializer.ts` runs migrations before validation. v1 → v2 added the image asset library, and existing saved projects upgrade automatically.
 - **Undo/redo** keeps immutable project snapshots (up to 100). Rapid edits to one field are merged into a single step.
 
@@ -146,7 +151,21 @@ npm run deploy:pages          # builds and uploads dist/ to the "motionstudio" P
 
 ### Environment configuration
 
-Milestone 1 needs **no environment variables**. See `.env.example` for the variables reserved for Milestone 3. Anything prefixed `VITE_` is compiled into the public bundle. Only ever put public values there, such as the Supabase URL and the *anon/publishable* key. Service-role keys and other secrets must stay server-side (Supabase Edge Functions or Cloudflare Functions secrets). When Supabase is added, extend `connect-src` in `public/_headers` with the project URL.
+Cloud features read the Firebase **web app config** from `VITE_FIREBASE_*` variables (see `.env.example`):
+
+- `.env.production` is committed and holds the config for the `motionstudio-a0e59` Firebase project, so Cloudflare Pages builds need no extra settings. These values identify the project and are public by design (they ship to every browser). Access to data is enforced by Firebase Authentication and `firestore.rules`.
+- `npm run dev` does not read `.env.production`. To use accounts locally, copy the values into `.env.local` (ignored by git). Without them the app runs in local-only mode and hides the Sign in button.
+- Never put Firebase service-account keys, admin SDK credentials or any other secret in a `VITE_` variable.
+
+### Firebase setup
+
+The Firebase project `motionstudio-a0e59` (Spark, no-cost plan) has Email/Password sign-in enabled and a Cloud Firestore database in `eur3` (Europe), created in production mode. Its security rules are in `firestore.rules`. If you change them, publish them in the Firebase console (Firestore → Rules) or with:
+
+```powershell
+npx firebase-tools@14 deploy --only firestore:rules --project motionstudio-a0e59
+```
+
+`public/_headers` allows the browser to connect to `firestore.googleapis.com`, `identitytoolkit.googleapis.com` and `securetoken.googleapis.com` and nothing else outside the site.
 
 ## Security notes
 
@@ -156,6 +175,10 @@ Milestone 1 needs **no environment variables**. See `.env.example` for the varia
 - Colours and font families are validated with strict patterns so they can't smuggle CSS or URLs.
 - Images are accepted only as PNG, JPEG, WebP or GIF (never SVG). They are decoded with `createImageBitmap` and re-encoded on a canvas. Stored images must be base64 PNG/JPEG/WebP `data:` URLs that match their declared type, and every image layer must reference an existing asset.
 
+- Firestore security rules allow a signed-in user to read and write only documents under `users/{their uid}`, restrict each document to known fields with size limits, and deny everything else. Anonymous requests are refused.
+- Sign-in uses email and password only, so no third-party sign-in pages or iframes are loaded. Credentials go directly to Firebase Authentication; MotionStudio never stores them.
+- Cloud copies are validated with the same Zod schema as local and imported data. A damaged cloud copy is ignored in favour of the local one.
+
 ## Current limitations
 
 - One scene per project in the UI. The data model already supports several.
@@ -163,13 +186,18 @@ Milestone 1 needs **no environment variables**. See `.env.example` for the varia
 - Only numeric properties can be animated. Colour and text keyframes, custom bezier easing curves and onion-skinning are not available yet.
 - Snapping works when dragging a single object, not a multi-selection or while resizing.
 - No grouping or marquee (drag-box) selection. The clipboard is in-app only, not shared with other apps.
-- Projects live only in this browser's `localStorage` (about 5 MB). Images count against that limit, so a few large images can fill it. Use **Projects → Export** for backups.
+- Signed out, projects live only in this browser's `localStorage` (about 5 MB). Images count against that limit, so a few large images can fill it. Use **Projects → Export** for backups.
+- Cloud sync is last-write-wins by `updatedAt`. Editing the same project on two devices at once keeps whichever was saved last; there is no merge or conflict prompt yet.
+- Cloud projects you open are also cached in the browser, and that copy stays after you sign out. On a shared computer, delete it from the browser's site data.
+- No email verification, Google sign-in or account deletion from inside the app yet. Projects can't be deleted from the app either (only replaced).
+- Firestore's free tier allows 1 GiB of stored data and 20,000 writes a day. Each autosave writes a few documents.
 - No video export.
 
 ## Roadmap
 
 - **Milestone 2: Animation** (done). Keyframe creation and editing, easing, image layers, copy/paste/duplicate, snapping.
 - **Milestone 2.5: Polish.** Centre-based rotation, grouping, marquee selection, colour keyframes, bezier easing editor, onion-skinning, assets in IndexedDB to lift the storage limit.
-- **Milestone 3: Cloud.** Supabase auth, cloud project storage through a `SupabaseProjectRepository`, sync and conflict handling, asset storage.
+- **Milestone 3: Cloud** (done). Firebase email/password accounts, cloud project sync through Firestore, owner-only security rules.
+- **Milestone 3.5: Cloud polish.** Conflict detection, project deletion and account deletion, email verification, Google sign-in.
 - **Milestone 4: Export and sharing.** MP4/WebM/GIF rendering, share links, templates.
 - **Milestone 5: Desktop.** A Windows installer (Tauri or Electron) built from the same codebase, with native file access.

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ProjectSummary } from '../../engine/types'
+import type { SummaryWithLocation } from '../../services/persistence/synced-repository'
 import { listProjects, openProject } from '../../services/project-session'
 import { useProjectStore } from '../../stores/project-store'
 import { Icons } from '../icons'
@@ -13,7 +13,7 @@ interface ProjectMenuProps {
 /** Dropdown with recent projects plus JSON import/export. */
 export function ProjectMenu({ onImport, onExport }: ProjectMenuProps) {
   const [open, setOpen] = useState(false)
-  const [projects, setProjects] = useState<ProjectSummary[]>([])
+  const [projects, setProjects] = useState<SummaryWithLocation[]>([])
   const currentId = useProjectStore((state) => state.project.id)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -75,6 +75,11 @@ export function ProjectMenu({ onImport, onExport }: ProjectMenuProps) {
               onClick={() => run(() => void openProject(project.id))}
             >
               <span className={styles.menuItemName}>{project.name}</span>
+              {project.location !== 'local' && (
+                <span className={styles.menuItemCloud} title={project.location === 'cloud' ? 'In your cloud account' : 'Synced to your cloud account'}>
+                  <Icons.Cloud />
+                </span>
+              )}
               {project.id === currentId && <span className={styles.menuItemMeta}>Open</span>}
             </button>
           ))}

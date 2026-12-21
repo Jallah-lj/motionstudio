@@ -220,3 +220,110 @@
     display: none;
   }
 }
+
+.accountPlaceholder {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-hover);
+}
+
+.accountButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+
+.accountButton:hover .avatar,
+.accountButton[aria-expanded='true'] .avatar {
+  box-shadow: 0 0 0 2px var(--color-border);
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #3b4a66;
+  color: #dfe8ff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.syncDot {
+  position: absolute;
+  right: 2px;
+  bottom: 3px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--color-chrome, #1b1c20);
+  border-radius: 50%;
+  background: var(--color-text-faint);
+}
+
+.accountButton[data-sync='synced'] .syncDot {
+  background: #40c078;
+}
+
+.accountButton[data-sync='syncing'] .syncDot {
+  background: var(--color-accent);
+}
+
+.accountButton[data-sync='error'] .syncDot {
+  background: var(--color-danger);
+}
+
+.accountEmail {
+  padding: 0 10px 6px;
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.syncLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px 6px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.syncLine svg {
+  width: 14px;
+  height: 14px;
+}
+
+.syncLine[data-sync='synced'] svg {
+  color: #40c078;
+}
+
+.syncLine[data-sync='error'] svg {
+  color: var(--color-danger);
+}
+
+.syncError {
+  margin: 0 10px 6px;
+  color: #ff8a94;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.menuItemCloud {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-faint);
+}
+
+.menuItemCloud svg {
+  width: 13px;
+  height: 13px;
+}

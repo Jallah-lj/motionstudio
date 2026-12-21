@@ -9,6 +9,7 @@ import { toSafeFilename } from '../utils/format'
 import { createAutosave } from './persistence/autosave'
 import type { AutosaveController } from './persistence/autosave'
 import type { ProjectRepository } from './persistence/project-repository'
+import type { SummaryWithLocation } from './persistence/synced-repository'
 
 /**
  * Coordinates project lifecycle across stores and the repository:
@@ -109,8 +110,10 @@ export async function openProject(id: string): Promise<boolean> {
   return true
 }
 
-export async function listProjects() {
-  return requireRepository().list()
+export async function listProjects(): Promise<SummaryWithLocation[]> {
+  const items = await requireRepository().list()
+  // Plain repositories don't report a location; their projects are local.
+  return items.map((item) => ('location' in item ? (item as SummaryWithLocation) : { ...item, location: 'local' as const }))
 }
 
 export const MAX_IMPORT_BYTES = Math.min(MAX_SERIALIZED_BYTES, 5 * 1024 * 1024)
