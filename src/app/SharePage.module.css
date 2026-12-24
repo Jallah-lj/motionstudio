@@ -2,7 +2,7 @@
   display: grid;
   grid-template-rows: auto 1fr;
   height: 100vh;
-  background: var(--color-app, #121316);
+  background: var(--color-canvas-bg);
   color: var(--color-text);
 }
 
@@ -62,7 +62,7 @@
 
 .player {
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: 1fr auto auto;
   gap: 16px;
   min-height: 0;
 }
@@ -77,7 +77,7 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
   transform-origin: center;
 }
 
@@ -97,12 +97,12 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--color-accent);
-  color: #fff;
+  background: var(--color-gold);
+  color: var(--color-on-gold);
 }
 
 .play:hover {
-  background: var(--color-accent-hover);
+  background: var(--color-gold-hover);
 }
 
 .scrubber {
@@ -115,4 +115,9 @@
   color: var(--color-text-muted);
   font-family: var(--font-mono, monospace);
   font-size: 12px;
+}
+
+.credits {
+  width: min(720px, 100%);
+  margin: 0 auto;
 }

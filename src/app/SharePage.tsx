@@ -5,6 +5,10 @@ import { loadProjectImages, SceneRenderer } from '../render/scene-renderer'
 import { loadSharedProject } from '../services/cloud/cloud-session'
 import { formatTimecode } from '../utils/format'
 import { Icons } from '../components/icons'
+import { MusicCredits } from '../components/ui/MusicCredits'
+import { musicCredits } from '../engine/credits'
+import { Logo } from '../components/ui/Logo'
+import { ThemeMenu } from '../components/ui/ThemeSwitch'
 import styles from './SharePage.module.css'
 
 type LoadState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; project: Project }
@@ -36,10 +40,7 @@ export function SharePage({ shareId }: { shareId: string }) {
     <div className={styles.page}>
       <header className={styles.header}>
         <a className={styles.brand} href="/" title="Open MotionStudio">
-          <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true">
-            <rect width="32" height="32" rx="7" fill="#24262c" />
-            <path d="M7 23V9l9 8 9-8v14" fill="none" stroke="#5b9dff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Logo />
           MotionStudio
         </a>
         {state.status === 'ready' && (
@@ -48,6 +49,7 @@ export function SharePage({ shareId }: { shareId: string }) {
           </h1>
         )}
         <span className={styles.badge}>View only</span>
+        <ThemeMenu />
       </header>
       <main className={styles.main}>
         {state.status === 'loading' && (
@@ -198,6 +200,9 @@ function Player({ project }: { project: Project }) {
         <span className={styles.time}>
           {formatTimecode(frame, project.fps)} / {formatTimecode(duration - 1, project.fps)}
         </span>
+      </div>
+      <div className={styles.credits}>
+        <MusicCredits credits={musicCredits(project)} />
       </div>
     </div>
   )

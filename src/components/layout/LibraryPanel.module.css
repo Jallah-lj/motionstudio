@@ -1,17 +1,43 @@
+.library {
+  display: flex;
+  flex-direction: column;
+  width: 292px;
+  height: 100%;
+  background: var(--color-panel);
+  border-right: 1px solid var(--color-border);
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 42px;
+  padding: 0 8px 0 14px;
+}
+
+.header h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
 .tabs {
   display: flex;
-  gap: 4px;
-  margin-bottom: 16px;
-  overflow-x: auto;
+  flex: none;
+  padding: 0 6px;
   border-bottom: 1px solid var(--color-border);
 }
 
 .tab {
-  flex: none;
-  padding: 8px 12px;
+  display: grid;
+  flex: 1;
+  justify-items: center;
+  gap: 4px;
+  padding: 6px 0 8px;
   border-bottom: 2px solid transparent;
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: 11px;
 }
 
 .tab:hover {
@@ -20,11 +46,15 @@
 
 .tab[aria-selected='true'] {
   border-bottom-color: var(--color-accent);
-  color: var(--color-text);
+  color: var(--color-accent-text);
+  font-weight: 600;
 }
 
 .panel {
-  min-height: 300px;
+  flex: 1;
+  min-height: 0;
+  padding: 14px;
+  overflow-y: auto;
 }
 
 .lead {
@@ -36,7 +66,7 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
   gap: 8px;
 }
 
@@ -58,7 +88,17 @@
 }
 
 .card {
-  padding: 18px 12px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 0 0 8px;
+  overflow: hidden;
+  font-size: 12px;
+}
+
+.card > span {
+  max-width: 100%;
+  background: var(--color-canvas-bg);
 }
 
 .textStyle {
@@ -76,12 +116,13 @@
   place-items: center;
   width: 100%;
   height: 76px;
-  background: #8d93a1;
+  background: var(--color-text-faint);
   font-size: 38px;
   line-height: 1;
 }
 
 .sound {
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
@@ -111,14 +152,14 @@
 .add {
   height: 28px;
   padding: 0 12px;
-  background: var(--color-accent);
+  background: var(--color-gold);
   border-radius: var(--radius-sm);
-  color: #fff;
+  color: var(--color-on-gold);
   font-size: 12px;
 }
 
 .add:hover {
-  background: var(--color-accent-hover);
+  background: var(--color-gold-hover);
 }
 
 .import {
@@ -132,30 +173,49 @@
 }
 
 .import span {
-  margin-left: auto;
-  color: var(--color-text-faint);
-  font-size: 12px;
+  text-align: left;
+}
+
+.import small {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+}
+
+.heading {
+  margin: 20px 0 10px;
+  font-size: 13px;
+  font-weight: 650;
 }
 
 .stickers {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
   gap: 6px;
   margin-bottom: 14px;
 }
 
 .stickers button {
-  height: 58px;
+  height: 48px;
   border-radius: var(--radius-sm);
-  font-size: 30px;
+  font-size: 25px;
 }
 
 .stickers button:hover {
   background: var(--color-hover);
 }
 
-@media (max-width: 560px) {
-  .import span {
-    display: none;
+@media (max-width: 900px) {
+  .library {
+    box-shadow: var(--shadow-float);
+  }
+}
+
+@media (max-width: 700px) {
+  .library {
+    width: 100%;
+    border-top: 1px solid var(--color-border);
+    border-right: 0;
+    border-radius: 16px 16px 0 0;
   }
 }

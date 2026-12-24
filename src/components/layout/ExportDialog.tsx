@@ -8,9 +8,14 @@ import { useProjectStore } from '../../stores/project-store'
 import { downloadBlob } from '../../utils/download'
 import { toSafeFilename } from '../../utils/format'
 import { Modal } from '../ui/Modal'
+import { musicCredits } from '../../engine/credits'
+import { Icons } from '../icons'
+import { MusicCredits } from '../ui/MusicCredits'
 import styles from './Dialogs.module.css'
 
 type Format = VideoFormat | 'lottie'
+
+const FORMAT_ICONS = { mp4: <Icons.Video />, gif: <Icons.Gif />, lottie: <Icons.Code /> }
 
 const FORMATS: { id: Format; label: string; hint: string }[] = [
   { id: 'mp4', label: 'MP4', hint: 'Video with sound' },
@@ -58,6 +63,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const seconds = scene.durationFrames / project.fps
   const lottieWarnings = useMemo(() => (format === 'lottie' ? projectToLottie(project, sceneIndex).warnings : []), [format, project, sceneIndex])
 
+  const credits = musicCredits({ ...project, scenes: [scene] })
+
   const start = async () => {
     setWarnings([])
     if (format === 'lottie') {
@@ -103,6 +110,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             disabled={running}
             data-testid={`export-format-${option.id}`}
           >
+            {FORMAT_ICONS[option.id]}
             <strong>{option.label}</strong>
             <span>{option.hint}</span>
           </button>
@@ -190,6 +198,13 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       {status.kind === 'error' && (
         <div className={styles.error} role="alert" data-testid="export-error">
           {status.message}
+        </div>
+      )}
+
+      {format !== 'gif' && format !== 'lottie' && credits.length > 0 && (
+        <div className={styles.credits}>
+          <p className={styles.lead}>Show this credit where you publish the video:</p>
+          <MusicCredits credits={credits} copyable />
         </div>
       )}
 

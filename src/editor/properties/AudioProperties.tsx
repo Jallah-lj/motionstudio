@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Icons } from '../../components/icons'
+import { MusicCredits } from '../../components/ui/MusicCredits'
 import { NumberField } from '../../components/ui/NumberField'
 import { clipEndFrame } from '../../engine/audio-operations'
 import { LIMITS } from '../../engine/types'
@@ -25,6 +26,7 @@ export function AudioProperties({ clip }: { clip: AudioClip }) {
   const updateAudioClip = useProjectStore((state) => state.updateAudioClip)
   const updateActiveScene = useProjectStore((state) => state.updateActiveScene)
   const removeAudioClip = useProjectStore((state) => state.removeAudioClip)
+  const credit = useProjectStore((state) => state.project.audioAssets.find((asset) => asset.id === clip.assetId)?.credit)
   const [name, setName] = useState<string | null>(null)
   const update = (patch: AudioClipPatch, coalesceKey?: string) => updateAudioClip(clip.id, patch, { coalesceKey })
   const end = Math.ceil(clipEndFrame(clip, fps) - 1e-6)
@@ -33,7 +35,6 @@ export function AudioProperties({ clip }: { clip: AudioClip }) {
   return (
     <>
       <div className={styles.group} data-testid="audio-properties">
-        <h3 className={styles.groupTitle}>Sound</h3>
         <Row label="Name">
           <input
             className={styles.select}
@@ -87,6 +88,11 @@ export function AudioProperties({ clip }: { clip: AudioClip }) {
           <button type="button" className={styles.actionButton} style={{ width: '100%' }} onClick={() => updateActiveScene({ durationFrames: end })} data-testid="fit-scene-to-sound">
             Make the scene {(end / fps).toFixed(1)} s long
           </button>
+        </div>
+      )}
+      {credit && (
+        <div className={styles.group}>
+          <MusicCredits credits={[credit]} copyable />
         </div>
       )}
       <div className={styles.group}>

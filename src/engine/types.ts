@@ -141,12 +141,23 @@ export const AUDIO_MIME_TYPES = ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/
 export type AudioMimeType = (typeof AUDIO_MIME_TYPES)[number]
 
 /** A sound file, stored as a base64 data URL. Only ever handed to the browser's audio decoder. */
+/** Who made a song and on what terms it may be used. */
+export interface AudioCredit {
+  title: string
+  artist: string
+  license: string
+  licenseUrl: string
+  sourceUrl: string
+}
+
 export interface AudioAsset {
   id: string
   name: string
   mimeType: AudioMimeType
   durationSeconds: number
   dataUrl: string
+  /** Set for songs found with the music search. */
+  credit?: AudioCredit
 }
 
 /** A piece of an audio asset placed on the scene's timeline. */

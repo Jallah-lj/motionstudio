@@ -335,6 +335,7 @@ export function BottomTimeline() {
                       ) : (
                         <span className={styles.expanderSpacer} />
                       )}
+                      <span className={styles.layerDot} style={{ background: layer.type === 'image' ? 'var(--color-text-faint)' : layer.fill }} aria-hidden="true" />
                       <button
                         type="button"
                         className={styles.rowName}

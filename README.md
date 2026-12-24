@@ -26,6 +26,8 @@ video export.
 - **Image layers** (Milestone 2): import PNG, JPEG, WebP or GIF with the Image tool (`I`) or by dropping a file on the canvas. Images are decoded and re-encoded in the browser (at most 2048 px), so only clean bitmap data is stored. Images live in a project asset library shared by duplicated layers, and unused images are removed when their layers are deleted.
 - **Editing** (Milestone 2): copy, cut, paste and duplicate layers, including their animation and images.
 - **Sounds** (Milestone 6): the **Library** (`L`) has four music loops and fourteen sound effects, and imports MP3, WAV, OGG, M4A or FLAC files up to 10 MB (or drop one on the canvas). Sounds sit on the timeline with their waveform: drag to move, drag the ends to trim, and set volume, fades and mute in the properties panel. They play in time with the animation and are included in MP4 exports and share links.
+- **Music search**: the Library's **Music** tab searches openly licensed songs from around the world in the Internet Archive (label, Jamendo and Free Music Archive collections). Play a song, then add it at the playhead. Only CC BY and CC0 music is shown unless you include CC BY-NC (non-commercial). The artist and licence are saved with the project and shown in the properties panel, the export dialog and share links, with a button to copy the credit.
+- **Light and dark mode**: a black, white and gold design with a Light / Dark / System switch in the top bar (in the **Projects** menu on phones). The choice is remembered on the device.
 - **Text styles, transitions and stickers** (Milestone 6): eight text styles, seven full-canvas transitions placed at the playhead, and emoji stickers, all from the Library. Any layer can have an outline, a shadow or glow, and a scale.
 - **Clip timing** (Milestone 6): drag the ends of a layer's bar to choose when it appears and disappears, and press `S` to split the selected layers or sound at the playhead.
 - **Export** (Milestone 4): **Export** in the top bar renders the scene to **MP4** with sound (using the browser's WebCodecs encoder, up to **8K**, 7680 px on the longest side), **GIF** (10–30 fps, up to 1280 px) or **Lottie JSON** (vector, plays in lottie-web and the iOS/Android Lottie players). Video is rendered frame by frame in a Web Worker with a progress bar and Cancel, and nothing is uploaded.
@@ -43,7 +45,7 @@ video export.
 | --- | --- |
 | Select / Rectangle / Circle / Text tool | `V` / `R` / `O` / `T` |
 | Import image | `I` |
-| Library (sounds, text styles, transitions, stickers) | `L` |
+| Library (music, sounds, text styles, transitions, stickers) | `L` |
 | Split at the playhead | `S` |
 | Copy / Cut / Paste / Duplicate | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+D` |
 | Delete selected keyframes | `Delete` (when keyframes are selected) |
@@ -116,6 +118,9 @@ Key decisions:
 - **Lottie is a direct mapping**, not a rasterisation: rectangles and ellipses become shape layers, text becomes text layers, images are embedded, keyframes keep their easing as bezier handles (hold keys stay hold). When width and height keyframes don't line up they are baked per frame.
 - **Share links are snapshots.** `shares/{shareId}` (plus `chunks/{n}`) stores a copy of the project with its owner's uid. The id is 22 random base62 characters (about 131 bits), so links can't be guessed. The viewer validates the snapshot with the same Zod schema as any other project data.
 - **One schedule for sound.** `engine/audio-operations.ts` works out what plays when; `audio/mixer.ts` applies it both to live playback and to the offline mix that goes into the MP4, so they match. Built-in sounds are synthesised by `audio/sound-library.ts`, so there are no recordings to license.
+- **Colours are tokens.** `styles/global.css` defines both themes; components never hardcode interface colours. `public/theme.js` sets the theme before the first paint (a separate file, because the CSP forbids inline scripts) and `stores/theme-store.ts` keeps it in step with the system.
+- **Icons live in one file.** `components/icons.tsx` maps what an icon means here to a [Lucide](https://lucide.dev) icon (ISC licence), so they share one grid and line weight.
+- **Music search needs no key.** `services/music/music-archive.ts` calls the Internet Archive from the browser, checks every reply with Zod and downloads only the part of a song a project needs (at least 90 seconds, at most 4 MB). Credit links are restricted to archive.org and creativecommons.org when a project is loaded.
 - **Undo/redo** keeps immutable project snapshots (up to 100). Rapid edits to one field are merged into a single step.
 
 ## Prerequisites
@@ -272,6 +277,7 @@ If someone signs in with Google using the address of an existing password accoun
 - MP4 export needs a browser with WebCodecs video encoding (current Chrome or Edge is best). The dialog says so when a size can't be encoded. There is no WebM option.
 - 8K depends on the computer's encoder and is slow: about 0.4 s per frame on the development PC. It normally uses VP9, H.265 or AV1, which some players can't open. Imported images are stored at up to 2048 px, so they look softer at 8K than shapes and text.
 - Sounds only: video clips can't be imported. GIF and Lottie have no sound, and Lottie leaves out shadows.
+- Music search has no commercial chart music, which needs paid licences. Licences come from the people who uploaded the songs and are not checked by MotionStudio. Search words are sent to archive.org, and downloads from there can be slow.
 - GIF uses a separate 256-colour palette per frame without dithering, so smooth gradients and photos band.
 - Lottie: text uses the font by name, so players need that font installed (the dialog warns). Corner radius on animated-size rectangles is fixed, and the Lottie file is not re-imported into MotionStudio.
 - A share link is a snapshot: later edits are not visible until you press **Update to current version**. Each project has one link at a time.

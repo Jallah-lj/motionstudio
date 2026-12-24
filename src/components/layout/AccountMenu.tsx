@@ -129,7 +129,7 @@ export function AccountMenu() {
             </button>
           ) : (
             <button type="button" role="menuitem" className={styles.menuItem} onClick={() => void syncNow()}>
-              Sync now
+              <Icons.Sync /> Sync now
             </button>
           )}
           <button
@@ -142,7 +142,7 @@ export function AccountMenu() {
             }}
             data-testid="sign-out"
           >
-            Sign out
+            <Icons.SignOut /> Sign out
           </button>
           <button
             type="button"
@@ -154,7 +154,7 @@ export function AccountMenu() {
             }}
             data-testid="delete-account"
           >
-            Delete account…
+            <Icons.Trash /> Delete account…
           </button>
         </div>
       )}

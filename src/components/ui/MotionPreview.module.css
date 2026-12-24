@@ -1,0 +1,25 @@
+.stage {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+
+.shape {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.shape[data-themed] {
+  background: var(--color-gold);
+}
+
+.shape[data-text] {
+  background: none;
+  color: var(--color-accent-text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+}

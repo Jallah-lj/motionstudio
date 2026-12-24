@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join, normalize } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, session, shell } from 'electron'
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 import type { DesktopCommand, OpenResult, SaveResult } from './bridge.js'
 import { isProjectPath, PROJECT_EXTENSION, ProjectFiles } from './project-files.js'
@@ -159,7 +159,7 @@ function createWindow(): BrowserWindow {
     minWidth: 480,
     minHeight: 480,
     show: false,
-    backgroundColor: '#13151b',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a0a0a' : '#f5f5f5',
     title: 'MotionStudio',
     webPreferences: { preload: join(import.meta.dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   })

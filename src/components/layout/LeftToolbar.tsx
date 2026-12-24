@@ -11,6 +11,7 @@ export function LeftToolbar() {
   const setTool = useEditorStore((state) => state.setTool)
   const isPreviewing = useEditorStore((state) => state.isPreviewing)
   const setLibraryOpen = useEditorStore((state) => state.setLibraryOpen)
+  const libraryOpen = useEditorStore((state) => state.libraryOpen)
   const imageInputRef = useRef<HTMLInputElement>(null)
 
   return (
@@ -53,7 +54,9 @@ export function LeftToolbar() {
         aria-label="Library"
         title="Library (L) — sounds, text styles, transitions and stickers"
         data-testid="tool-library"
-        onClick={() => setLibraryOpen(true)}
+        aria-pressed={libraryOpen}
+        data-active={libraryOpen || undefined}
+        onClick={() => setLibraryOpen(!libraryOpen)}
       >
         <Icons.Library />
       </button>

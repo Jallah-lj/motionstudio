@@ -8,25 +8,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 36px;
-  padding: 0 12px;
+  height: 42px;
+  padding: 0 14px;
   border-bottom: 1px solid var(--color-border);
   flex: none;
 }
 
-.title,
-.groupTitle {
+.title {
   margin: 0;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.groupTitle {
-  margin-bottom: 8px;
-  color: var(--color-text-faint);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--color-text);
 }
 
 .badge {
@@ -43,7 +35,7 @@
 }
 
 .group {
-  padding: 10px 12px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
@@ -140,8 +132,8 @@
 }
 
 .segmented button[data-active] {
-  background: var(--color-hover-strong);
-  color: var(--color-text);
+  background: var(--color-accent-soft-solid);
+  color: var(--color-accent-text);
 }
 
 .note {
@@ -185,26 +177,26 @@
 
 .presets {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
 
 .preset {
-  height: 28px;
-  padding: 0 8px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 0 0 6px;
   overflow: hidden;
   background: var(--color-input);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   color: var(--color-text-muted);
-  font-size: 12px;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 11px;
 }
 
-.preset:hover:not(:disabled) {
-  border-color: var(--color-keyframe);
+.preset:hover:not(:disabled),
+.preset:focus-visible {
+  border-color: var(--color-accent);
   color: var(--color-text);
 }
 
@@ -218,5 +210,5 @@
 }
 
 .presetGroup + .presetGroup {
-  margin-top: 10px;
+  margin-top: 12px;
 }

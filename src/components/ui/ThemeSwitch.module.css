@@ -1,0 +1,48 @@
+.root {
+  position: relative;
+  flex: none;
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 246px;
+  padding: 6px;
+  background: var(--color-panel-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-float);
+}
+
+.switch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  padding: 3px;
+  background: var(--color-input);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  border-radius: 5px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.switch button:hover {
+  color: var(--color-text);
+}
+
+.switch button[aria-checked='true'] {
+  background: var(--color-accent-soft-solid);
+  color: var(--color-accent-text);
+  font-weight: 600;
+}

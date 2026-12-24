@@ -6,6 +6,7 @@ import { useEditorStore } from '../../stores/editor-store'
 import { getDesktop } from '../../services/desktop'
 import { Icons } from '../icons'
 import { MIN_PASSWORD, passwordStrength } from './password-strength'
+import { Logo } from '../ui/Logo'
 import styles from './AuthDialog.module.css'
 
 type Mode = 'sign-in' | 'sign-up' | 'reset'
@@ -170,7 +171,7 @@ function AuthDialogContent() {
 
           {mode === 'reset' ? (
             <button type="button" className={styles.back} onClick={() => setMode('sign-in')}>
-              <ArrowLeftIcon /> Back to sign in
+              <Icons.Back /> Back to sign in
             </button>
           ) : (
             <div className={styles.tabs} role="tablist" aria-label="Account">
@@ -210,7 +211,7 @@ function AuthDialogContent() {
           {resetSent ? (
             <div className={styles.sent} role="status" data-testid="auth-reset-sent">
               <span className={styles.sentIcon}>
-                <MailIcon />
+                <Icons.Mail />
               </span>
               <strong>Check your inbox</strong>
               <p>
@@ -225,7 +226,7 @@ function AuthDialogContent() {
               <Field
                 id={`${ids}-email`}
                 label="Email"
-                icon={<MailIcon />}
+                icon={<Icons.Mail />}
                 invalid={emailInvalid}
                 valid={emailValid}
                 hint={emailInvalid ? 'That doesn’t look like an email address.' : undefined}
@@ -256,7 +257,7 @@ function AuthDialogContent() {
                 <Field
                   id={`${ids}-password`}
                   label="Password"
-                  icon={<LockIcon />}
+                  icon={<Icons.Lock />}
                   aside={
                     mode === 'sign-in' ? (
                       <button type="button" className={styles.inlineLink} onClick={() => setMode('reset')}>
@@ -294,7 +295,7 @@ function AuthDialogContent() {
                     aria-pressed={showPassword}
                     data-testid="auth-reveal"
                   >
-                    {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+                    {showPassword ? <Icons.EyeOff /> : <Icons.Eye />}
                   </button>
                 </Field>
               )}
@@ -312,7 +313,7 @@ function AuthDialogContent() {
 
               {error && (
                 <div className={styles.error} role="alert" data-testid="auth-error">
-                  <AlertIcon />
+                  <Icons.Alert />
                   <span>{error}</span>
                 </div>
               )}
@@ -389,7 +390,7 @@ function Field({ id, label, icon, aside, hint, hintTone = 'error', invalid, vali
         {children}
         {valid && !invalid && (
           <span className={styles.validMark} aria-hidden="true">
-            <CheckIcon />
+            <Icons.Check />
           </span>
         )}
       </div>
@@ -418,10 +419,7 @@ function Showcase() {
   return (
     <aside className={styles.showcase} aria-hidden="true">
       <div className={styles.brand}>
-        <svg viewBox="0 0 32 32" width="26" height="26">
-          <rect width="32" height="32" rx="8" fill="rgba(255,255,255,0.08)" />
-          <path d="M7 23V9l9 8 9-8v14" fill="none" stroke="#7fb0ff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Logo size={28} />
         MotionStudio
       </div>
 
@@ -447,13 +445,13 @@ function Showcase() {
         <h3>Bring your ideas to motion.</h3>
         <ul>
           <li>
-            <CheckIcon /> Projects sync across all your devices
+            <Icons.Check /> Projects sync across all your devices
           </li>
           <li>
-            <CheckIcon /> Share view-only links in one click
+            <Icons.Check /> Share view-only links in one click
           </li>
           <li>
-            <CheckIcon /> Export MP4, GIF and Lottie
+            <Icons.Check /> Export MP4, GIF and Lottie
           </li>
         </ul>
       </div>
@@ -488,10 +486,10 @@ function MotionScene({ animate }: { animate: boolean }) {
       ))}
 
       <g filter="url(#ms-auth-glow)">
-        <circle r="13" fill="#ff7a59" cx="0" cy="0" transform={animate ? undefined : 'translate(150 60)'}>
+        <circle r="13" fill="#ffffff" cx="0" cy="0" transform={animate ? undefined : 'translate(150 60)'}>
           {animate && <animateMotion dur="4.4s" repeatCount="indefinite" path={PATH_A} keyPoints="0;1;0" {...EASE} />}
         </circle>
-        <rect x="-15" y="-11" width="30" height="22" rx="5" fill="#4c8dff" transform={animate ? undefined : 'translate(150 150)'}>
+        <rect x="-15" y="-11" width="30" height="22" rx="5" fill="#d4af37" transform={animate ? undefined : 'translate(150 150)'}>
           {animate && <animateMotion dur="4.4s" begin="-1.1s" repeatCount="indefinite" path={PATH_B} rotate="auto" keyPoints="0;1;0" {...EASE} />}
         </rect>
       </g>
@@ -504,78 +502,6 @@ function MotionScene({ animate }: { animate: boolean }) {
           {animate && <animate attributeName="width" values="0;0;56;56;0" keyTimes="0;0.2;0.5;0.85;1" dur="4.4s" repeatCount="indefinite" />}
         </rect>
       </g>
-    </svg>
-  )
-}
-
-const svgProps = {
-  width: 16,
-  height: 16,
-  viewBox: '0 0 16 16',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 1.4,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-} as const
-
-function MailIcon() {
-  return (
-    <svg {...svgProps}>
-      <rect x="2" y="3.5" width="12" height="9" rx="1.8" />
-      <path d="m2.6 4.6 5.4 4 5.4-4" />
-    </svg>
-  )
-}
-
-function LockIcon() {
-  return (
-    <svg {...svgProps}>
-      <rect x="3" y="7" width="10" height="7" rx="1.6" />
-      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
-    </svg>
-  )
-}
-
-function EyeIcon() {
-  return (
-    <svg {...svgProps}>
-      <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" />
-      <circle cx="8" cy="8" r="2" />
-    </svg>
-  )
-}
-
-function EyeOffIcon() {
-  return (
-    <svg {...svgProps}>
-      <path d="M6.2 3.8A6.4 6.4 0 0 1 8 3.5c4 0 6.5 4.5 6.5 4.5a11 11 0 0 1-1.9 2.4M9.6 12.2a6 6 0 0 1-1.6.3C4 12.5 1.5 8 1.5 8a11.6 11.6 0 0 1 2.7-3.1" />
-      <path d="m2 2 12 12M6.6 6.6a2 2 0 0 0 2.8 2.8" />
-    </svg>
-  )
-}
-
-function CheckIcon() {
-  return (
-    <svg {...svgProps}>
-      <path d="m3.5 8.5 3 3 6-7" />
-    </svg>
-  )
-}
-
-function AlertIcon() {
-  return (
-    <svg {...svgProps}>
-      <circle cx="8" cy="8" r="6.2" />
-      <path d="M8 4.8v3.6M8 11h.01" />
-    </svg>
-  )
-}
-
-function ArrowLeftIcon() {
-  return (
-    <svg {...svgProps}>
-      <path d="M12.5 8h-9M7 4.5 3.5 8 7 11.5" />
     </svg>
   )
 }

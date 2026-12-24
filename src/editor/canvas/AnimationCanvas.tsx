@@ -26,8 +26,8 @@ import { CanvasTransformer } from './CanvasTransformer'
 import { OnionSkin } from './OnionSkin'
 import { ZoomControls } from './ZoomControls'
 import styles from './AnimationCanvas.module.css'
+import { GUIDE_COLOR, SELECTION_COLOR } from './canvas-colors'
 
-const ACCENT = '#4c8dff'
 /** Drags shorter than this (logical px) count as a click and create a default-sized object. */
 const CLICK_THRESHOLD = 4
 
@@ -412,7 +412,7 @@ export function AnimationCanvas() {
               fill={scene.background}
               shadowColor="#000000"
               shadowBlur={24}
-              shadowOpacity={0.45}
+              shadowOpacity={0.3}
               shadowForStrokeEnabled={false}
               listening={false}
             />
@@ -445,7 +445,7 @@ export function AnimationCanvas() {
             <Rect
               width={project.width}
               height={project.height}
-              stroke="#3a3d45"
+              stroke="rgba(128, 128, 128, 0.55)"
               strokeWidth={outlineWidth}
               listening={false}
             />
@@ -454,7 +454,7 @@ export function AnimationCanvas() {
               <Rect
                 key={`outline-${layer.id}`}
                 {...boxAttrs(layer)}
-                stroke={layer.locked ? '#9aa0ab' : ACCENT}
+                stroke={layer.locked ? '#9aa0ab' : SELECTION_COLOR}
                 strokeWidth={outlineWidth}
                 dash={layer.locked ? [4 / scale, 3 / scale] : undefined}
                 listening={false}
@@ -463,7 +463,7 @@ export function AnimationCanvas() {
             {hoveredLayer && (
               <Rect
                 {...boxAttrs(hoveredLayer)}
-                stroke={ACCENT}
+                stroke={SELECTION_COLOR}
                 strokeWidth={outlineWidth}
                 opacity={0.6}
                 listening={false}
@@ -477,7 +477,7 @@ export function AnimationCanvas() {
                     ? [guide.position, guide.start, guide.position, guide.end]
                     : [guide.start, guide.position, guide.end, guide.position]
                 }
-                stroke="#ff4d8d"
+                stroke={GUIDE_COLOR}
                 strokeWidth={outlineWidth}
                 listening={false}
                 name="snap-guide"
@@ -486,10 +486,10 @@ export function AnimationCanvas() {
             {draftRect && (
               <Rect
                 {...draftRect}
-                stroke={ACCENT}
+                stroke={SELECTION_COLOR}
                 strokeWidth={outlineWidth}
                 dash={[4 / scale, 4 / scale]}
-                fill="rgba(76, 141, 255, 0.08)"
+                fill="rgba(184, 134, 11, 0.12)"
                 listening={false}
               />
             )}

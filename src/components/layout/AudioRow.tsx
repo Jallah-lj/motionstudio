@@ -6,6 +6,7 @@ import type { AudioClip, AudioClipPatch } from '../../engine/types'
 import { useAudioBuffer } from '../../hooks/useAudioBuffer'
 import { useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
+import { useThemeStore } from '../../stores/theme-store'
 import { Icons } from '../icons'
 import styles from './BottomTimeline.module.css'
 import { PX_PER_FRAME } from './timeline-scale'
@@ -79,6 +80,7 @@ const MAX_COLUMNS = 4000
 
 const Waveform = memo(function Waveform({ buffer, offset, duration }: { buffer: AudioBuffer; offset: number; duration: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const theme = useThemeStore((state) => state.theme)
   const count = Math.max(1, Math.round(duration * PEAKS_PER_SECOND))
   const columns = Math.min(count, MAX_COLUMNS)
 
@@ -88,7 +90,7 @@ const Waveform = memo(function Waveform({ buffer, offset, duration }: { buffer: 
     const peaks = waveformPeaks(buffer)
     const first = Math.round(offset * PEAKS_PER_SECOND)
     context.clearRect(0, 0, columns * 2, WAVE_HEIGHT)
-    context.fillStyle = 'rgba(190, 255, 236, 0.75)'
+    context.fillStyle = theme === 'light' ? '#6b6b6b' : '#b5b5b5'
     for (let column = 0; column < columns; column += 1) {
       let peak = 0
       const from = first + Math.floor((column * count) / columns)
@@ -97,7 +99,7 @@ const Waveform = memo(function Waveform({ buffer, offset, duration }: { buffer: 
       const height = Math.max(1, Math.min(1, peak) * WAVE_HEIGHT * 0.9)
       context.fillRect(column * 2, (WAVE_HEIGHT - height) / 2, 1.4, height)
     }
-  }, [buffer, offset, count, columns])
+  }, [buffer, offset, count, columns, theme])
 
   return <canvas ref={canvasRef} className={styles.wave} width={columns * 2} height={WAVE_HEIGHT} aria-hidden="true" />
 })

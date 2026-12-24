@@ -33,7 +33,7 @@ export function LayerBar({ layer, durationFrames }: { layer: Layer; durationFram
     <>
       <div
         className={styles.trackBar}
-        style={{ left: start * PX_PER_FRAME, width: (end - start) * PX_PER_FRAME, background: layer.type === 'image' ? '#8b8f99' : layer.fill }}
+        style={{ left: start * PX_PER_FRAME, width: (end - start) * PX_PER_FRAME }}
         data-testid="layer-bar"
         data-in={start}
         data-out={end}

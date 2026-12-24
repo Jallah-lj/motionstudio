@@ -1,0 +1,248 @@
+.search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.box {
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 4px 0 10px;
+  background: var(--color-input);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+}
+
+.box:focus-within {
+  border-color: var(--color-accent);
+}
+
+.box > svg {
+  flex: none;
+}
+
+.box input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px;
+  background: none;
+  border: 0;
+  color: var(--color-text);
+  outline: none;
+}
+
+.box input::placeholder {
+  color: var(--color-text-faint);
+}
+
+.box button {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.box button:hover:not(:disabled) {
+  background: var(--color-accent-soft);
+}
+
+.box button:disabled {
+  color: var(--color-text-faint);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chips button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 13px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.chips button:hover {
+  border-color: var(--color-hover-strong);
+  color: var(--color-text);
+}
+
+.chips button[aria-pressed='true'] {
+  background: var(--color-accent-soft-solid);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-text);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.option input {
+  flex: none;
+  accent-color: var(--color-gold);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.releases {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.releases li {
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.release {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 2px;
+  text-align: left;
+}
+
+.release > span,
+.track > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.release strong,
+.release small,
+.track > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.release strong {
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.release small,
+.track small {
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+}
+
+.release em {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--color-hover);
+  color: var(--color-text-muted);
+  font-size: 10.5px;
+  font-style: normal;
+}
+
+.release em[data-limited] {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+}
+
+.release > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--color-text-faint);
+  transition: transform 140ms ease;
+}
+
+.release:hover strong {
+  color: var(--color-accent-text);
+}
+
+.release[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+
+.tracks {
+  padding-bottom: 8px;
+}
+
+.track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 4px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+}
+
+.track[data-playing] {
+  background: var(--color-accent-soft);
+}
+
+.track small {
+  display: block;
+}
+
+.add {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.add:hover:not(:disabled) {
+  background: var(--color-gold-hover);
+}
+
+.add:disabled {
+  opacity: 0.55;
+}
+
+.cancel {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-accent-text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cancel svg {
+  width: 12px;
+  height: 12px;
+}
+
+.more {
+  height: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+}
+
+.more:hover:not(:disabled) {
+  background: var(--color-hover);
+}

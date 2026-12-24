@@ -4,6 +4,7 @@ import { previewSound, stopSoundPreview } from '../../audio/audio-player'
 import { builtInSound, SOUND_LIBRARY } from '../../audio/sound-library'
 import type { SoundCategory } from '../../audio/sound-library'
 import { createStyledText, createSticker, STICKERS, TEXT_STYLES } from '../../engine/text-styles'
+import { PREVIEW_FPS, TRANSITION_STAGE, transitionPreviewLayers } from '../../engine/preset-previews'
 import { TRANSITIONS } from '../../engine/transitions'
 import type { Layer } from '../../engine/types'
 import { AUDIO_ACCEPT_ATTRIBUTE, importAndPlaceSound, placeSound } from '../../services/audio-import'
@@ -11,21 +12,26 @@ import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import { Icons } from '../icons'
-import { Modal } from '../ui/Modal'
-import styles from './LibraryDialog.module.css'
+import { IconButton } from '../ui/IconButton'
+import { MotionPreview } from '../ui/MotionPreview'
+import { MusicSearch } from './MusicSearch'
+import styles from './LibraryPanel.module.css'
 
 const TABS = [
-  { id: 'music', label: 'Music' },
-  { id: 'effects', label: 'Sound effects' },
-  { id: 'text', label: 'Text' },
-  { id: 'transitions', label: 'Transitions' },
-  { id: 'stickers', label: 'Stickers' },
+  { id: 'music', label: 'Music', icon: Icons.Music },
+  { id: 'effects', label: 'Sounds', icon: Icons.SoundEffect },
+  { id: 'text', label: 'Text', icon: Icons.Text },
+  { id: 'transitions', label: 'Transitions', icon: Icons.Transition },
+  { id: 'stickers', label: 'Stickers', icon: Icons.Sticker },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
-/** Ready-made things to add at the playhead. */
-export function LibraryDialog() {
-  const open = useEditorStore((state) => state.libraryOpen)
+const TRANSITION_PREVIEWS = Object.fromEntries(TRANSITIONS.map((transition) => [transition.id, transitionPreviewLayers(transition.id)]))
+
+/** Panel beside the canvas with ready-made things to add at the playhead. */
+export function LibraryPanel() {
+  // Hidden while previewing, like the other editing tools.
+  const open = useEditorStore((state) => state.libraryOpen && !state.isPreviewing)
   return open ? <Library /> : null
 }
 
@@ -34,14 +40,18 @@ function Library() {
   const notify = useEditorStore((state) => state.notify)
   const [tab, setTab] = useState<TabId>('music')
   const close = () => setOpen(false)
+  /** On small screens the panel covers the canvas, so it steps aside to show the result. */
+  const handleAdded = () => {
+    if (window.innerWidth <= 900) close()
+  }
   useEffect(() => stopSoundPreview, [])
 
-  /** Runs an action that adds something, closing the library only if it worked. */
+  /** Runs an action that adds something, reporting anything that goes wrong. */
   const add = (action: () => string[]) => {
     try {
       useSelectionStore.getState().setSelection(action())
       useEditorStore.getState().setTool('select')
-      close()
+      handleAdded()
     } catch (error) {
       notify('error', error instanceof Error ? error.message : 'Could not add that.')
     }
@@ -53,16 +63,39 @@ function Library() {
     })
 
   return (
-    <Modal title="Library" onClose={close} testId="library-dialog" size="wide">
+    <aside
+      className={styles.library}
+      aria-label="Library"
+      data-testid="library-panel"
+      onKeyDown={(event) => {
+        // Space and Enter press the panel's buttons; the editor would start playing instead.
+        if (event.key === ' ' || event.key === 'Enter') event.stopPropagation()
+        if (event.key === 'Escape') {
+          event.stopPropagation()
+          close()
+        }
+      }}
+    >
+      <header className={styles.header}>
+        <h2>Library</h2>
+        <IconButton label="Close library" icon={<Icons.Close />} onClick={close} data-testid="library-close" />
+      </header>
       <div className={styles.tabs} role="tablist" aria-label="Library sections">
-        {TABS.map(({ id, label }) => (
+        {TABS.map(({ id, label, icon: Glyph }) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={styles.tab} onClick={() => setTab(id)} data-testid={`library-tab-${id}`}>
+            <Glyph />
             {label}
           </button>
         ))}
       </div>
       <div role="tabpanel" className={styles.panel}>
-        {(tab === 'music' || tab === 'effects') && <Sounds category={tab} onAdded={close} />}
+        {tab === 'music' && (
+          <>
+            <MusicSearch onAdded={handleAdded} />
+            <h3 className={styles.heading}>Your files and built-in loops</h3>
+          </>
+        )}
+        {(tab === 'music' || tab === 'effects') && <Sounds category={tab} onAdded={handleAdded} />}
         {tab === 'text' && (
           <div className={styles.grid}>
             {TEXT_STYLES.map((style) => (
@@ -87,7 +120,7 @@ function Library() {
         )}
         {tab === 'transitions' && (
           <>
-            <p className={styles.lead}>A transition covers the whole canvas at the playhead. End one group of layers and start the next at that point: select them and press S to split.</p>
+            <p className={styles.lead}>Covers the canvas at the playhead. Select layers and press S to split them at the same point.</p>
             <div className={styles.grid}>
               {TRANSITIONS.map((transition) => (
                 <button
@@ -97,6 +130,7 @@ function Library() {
                   onClick={() => add(() => useProjectStore.getState().addTransition(transition.id, useEditorStore.getState().currentFrame))}
                   data-testid={`transition-${transition.id}`}
                 >
+                  <MotionPreview layers={TRANSITION_PREVIEWS[transition.id]} {...TRANSITION_STAGE} fps={PREVIEW_FPS} stillFrame={transition.id === 'flashWhite' ? TRANSITION_STAGE.coveredFrame : TRANSITION_STAGE.coveredFrame - 5} themed />
                   {transition.label}
                 </button>
               ))}
@@ -116,7 +150,7 @@ function Library() {
           </>
         )}
       </div>
-    </Modal>
+    </aside>
   )
 }
 
@@ -144,7 +178,11 @@ function Sounds({ category, onAdded }: { category: SoundCategory; onAdded: () =>
   return (
     <>
       <button type="button" className={styles.import} disabled={importing} onClick={() => inputRef.current?.click()} data-testid="import-sound">
-        <Icons.Plus /> {importing ? 'Reading the sound…' : 'Import your own sound'} <span>MP3, WAV, OGG, M4A or FLAC, up to 10 MB</span>
+        <Icons.Upload />
+        <span>
+          {importing ? 'Reading the sound…' : 'Import your own sound'}
+          <small>Audio file, up to 10 MB</small>
+        </span>
       </button>
       <input
         ref={inputRef}

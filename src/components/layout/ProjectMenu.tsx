@@ -5,6 +5,7 @@ import { useProjectStore } from '../../stores/project-store'
 import { canInstallDesktopApp, getDesktop, WINDOWS_INSTALLER } from '../../services/desktop'
 import { Icons } from '../icons'
 import { IconButton } from '../ui/IconButton'
+import { ThemeSwitch } from '../ui/ThemeSwitch'
 import { DeleteProjectDialog } from './DeleteProjectDialog'
 import styles from './TopBar.module.css'
 
@@ -66,21 +67,24 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
         data-testid="project-menu"
         title="Projects, import and export"
       >
-        <Icons.Menu />
+        <Icons.Projects />
         <span className={styles.buttonLabel}>Projects</span>
       </button>
       {open && (
         <div className={styles.menu} role="menu">
           <div className={styles.phoneOnly}>
             <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onNew)}>
-              New project…
+              <Icons.File /> New project…
             </button>
             <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onExportAnimation)}>
-              Export animation…
+              <Icons.Download /> Export animation…
             </button>
             <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onShare)}>
-              Share…
+              <Icons.Link /> Share…
             </button>
+            <div className={styles.menuTheme}>
+              <ThemeSwitch />
+            </div>
             <div className={styles.menuSeparator} />
           </div>
           <div className={styles.menuSection}>Recent projects</div>
@@ -107,16 +111,16 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
           ))}
           <div className={styles.menuSeparator} />
           <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onImport)} data-testid="import-project">
-            {getDesktop() ? 'Open project file…' : 'Import project file…'}
+            <Icons.Upload /> {getDesktop() ? 'Open project file…' : 'Import project file…'}
           </button>
           <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onExport)} data-testid="export-project">
-            {getDesktop() ? 'Save project file as…' : 'Export project file'}
+            <Icons.SaveFile /> {getDesktop() ? 'Save project file as…' : 'Export project file'}
           </button>
           {canInstallDesktopApp() && (
             <>
               <div className={styles.menuSeparator} />
               <a role="menuitem" className={styles.menuItem} href={WINDOWS_INSTALLER.url} rel="noopener" onClick={() => setOpen(false)} data-testid="menu-download-windows">
-                Download for Windows
+                <Icons.DesktopApp /> Download for Windows
               </a>
             </>
           )}

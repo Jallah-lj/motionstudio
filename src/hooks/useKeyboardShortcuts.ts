@@ -121,7 +121,7 @@ export function useKeyboardShortcuts(): void {
         return
       }
       if (key === 'l' && !event.shiftKey) {
-        editor.setLibraryOpen(true)
+        editor.setLibraryOpen(!editor.libraryOpen)
         return
       }
       if (key.startsWith('arrow') && selectedIds.length > 0) {

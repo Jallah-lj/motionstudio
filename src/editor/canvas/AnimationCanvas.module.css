@@ -42,7 +42,7 @@
 }
 
 .zoomButton[data-active] {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 
 .zoomValue {
@@ -65,11 +65,9 @@
   transform: translateX(-50%);
   padding: 4px 10px;
   border-radius: 999px;
-  background: var(--color-accent);
-  color: #fff;
+  background: var(--color-gold);
+  color: var(--color-on-gold);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   pointer-events: none;
 }

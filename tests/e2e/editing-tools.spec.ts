@@ -53,9 +53,12 @@ test.describe('editing tools', () => {
 
   test('resizing from a corner keeps the opposite corner in place', async ({ page }) => {
     await createObject(page, 'rectangle', 640, 360)
+    // The mouse lands on whole pixels, so the start is near 520, 290 rather than exactly there.
+    const x = await numberValue(page, 'prop-x')
+    const y = await numberValue(page, 'prop-y')
     await dragCanvas(page, { x: 760, y: 430 }, { x: 860, y: 488 })
-    expect(await numberValue(page, 'prop-x')).toBeCloseTo(520, 0)
-    expect(await numberValue(page, 'prop-y')).toBeCloseTo(290, 0)
+    expect(await numberValue(page, 'prop-x')).toBeCloseTo(x, 0)
+    expect(await numberValue(page, 'prop-y')).toBeCloseTo(y, 0)
     expect(await numberValue(page, 'prop-width')).toBeGreaterThan(300)
   })
 })

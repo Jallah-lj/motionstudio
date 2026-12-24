@@ -1,0 +1,87 @@
+import { useEffect, useRef } from 'react'
+import { resolveLayerAtFrame } from '../../engine/animation'
+import type { Layer } from '../../engine/types'
+import styles from './MotionPreview.module.css'
+
+interface MotionPreviewProps {
+  /** Layers on a small stage, animated with ordinary keyframes. */
+  layers: readonly Layer[]
+  width: number
+  height: number
+  fps: number
+  durationFrames: number
+  /** The frame shown while still. */
+  stillFrame: number
+  /** Drawn in the theme's colours instead of the layers' own. */
+  themed?: boolean
+}
+
+function styleAt(layer: Layer, frame: number): Keyframe {
+  const at = resolveLayerAtFrame(layer, frame)
+  return {
+    width: `${at.width}px`,
+    height: `${at.height}px`,
+    opacity: at.visible ? at.opacity : 0,
+    transform: `translate(${at.x}px, ${at.y}px) rotate(${at.rotation}deg) scale(${at.scale})`,
+    clipPath: at.reveal < 1 ? `inset(0 ${(1 - at.reveal) * 100}% 0 0)` : 'none',
+  }
+}
+
+/**
+ * Plays the engine's own keyframes in miniature while the pointer or focus is
+ * on the surrounding button, so a preview always matches what the button adds.
+ */
+export function MotionPreview({ layers, width, height, fps, durationFrames, stillFrame, themed }: MotionPreviewProps) {
+  const stageRef = useRef<HTMLSpanElement>(null)
+
+  useEffect(() => {
+    const stage = stageRef.current
+    const trigger = stage?.closest('button')
+    if (!stage || !trigger) return
+    let running: Animation[] = []
+    const stop = () => {
+      for (const animation of running) animation.cancel()
+      running = []
+    }
+    const play = () => {
+      if (running.length > 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      running = [...stage.children].flatMap((element, index) => {
+        const layer = layers[index]
+        if (!layer || typeof element.animate !== 'function') return []
+        const frames = Array.from({ length: durationFrames }, (_, frame) => styleAt(layer, frame))
+        return [element.animate(frames, { duration: (durationFrames / fps) * 1000, iterations: Infinity })]
+      })
+    }
+    trigger.addEventListener('pointerenter', play)
+    trigger.addEventListener('focus', play)
+    trigger.addEventListener('pointerleave', stop)
+    trigger.addEventListener('blur', stop)
+    return () => {
+      stop()
+      trigger.removeEventListener('pointerenter', play)
+      trigger.removeEventListener('focus', play)
+      trigger.removeEventListener('pointerleave', stop)
+      trigger.removeEventListener('blur', stop)
+    }
+  }, [layers, fps, durationFrames])
+
+  return (
+    <span ref={stageRef} className={styles.stage} style={{ width, height }} aria-hidden="true">
+      {layers.map((layer) => (
+        <span
+          key={layer.id}
+          className={styles.shape}
+          data-themed={themed || undefined}
+          data-text={layer.type === 'text' || undefined}
+          style={{
+            ...(styleAt(layer, stillFrame) as object),
+            borderRadius: layer.type === 'circle' ? '50%' : layer.type === 'rectangle' ? layer.cornerRadius : 0,
+            background: themed ? undefined : layer.fill,
+          }}
+        >
+          {layer.type === 'text' ? layer.text : null}
+        </span>
+      ))}
+    </span>
+  )
+}

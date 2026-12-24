@@ -33,7 +33,7 @@
 
 .format[aria-checked='true'] {
   border-color: var(--color-accent);
-  background: rgba(91, 157, 255, 0.08);
+  background: var(--color-accent-soft);
 }
 
 .format:hover:not([aria-checked='true']) {
@@ -83,7 +83,7 @@
 
 .progressBar {
   height: 100%;
-  background: var(--color-accent);
+  background: var(--color-gold);
   transition: width 120ms linear;
 }
 
@@ -103,13 +103,13 @@
 }
 
 .error {
-  background: rgba(240, 82, 95, 0.12);
-  color: #ff8a94;
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
 }
 
 .warning {
-  background: rgba(255, 196, 0, 0.1);
-  color: #f3cf6b;
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
 }
 
 .warning ul {
@@ -133,12 +133,13 @@
 }
 
 .primary {
-  background: var(--color-accent);
-  color: #fff;
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+  font-weight: 600;
 }
 
 .primary:hover:not(:disabled) {
-  background: var(--color-accent-hover);
+  background: var(--color-gold-hover);
 }
 
 .primary:disabled {
@@ -156,11 +157,11 @@
 
 .danger {
   margin-right: auto;
-  color: #ff8a94;
+  color: var(--color-danger-text);
 }
 
 .danger:hover:not(:disabled) {
-  background: rgba(240, 82, 95, 0.12);
+  background: var(--color-danger-soft);
 }
 
 .linkRow {
@@ -180,13 +181,13 @@
   height: 34px;
   padding: 0 14px;
   border-radius: var(--radius-sm);
-  background: #c93a47;
+  background: var(--color-danger-solid);
   color: #fff;
   font-weight: 500;
 }
 
 .dangerSolid:hover:not(:disabled) {
-  background: #d94a57;
+  background: var(--color-danger);
 }
 
 .dangerSolid:disabled {
@@ -251,4 +252,25 @@
   margin-bottom: 14px;
   color: var(--color-text-muted);
   font-size: 12px;
+}
+
+.credits {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-sm);
+}
+
+.credits .lead {
+  margin-bottom: 6px;
+}
+
+.format svg {
+  width: 18px;
+  height: 18px;
+  margin-bottom: 4px;
+}
+
+.format[aria-checked='true'] svg {
+  color: var(--color-accent-text);
 }

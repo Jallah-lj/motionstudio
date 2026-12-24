@@ -115,6 +115,15 @@ function isAudioDataUrl(url: string, mimeType: string): boolean {
 
 const seconds = z.number().min(0).max(LIMITS.maxAudioSeconds)
 
+/** Shown as links, also to people opening a share link, so only the two known sites are allowed. */
+const creditSchema = z.object({
+  title: name,
+  artist: name,
+  license: z.string().max(40),
+  licenseUrl: z.string().max(200).regex(/^https:\/\/creativecommons\.org\/[\w./-]+$/),
+  sourceUrl: z.string().max(300).regex(/^https:\/\/archive\.org\/details\/[\w.-]+$/),
+})
+
 export const audioAssetSchema: z.ZodType<AudioAsset> = z
   .object({
     id,
@@ -122,6 +131,7 @@ export const audioAssetSchema: z.ZodType<AudioAsset> = z
     mimeType: z.enum(AUDIO_MIME_TYPES),
     durationSeconds: seconds,
     dataUrl: z.string().max(LIMITS.maxAudioDataUrlLength),
+    credit: creditSchema.optional(),
   })
   .refine((asset) => isAudioDataUrl(asset.dataUrl, asset.mimeType), { message: 'Expected a base64 audio data URL', path: ['dataUrl'] })
 

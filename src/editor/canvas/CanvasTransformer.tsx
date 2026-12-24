@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type Konva from 'konva'
 import { Transformer } from 'react-konva'
+import { SELECTION_COLOR } from './canvas-colors'
 
 export interface CanvasTransformerProps {
   /** Ids of layers that can be resized/rotated (selected, visible, unlocked). */
@@ -40,11 +41,11 @@ export function CanvasTransformer({ nodeIds, getNode, layoutKey, onTransformEnd 
       keepRatio={false}
       rotationSnaps={ROTATION_SNAPS}
       rotationSnapTolerance={4}
-      anchorSize={8}
-      anchorCornerRadius={2}
-      anchorStroke="#4c8dff"
+      anchorSize={9}
+      anchorCornerRadius={5}
+      anchorStroke={SELECTION_COLOR}
       anchorFill="#ffffff"
-      borderStroke="#4c8dff"
+      borderStroke={SELECTION_COLOR}
       borderStrokeWidth={1.25}
       ignoreStroke
       flipEnabled={false}

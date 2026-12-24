@@ -3,10 +3,14 @@ import type { ReactNode } from 'react'
 import { Icons } from '../../components/icons'
 import { ColorField } from '../../components/ui/ColorField'
 import { IconButton } from '../../components/ui/IconButton'
+import { MotionPreview } from '../../components/ui/MotionPreview'
+import { Section } from '../../components/ui/Section'
 import { NumberField } from '../../components/ui/NumberField'
 import { resolveLayerAtFrame } from '../../engine/animation'
 import { isPropertyAnimated, keyframeAtFrame } from '../../engine/keyframe-operations'
+import { PRESET_STAGE, PREVIEW_FPS, presetPreviewLayer } from '../../engine/preset-previews'
 import { PRESET_GROUPS, PRESETS, presetSupports } from '../../engine/presets'
+import type { PresetId } from '../../engine/presets'
 import { layerTypeLabel } from '../../engine/layer-operations'
 import { TEXT_STYLES } from '../../engine/text-styles'
 import { LIMITS } from '../../engine/types'
@@ -72,7 +76,7 @@ function LayerProperties({ layer }: { layer: Layer }) {
 
   return (
     <>
-      <div className={styles.group}>
+      <Section id="transform" title="Transform">
         <Row label="Position">
           <NumberField label="X" value={shown.x} min={-max} max={max} onCommit={(x) => update({ x })} testId="prop-x" keyframe={keyframe('x')} />
           <NumberField label="Y" value={shown.y} min={-max} max={max} onCommit={(y) => update({ y })} testId="prop-y" keyframe={keyframe('y')} />
@@ -144,9 +148,9 @@ function LayerProperties({ layer }: { layer: Layer }) {
             ))}
           </div>
         </Row>
-      </div>
+      </Section>
 
-      <div className={styles.group}>
+      <Section id="appearance" title="Appearance">
         <Row label="Opacity">
           <input
             type="range"
@@ -187,7 +191,7 @@ function LayerProperties({ layer }: { layer: Layer }) {
             />
           </Row>
         )}
-      </div>
+      </Section>
 
       {layer.type === 'text' && <TextProperties layer={layer} onUpdate={update} />}
 
@@ -219,13 +223,16 @@ function LayerProperties({ layer }: { layer: Layer }) {
   )
 }
 
+const PRESET_PREVIEWS = Object.fromEntries(PRESETS.map((preset) => [preset.id, [presetPreviewLayer(preset.id)]])) as unknown as Record<PresetId, Layer[]>
+/** Before the preset starts, exits still show their layer; entrances are shown finished instead. */
+const STILL_FRAMES = { in: PRESET_STAGE.durationFrames - 1, out: 0, effect: 0 } as const
+
 /** One click adds a ready-made animation at the playhead. */
 function PresetPicker({ layers }: { layers: Layer[] }) {
   const applyPreset = useProjectStore((state) => state.applyPreset)
   const frame = useEditorStore((state) => state.currentFrame)
   return (
-    <div className={styles.group}>
-      <h3 className={styles.groupTitle}>Animate from playhead</h3>
+    <Section id="animate" title="Animate from playhead">
       {PRESET_GROUPS.map((group) => (
       <div key={group.id} className={styles.presetGroup}>
       <span className={styles.rowLabel}>{group.label}</span>
@@ -239,13 +246,14 @@ function PresetPicker({ layers }: { layers: Layer[] }) {
             onClick={() => applyPreset(layers.map((layer) => layer.id), preset.id, frame)}
             data-testid={`preset-${preset.id}`}
           >
+            <MotionPreview layers={PRESET_PREVIEWS[preset.id]} {...PRESET_STAGE} fps={PREVIEW_FPS} stillFrame={STILL_FRAMES[group.id]} themed />
             {preset.label}
           </button>
         ))}
       </div>
       </div>
       ))}
-    </div>
+    </Section>
   )
 }
 
@@ -253,8 +261,7 @@ function PresetPicker({ layers }: { layers: Layer[] }) {
 function EffectProperties({ layer, onUpdate }: { layer: Layer; onUpdate: (patch: LayerPatch, coalesceKey?: string) => void }) {
   const { shadow } = layer
   return (
-    <div className={styles.group}>
-      <h3 className={styles.groupTitle}>Effects</h3>
+    <Section id="effects" title="Outline and shadow" defaultOpen={layer.strokeWidth > 0 || shadow !== null}>
       <Row label="Outline">
         <NumberField label="px" value={layer.strokeWidth} min={0} max={LIMITS.maxStrokeWidth} onCommit={(strokeWidth) => onUpdate({ strokeWidth })} testId="prop-stroke-width" />
         <ColorField
@@ -288,7 +295,7 @@ function EffectProperties({ layer, onUpdate }: { layer: Layer; onUpdate: (patch:
           </Row>
         </>
       )}
-    </div>
+    </Section>
   )
 }
 
@@ -304,7 +311,7 @@ function TextProperties({ layer, onUpdate }: { layer: TextLayer; onUpdate: (patc
   }, [focusRequest])
 
   return (
-    <div className={styles.group}>
+    <Section id="text" title="Text">
       <Row label="Text">
         <textarea
           ref={textRef}
@@ -375,7 +382,7 @@ function TextProperties({ layer, onUpdate }: { layer: TextLayer; onUpdate: (patc
           ))}
         </div>
       </Row>
-    </div>
+    </Section>
   )
 }
 
@@ -434,8 +441,7 @@ function ProjectSettings() {
   return (
     <>
       <p className={styles.note}>Nothing selected. Pick a tool or select a layer.</p>
-      <div className={styles.group}>
-        <h3 className={styles.groupTitle}>Canvas</h3>
+      <Section id="canvas" title="Canvas">
         <Row label="Resolution">
           <NumberField label="W" value={project.width} min={LIMITS.minCanvasSize} max={LIMITS.maxCanvasSize} decimals={0} onCommit={(width) => updateProjectSettings({ width })} testId="project-width" />
           <NumberField label="H" value={project.height} min={LIMITS.minCanvasSize} max={LIMITS.maxCanvasSize} decimals={0} onCommit={(height) => updateProjectSettings({ height })} testId="project-height" />
@@ -443,9 +449,8 @@ function ProjectSettings() {
         <Row label="Background">
           <ColorField label="Background colour" value={scene.background} onCommit={(background) => updateActiveScene({ background })} testId="scene-background" />
         </Row>
-      </div>
-      <div className={styles.group}>
-        <h3 className={styles.groupTitle}>Timing</h3>
+      </Section>
+      <Section id="timing" title="Timing">
         <Row label="Frame rate">
           <NumberField label="fps" value={project.fps} min={LIMITS.minFps} max={LIMITS.maxFps} decimals={0} onCommit={(fps) => updateProjectSettings({ fps })} testId="project-fps" />
           <span />
@@ -454,7 +459,7 @@ function ProjectSettings() {
           <NumberField label="fr" value={scene.durationFrames} min={1} max={LIMITS.maxDurationFrames} decimals={0} onCommit={(durationFrames) => updateActiveScene({ durationFrames })} testId="scene-duration" />
           <span className={styles.hint}>{(scene.durationFrames / project.fps).toFixed(2)}s</span>
         </Row>
-      </div>
+      </Section>
     </>
   )
 }

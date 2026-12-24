@@ -9,7 +9,7 @@ async function addSound(page: Page, id: string, tab: 'music' | 'effects'): Promi
   await page.getByTestId('tool-library').click()
   await page.getByTestId(`library-tab-${tab}`).click()
   await page.getByTestId(`add-sound-${id}`).click()
-  await expect(page.getByTestId('library-dialog')).toHaveCount(0)
+  await page.getByTestId('library-close').click()
 }
 
 async function dragBy(page: Page, target: Locator, dx: number, at?: { x: number; y: number }): Promise<void> {
@@ -167,7 +167,6 @@ test.describe('CapCut-style tools', () => {
     await dragBy(page, page.getByTestId('layer-trim-end').first(), -80)
     await expect(page.getByTestId('layer-bar').first()).toHaveAttribute('data-out', /^14\d$/)
 
-    await page.keyboard.press('l')
     await page.getByTestId('library-tab-transitions').click()
     await page.getByTestId('transition-curtain').click()
     await expect(page.getByTestId('timeline-row')).toHaveCount(4)

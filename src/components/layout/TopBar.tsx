@@ -15,6 +15,8 @@ import { ExportDialog } from './ExportDialog'
 import { ShareDialog } from './ShareDialog'
 import { ProjectMenu } from './ProjectMenu'
 import { UpdateDialog } from './UpdateDialog'
+import { Logo } from '../ui/Logo'
+import { ThemeMenu } from '../ui/ThemeSwitch'
 import styles from './TopBar.module.css'
 
 const SAVE_LABELS: Record<SaveStatus, string> = {
@@ -66,10 +68,7 @@ export function TopBar() {
     <header className={styles.topBar}>
       <button type="button" className={styles.brand} onClick={() => setWelcomeOpen(true)} title="Start screen: templates and recent projects">
         <span className={styles.logo} aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="22" height="22">
-            <rect width="32" height="32" rx="7" fill="#24262c" />
-            <path d="M7 23V9l9 8 9-8v14" fill="none" stroke="#5b9dff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Logo size={26} />
         </span>
         <span className={styles.brandName}>MotionStudio</span>
       </button>
@@ -148,18 +147,11 @@ export function TopBar() {
 
       <div className={styles.divider} />
 
-      <div className={styles.group}>
-        <button type="button" className={`${styles.textButton} ${styles.wideOnly}`} onClick={() => setDialog('export')} data-testid="export-open" title="Export as MP4, GIF or Lottie">
-          <Icons.Download />
-          <span className={styles.buttonLabel}>Export</span>
-        </button>
+      <div className={`${styles.group} ${styles.actions}`}>
         <button type="button" className={`${styles.textButton} ${styles.wideOnly}`} onClick={() => setDialog('share')} data-testid="share-open" title="Share a view-only link">
           <Icons.Link />
           <span className={styles.buttonLabel}>Share</span>
         </button>
-      </div>
-
-      <div className={styles.divider} />
 
       <button
         type="button"
@@ -174,6 +166,15 @@ export function TopBar() {
         <span className={styles.previewLabel}>{isPreviewing ? 'Stop' : 'Preview'}</span>
       </button>
 
+      <button type="button" className={`${styles.exportButton} ${styles.wideOnly}`} onClick={() => setDialog('export')} data-testid="export-open" title="Export as MP4, GIF or Lottie">
+        <Icons.Download />
+        Export
+      </button>
+      </div>
+
+      <div className={styles.divider} />
+
+      <ThemeMenu className={styles.wideOnly} />
       <AccountMenu />
 
       <IconButton
