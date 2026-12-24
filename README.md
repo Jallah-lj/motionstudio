@@ -17,7 +17,7 @@ links. The document model is ready for a future Windows desktop build.
 - **Canvas** (react-konva): create rectangles, circles/ellipses and text by clicking or dragging; select (Shift/Ctrl for multi-select), drag, resize and rotate with the Konva Transformer; delete; nudge with the arrow keys. The canvas resolution is configurable (default 1280×720) and scales to fit the window.
 - **Layers**: rename (double-click), delete, hide/show, lock/unlock, reorder (buttons or drag-and-drop), select from the list or the timeline.
 - **Properties**: X/Y, width/height, rotation, opacity, fill colour, visibility, lock, corner radius, and text content/size/style/alignment. With nothing selected you get the project settings: resolution, background, fps and duration.
-- **Accounts and cloud sync** (Milestone 3): sign up or sign in with email and password (with password reset). The sign-in screen pairs an animated preview of the editor with the form: Sign in / Create account tabs, a show/hide password toggle, a Caps Lock warning, a password strength meter, email checks before anything is sent, and a "Continue without an account" option. When signed in, every autosave also goes to your account, so projects open on any device. The account menu shows sync status, asks you to verify your email, and has **Sync now**, **Sign out** and **Delete account**. If a project was also changed on another device, syncing pauses and you choose: keep both, keep this version, or use the other one. Projects can be deleted from the Projects menu. The project list marks cloud projects with a cloud icon. Signing in is optional: signed out, MotionStudio works exactly as before and saves in this browser.
+- **Accounts and cloud sync** (Milestone 3): sign up or sign in with Google, or with email and password (with password reset). The sign-in screen pairs an animated preview of the editor with the form: Sign in / Create account tabs, a show/hide password toggle, a Caps Lock warning, a password strength meter, email checks before anything is sent, and a "Continue without an account" option. When signed in, every autosave also goes to your account, so projects open on any device. The account menu shows sync status, asks you to verify your email, and has **Sync now**, **Sign out** and **Delete account**. If a project was also changed on another device, syncing pauses and you choose: keep both, keep this version, or use the other one. Projects can be deleted from the Projects menu. The project list marks cloud projects with a cloud icon. Signing in is optional: signed out, MotionStudio works exactly as before and saves in this browser.
 - **Persistence**: debounced autosave to `localStorage`, a manual save (Ctrl+S), restore after refresh, recent projects, and JSON import/export. All stored and imported data is validated with Zod.
 - **Preview**: plays the timeline at the project fps with the editing overlays hidden and the canvas clipped to its bounds.
 - **Keyframe animation** (Milestone 2): click ◇ next to X, Y, W, H, rotation, opacity or fill to animate that property. Once a property is animated, editing it at the playhead (in the panel, by dragging, resizing or nudging on the canvas) adds or updates a keyframe at that frame. The timeline shows keyframes per layer (expand a layer for per-property tracks). Click a keyframe to select it and jump to it, Shift-click to add to the selection, drag to retime, press Delete to remove, and pick an easing (linear, ease in/out/in-out, hold). Removing a property's last keyframe keeps the value it had at the playhead.
@@ -162,7 +162,7 @@ npm run deploy:pages          # builds and uploads dist/ to the "motionstudio" P
 ### SPA routing and headers
 
 - There is no `404.html`, so Cloudflare Pages serves `index.html` for unknown paths (SPA mode). `src/app/routes.tsx` then decides what to render.
-- `public/_headers` sets the Content-Security-Policy (`script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, …), `X-Content-Type-Options`, `Referrer-Policy` and long-lived caching for hashed assets. `vite preview` and the E2E suite use the same headers, so CSP regressions get caught in tests.
+- `public/_headers` sets the Content-Security-Policy (`script-src 'self'` plus Google's sign-in script, `object-src 'none'`, `frame-ancestors 'none'`, …), `X-Content-Type-Options`, `Referrer-Policy` and long-lived caching for hashed assets. `vite preview` and the E2E suite use the same headers, so CSP regressions get caught in tests.
 
 ### Environment configuration
 
@@ -182,15 +182,17 @@ npx firebase-tools@14 deploy --only firestore:rules --project motionstudio-a0e59
 
 Share links need the `shares` rules from the same file, published on 21 December 2026.
 
-`public/_headers` allows the browser to connect to `firestore.googleapis.com`, `identitytoolkit.googleapis.com` and `securetoken.googleapis.com` and nothing else outside the site.
+`public/_headers` allows the browser to connect to `firestore.googleapis.com`, `identitytoolkit.googleapis.com` and `securetoken.googleapis.com`, plus the two Google sign-in addresses above, and nothing else outside the site.
 
-### Google sign-in (off by default)
+### Google sign-in
 
-The code is in place, but the button stays hidden until all of these are done:
+Google sign-in is on for the production build. It needs all three of these; for another domain or Firebase project, repeat them:
 
-1. In the Firebase console, enable the Google provider (Authentication → Sign-in method) and add the site's domain under Authentication → Settings → Authorised domains.
-2. In `public/_headers`, add `https://apis.google.com` to `script-src` and add `frame-src https://motionstudio-a0e59.firebaseapp.com`.
-3. Set `VITE_GOOGLE_SIGN_IN=true` in `.env.production` and redeploy.
+1. The Google provider enabled in the Firebase console (Authentication → Sign-in method), and the site's domain listed under Authentication → Settings → Authorised domains. `motionstudio-9dz.pages.dev` is listed. Cloudflare preview URLs are not, so Google sign-in fails there.
+2. `public/_headers` allowing `https://apis.google.com` in `script-src` and `https://motionstudio-a0e59.firebaseapp.com` in `frame-src`.
+3. `VITE_GOOGLE_SIGN_IN=true` in `.env.production`. Remove it to hide the button.
+
+If someone signs in with Google using the address of an existing password account whose email was never verified, Firebase keeps the account and its projects but removes the password. They can set a new one with **Forgot password?**.
 
 ## Security notes
 
@@ -201,7 +203,7 @@ The code is in place, but the button stays hidden until all of these are done:
 - Images are accepted only as PNG, JPEG, WebP or GIF (never SVG). They are decoded with `createImageBitmap` and re-encoded on a canvas. Stored images must be base64 PNG/JPEG/WebP `data:` URLs that match their declared type, and every image layer must reference an existing asset.
 
 - Firestore security rules allow a signed-in user to read and write only documents under `users/{their uid}`, restrict each document to known fields with size limits, and deny everything else. Anonymous requests are refused.
-- By default, sign-in uses email and password only, so no third-party sign-in pages or iframes are loaded. Credentials go directly to Firebase Authentication; MotionStudio never stores them.
+- Google sign-in opens Google's own window and loads one script from `apis.google.com` and one frame from the project's `firebaseapp.com` domain, only when someone uses it. Passwords go directly to Firebase Authentication; MotionStudio never stores them.
 - Cloud copies are validated with the same Zod schema as local and imported data. A damaged cloud copy is ignored in favour of the local one.
 - Share links: anyone can **get** a share by its exact id, but nobody can list shares except their owner, and only the owner can create, change or delete one (checked against the share's `ownerUid`, including for its chunks). The viewer route only accepts 20–40 character alphanumeric ids, and shared data is schema-validated before it is drawn.
 - Exports are produced entirely in the browser; no project data is sent anywhere to render video.
@@ -216,7 +218,7 @@ The code is in place, but the button stays hidden until all of these are done:
 - Conflicting versions are kept or replaced whole; there is no merging of individual layers.
 - If you delete a project while another device still has a copy of it, that device's next save can bring it back.
 - Cloud projects you open are also cached in the browser, and that copy stays after you sign out. On a shared computer, delete the projects from the Projects menu after signing out.
-- Google sign-in is built but switched off (see above). Deleting an account leaves the copies saved in this browser.
+- Deleting an account leaves the copies saved in this browser.
 - Firestore's free tier allows 1 GiB of stored data and 20,000 writes a day. Each autosave writes a few documents.
 - MP4 export needs a browser with WebCodecs H.264 encoding (current Chrome, Edge and Safari; Firefox on Windows may refuse). The dialog says so and suggests GIF instead. There is no audio and no WebM option.
 - GIF uses a separate 256-colour palette per frame without dithering, so smooth gradients and photos band.
@@ -228,7 +230,7 @@ The code is in place, but the button stays hidden until all of these are done:
 - **Milestone 2: Animation** (done). Keyframe creation and editing, easing, image layers, copy/paste/duplicate, snapping.
 - **Milestone 2.5: Polish** (done, except storage). Centre rotation, grouping, box selection, colour keyframes, easing curves, onion skin, presets. Still open: assets in IndexedDB to lift the storage limit.
 - **Milestone 3: Cloud** (done). Firebase email/password accounts, cloud project sync through Firestore, owner-only security rules.
-- **Milestone 3.5: Cloud polish** (done). Conflict detection, project and account deletion, email verification. Google sign-in is ready to switch on.
+- **Milestone 3.5: Cloud polish** (done). Conflict detection, project and account deletion, email verification. Google sign-in.
 - **Milestone 4: Export and sharing** (done). MP4 (H.264) and GIF export in a worker, Lottie JSON export, read-only share links with owner revoke.
 - **Milestone 4.5: Export polish.** WebM, audio tracks, dithered GIFs, PNG sequence, share-link previews (thumbnails).
 - **Milestone 5: Desktop.** A Windows installer (Tauri or Electron) built from the same codebase, with native file access.

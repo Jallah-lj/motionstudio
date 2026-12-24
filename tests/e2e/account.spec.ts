@@ -67,3 +67,19 @@ test.describe('account UI', () => {
     await expect(page.getByTestId('auth-email')).toHaveValue('rt')
   })
 })
+
+test('Google sign-in opens the Google window under the production security policy', async ({ page, context }) => {
+  const violations: string[] = []
+  page.on('console', (message) => {
+    if (/Content Security Policy/i.test(message.text())) violations.push(message.text())
+  })
+  // Stop at Google's door: no account is used and nothing is signed in.
+  await context.route('https://accounts.google.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Google</title>' }))
+  await openEditor(page)
+  await page.getByTestId('sign-in').click()
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.getByTestId('auth-google').click()])
+  await popup.waitForURL(/^https:\/\/accounts\.google\.com\//, { timeout: 20_000 })
+  expect(violations).toEqual([])
+  await popup.close()
+  await expect(page.getByTestId('auth-error')).toContainText('closed before sign-in finished', { timeout: 20_000 })
+})
