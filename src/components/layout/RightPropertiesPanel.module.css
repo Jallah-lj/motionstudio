@@ -35,3 +35,22 @@
     transform: none;
   }
 }
+
+@media (max-width: 700px) {
+  .sidebar {
+    left: 0;
+    width: auto;
+    border-top: 1px solid var(--color-border);
+    border-left: 0;
+    border-radius: 16px 16px 0 0;
+    transform: translateY(100%);
+    visibility: hidden;
+    transition:
+      transform 200ms ease,
+      visibility 0s 200ms;
+  }
+  .sidebar[data-open] {
+    visibility: visible;
+    transition: transform 200ms ease;
+  }
+}

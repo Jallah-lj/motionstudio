@@ -9,6 +9,16 @@ export type DeserializeResult = { ok: true; project: Project } | { ok: false; er
 /** Hard cap on serialized size to avoid parsing absurd payloads. */
 export const MAX_SERIALIZED_BYTES = 10 * 1024 * 1024
 
+/** Maps the records of an untrusted array; anything else passes through for validation to reject. */
+function mapRecords(value: unknown, map: (record: Record<string, unknown>) => Record<string, unknown>): unknown {
+  return Array.isArray(value) ? value.map((item: unknown) => (isRecord(item) ? map(item) : item)) : value
+}
+
+function rotatesInV2(layer: Record<string, unknown>): boolean {
+  const tracks = isRecord(layer.animation) && isRecord(layer.animation.tracks) ? layer.animation.tracks : {}
+  return layer.rotation !== 0 || (Array.isArray(tracks.rotation) && tracks.rotation.length > 0)
+}
+
 /**
  * Migrations keyed by the version they upgrade *from*. Each receives untrusted
  * data of that version and returns data of the next version. Validation runs
@@ -17,6 +27,18 @@ export const MAX_SERIALIZED_BYTES = 10 * 1024 * 1024
 const MIGRATIONS: Record<number, (data: Record<string, unknown>) => Record<string, unknown>> = {
   /** v1 → v2: introduces the project-level asset library (image layers). */
   1: (data) => ({ ...data, schemaVersion: 2, assets: [] }),
+  /**
+   * v2 → v3: groups and a choice of rotation point. Rotation used to turn around
+   * the top-left corner, so layers that rotate keep that pivot and look the same.
+   */
+  2: (data) => ({
+    ...data,
+    schemaVersion: 3,
+    scenes: mapRecords(data.scenes, (scene) => ({
+      ...scene,
+      layers: mapRecords(scene.layers, (layer) => ({ ...layer, groupId: null, pivot: rotatesInV2(layer) ? 'topLeft' : 'center' })),
+    })),
+  }),
 }
 
 export function serializeProject(project: Project): string {

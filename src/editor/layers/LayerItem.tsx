@@ -60,6 +60,7 @@ function LayerItemComponent({
     <li
       className={styles.item}
       data-selected={selected || undefined}
+      data-grouped={layer.groupId !== null || undefined}
       data-hidden={!layer.visible || undefined}
       data-drag-over={dragOver || undefined}
       data-testid="layer-item"
@@ -111,6 +112,11 @@ function LayerItemComponent({
           }}
         >
           {layer.name}
+        </span>
+      )}
+      {layer.groupId && (
+        <span className={styles.groupBadge} title="In a group. Click here or double-click on the canvas to edit it alone." data-testid="layer-group-badge">
+          <Icons.Group />
         </span>
       )}
       <span className={styles.actions} onClick={stop}>

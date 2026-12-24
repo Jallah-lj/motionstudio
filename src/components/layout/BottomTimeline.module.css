@@ -1,4 +1,6 @@
 .timeline {
+  --label-width: 184px;
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -74,8 +76,8 @@
 .grid {
   position: relative;
   display: grid;
-  grid-template-columns: 168px max-content;
-  grid-auto-rows: 28px;
+  grid-template-columns: var(--label-width) max-content;
+  grid-auto-rows: 30px;
   min-height: 100%;
 }
 
@@ -100,7 +102,7 @@
   position: sticky;
   top: 0;
   z-index: 3;
-  height: 28px;
+  height: 30px;
   background: var(--color-panel);
   border-bottom: 1px solid var(--color-border);
   cursor: ew-resize;
@@ -180,8 +182,8 @@
 
 .trackBar {
   position: absolute;
-  top: 7px;
-  bottom: 7px;
+  top: 11px;
+  bottom: 11px;
   left: 0;
   right: 0;
   border-radius: 3px;
@@ -245,22 +247,23 @@
   position: absolute;
   top: 50%;
   z-index: 1;
-  width: 10px;
-  height: 10px;
-  margin-left: -5px;
-  background: var(--color-panel);
-  border: 1.5px solid var(--color-keyframe);
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: var(--color-keyframe);
+  border: 1.5px solid var(--color-panel);
+  border-radius: 2px;
   transform: translateY(-50%) rotate(45deg);
   cursor: ew-resize;
 }
 
 .keyframe:hover {
-  background: rgba(255, 196, 0, 0.35);
+  background: #ffe08a;
 }
 
 .keyframe[data-selected] {
-  background: var(--color-keyframe);
-  box-shadow: 0 0 0 2px rgba(255, 196, 0, 0.25);
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--color-accent);
 }
 
 .keyTools {
@@ -268,6 +271,18 @@
   align-items: center;
   gap: 8px;
   margin-left: auto;
+}
+
+.curvePopover {
+  position: absolute;
+  right: 12px;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  padding: 14px;
+  background: var(--color-panel-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-float);
 }
 
 .keyCount {
@@ -312,6 +327,15 @@
 }
 
 @media (max-width: 720px) {
+  .timeline {
+    --label-width: 108px;
+  }
+  .fps {
+    display: none;
+  }
+  .keyCount {
+    display: none;
+  }
   .hint {
     display: none;
   }

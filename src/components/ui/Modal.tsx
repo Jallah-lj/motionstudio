@@ -10,10 +10,11 @@ interface ModalProps {
   testId?: string
   /** Prevent closing (e.g. while an export is running). */
   locked?: boolean
+  size?: 'normal' | 'wide'
 }
 
 /** Accessible modal dialog: focus moves inside, Escape and backdrop clicks close it, keys don't reach editor shortcuts. */
-export function Modal({ title, onClose, children, testId, locked }: ModalProps) {
+export function Modal({ title, onClose, children, testId, locked, size = 'normal' }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -33,6 +34,7 @@ export function Modal({ title, onClose, children, testId, locked }: ModalProps) 
       <div
         ref={dialogRef}
         className={styles.dialog}
+        data-size={size}
         role="dialog"
         aria-modal="true"
         aria-label={title}

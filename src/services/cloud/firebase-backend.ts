@@ -1,20 +1,30 @@
 import { initializeApp } from 'firebase/app'
 import {
   browserLocalPersistence,
+  browserPopupRedirectResolver,
   createUserWithEmailAndPassword,
+  deleteUser,
+  EmailAuthProvider,
+  GoogleAuthProvider,
   indexedDBLocalPersistence,
   initializeAuth,
   onAuthStateChanged,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
+  reload,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut as firebaseSignOut,
 } from 'firebase/auth'
 import type { FirebaseApp } from 'firebase/app'
+import type { User } from 'firebase/auth'
 import type { CollectionReference, DocumentReference, Firestore } from 'firebase/firestore/lite'
 import type * as FirestoreLiteModule from 'firebase/firestore/lite'
 import type { ProjectSummary } from '../../engine/types'
-import { CloudError, createShareId, SHARE_ID_PATTERN } from './cloud-backend'
-import type { CloudBackend, CloudProjectRecord } from './cloud-backend'
+import { CloudError, createShareId, isConflict, SHARE_ID_PATTERN, SyncConflictError } from './cloud-backend'
+import type { CloudBackend, CloudProjectRecord, CloudUser } from './cloud-backend'
 import type { FirebaseWebConfig } from './firebase-config'
 
 /**
@@ -57,6 +67,12 @@ const AUTH_MESSAGES: Record<string, string> = {
   'auth/user-disabled': 'This account has been disabled.',
   'auth/too-many-requests': 'Too many attempts. Wait a moment and try again.',
   'auth/network-request-failed': 'Network error. Check your connection and try again.',
+  'auth/popup-closed-by-user': 'The Google window was closed before sign-in finished.',
+  'auth/cancelled-popup-request': 'The Google window was closed before sign-in finished.',
+  'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site and try again.',
+  'auth/account-exists-with-different-credential': 'An account already exists for that email. Sign in with your password instead.',
+  'auth/user-mismatch': 'That is a different Google account. Choose the one you are signed in with.',
+  'auth/requires-recent-login': 'For your security, sign out and in again, then retry.',
   'permission-denied': 'You do not have access to that project.',
   unavailable: 'The cloud service is unreachable. Your work is still saved in this browser.',
   'resource-exhausted': 'Cloud storage quota exceeded.',
@@ -67,9 +83,18 @@ function toCloudError(error: unknown, fallback: string): CloudError {
   return new CloudError(AUTH_MESSAGES[code] ?? fallback, code, { cause: error })
 }
 
-export function createFirebaseBackend(config: FirebaseWebConfig): CloudBackend {
+function toCloudUser(user: User): CloudUser {
+  return {
+    uid: user.uid,
+    email: user.email,
+    emailVerified: user.emailVerified,
+    hasPassword: user.providerData.some((provider) => provider.providerId === EmailAuthProvider.PROVIDER_ID),
+  }
+}
+
+export function createFirebaseBackend({ googleSignIn, ...config }: FirebaseWebConfig): CloudBackend {
   const app = initializeApp(config)
-  // No popup/redirect resolver: email/password only, so no auth iframe is loaded.
+  // The popup resolver (which loads a Google iframe) is only passed to the Google calls below.
   const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] })
   const firestore = lazyFirestore(app)
 
@@ -97,9 +122,39 @@ export function createFirebaseBackend(config: FirebaseWebConfig): CloudBackend {
     }
   }
 
+  async function removeProject(uid: string, id: string): Promise<void> {
+    try {
+      const { fs, db, projectRef, chunkRef } = await firestore()
+      const meta = await fs.getDoc(projectRef(uid, id))
+      if (!meta.exists()) return
+      const count = Math.min(Number(meta.data().chunkCount) || 0, MAX_CHUNKS)
+      const batch = fs.writeBatch(db)
+      for (let index = 0; index < count; index += 1) batch.delete(chunkRef(uid, id, index))
+      batch.delete(projectRef(uid, id))
+      await batch.commit()
+    } catch (error) {
+      throw toCloudError(error, 'Could not delete the cloud project.')
+    }
+  }
+
+  async function removeShare(shareId: string): Promise<void> {
+    try {
+      const { fs, db, shareRef, shareChunkRef } = await firestore()
+      const meta = await fs.getDoc(shareRef(shareId))
+      if (!meta.exists()) return
+      const count = Math.min(Number(meta.data().chunkCount) || 0, MAX_CHUNKS)
+      const batch = fs.writeBatch(db)
+      for (let index = 0; index < count; index += 1) batch.delete(shareChunkRef(shareId, index))
+      batch.delete(shareRef(shareId))
+      await batch.commit()
+    } catch (error) {
+      throw toCloudError(error, 'Could not revoke the share link.')
+    }
+  }
+
   return {
     onAuthChanged: (listener) =>
-      onAuthStateChanged(auth, (user) => listener(user ? { uid: user.uid, email: user.email } : null)),
+      onAuthStateChanged(auth, (user) => listener(user ? toCloudUser(user) : null)),
 
     async signIn(email, password) {
       try {
@@ -110,9 +165,54 @@ export function createFirebaseBackend(config: FirebaseWebConfig): CloudBackend {
     },
     async signUp(email, password) {
       try {
-        await createUserWithEmailAndPassword(auth, email, password)
+        const { user } = await createUserWithEmailAndPassword(auth, email, password)
+        // The account works either way; the account menu offers to send it again.
+        await sendEmailVerification(user).catch((error: unknown) => console.warn('Verification email not sent', error))
       } catch (error) {
         throw toCloudError(error, 'Could not create the account.')
+      }
+    },
+    ...(googleSignIn && {
+      async signInWithGoogle() {
+        try {
+          await signInWithPopup(auth, new GoogleAuthProvider(), browserPopupRedirectResolver)
+        } catch (error) {
+          throw toCloudError(error, 'Google sign-in failed.')
+        }
+      },
+    }),
+    async sendVerificationEmail() {
+      if (!auth.currentUser) throw new CloudError('You are not signed in.', 'signed-out')
+      try {
+        await sendEmailVerification(auth.currentUser)
+      } catch (error) {
+        throw toCloudError(error, 'Could not send the verification email.')
+      }
+    },
+    async refreshUser() {
+      if (!auth.currentUser) return null
+      try {
+        await reload(auth.currentUser)
+        return toCloudUser(auth.currentUser)
+      } catch (error) {
+        throw toCloudError(error, 'Could not refresh the account.')
+      }
+    },
+    async deleteAccount(password) {
+      const user = auth.currentUser
+      if (!user?.email) throw new CloudError('You are not signed in.', 'signed-out')
+      try {
+        // Confirm identity before touching any data: the final step requires a recent sign-in anyway.
+        if (toCloudUser(user).hasPassword) await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password ?? ''))
+        else await reauthenticateWithPopup(user, new GoogleAuthProvider(), browserPopupRedirectResolver)
+        const { fs, db, projectsRef } = await firestore()
+        const shares = await fs.getDocs(fs.query(fs.collection(db, 'shares'), fs.where('ownerUid', '==', user.uid)))
+        for (const share of shares.docs) await removeShare(share.id)
+        const projects = await fs.getDocs(projectsRef(user.uid))
+        for (const project of projects.docs) await removeProject(user.uid, project.id)
+        await deleteUser(user)
+      } catch (error) {
+        throw toCloudError(error, 'Could not delete the account. Some cloud projects may already be deleted; try again.')
       }
     },
     async signOut() {
@@ -164,44 +264,37 @@ export function createFirebaseBackend(config: FirebaseWebConfig): CloudBackend {
       }
     },
 
-    async saveProject(uid, summary, serialized) {
+    async saveProject(uid, summary, serialized, expected) {
       const chunks = splitIntoChunks(serialized)
       if (chunks.length > MAX_CHUNKS) throw new CloudError('Project is too large to sync.', 'too-large')
       try {
         const { fs, db, projectRef, chunkRef } = await firestore()
-        // Read the previous chunk count so stale trailing chunks are deleted in the same batch.
-        const previous = await fs.getDoc(projectRef(uid, summary.id))
-        const previousCount = previous.exists() ? Number(previous.data().chunkCount) || 0 : 0
-        const batch = fs.writeBatch(db)
-        chunks.forEach((data, index) => batch.set(chunkRef(uid, summary.id, index), { data }))
-        for (let index = chunks.length; index < Math.min(previousCount, MAX_CHUNKS); index += 1) batch.delete(chunkRef(uid, summary.id, index))
-        batch.set(projectRef(uid, summary.id), {
-          name: summary.name,
-          updatedAt: summary.updatedAt,
-          savedAt: fs.serverTimestamp(),
-          chunkCount: chunks.length,
-          size: serialized.length,
+        // A transaction, so another device can't save between the version check and the write.
+        await fs.runTransaction(db, async (transaction) => {
+          const previous = await transaction.get(projectRef(uid, summary.id))
+          const data = previous.exists() ? previous.data() : null
+          if (data && isConflict(String(data.updatedAt), summary.updatedAt, expected)) {
+            throw new SyncConflictError({ id: summary.id, name: String(data.name), updatedAt: String(data.updatedAt) })
+          }
+          const previousCount = Math.min(Number(data?.chunkCount) || 0, MAX_CHUNKS)
+          chunks.forEach((chunk, index) => transaction.set(chunkRef(uid, summary.id, index), { data: chunk }))
+          // Remove trailing chunks of a larger previous version.
+          for (let index = chunks.length; index < previousCount; index += 1) transaction.delete(chunkRef(uid, summary.id, index))
+          transaction.set(projectRef(uid, summary.id), {
+            name: summary.name,
+            updatedAt: summary.updatedAt,
+            savedAt: fs.serverTimestamp(),
+            chunkCount: chunks.length,
+            size: serialized.length,
+          })
         })
-        await batch.commit()
       } catch (error) {
+        if (error instanceof CloudError) throw error
         throw toCloudError(error, 'Could not save to the cloud.')
       }
     },
 
-    async removeProject(uid, id) {
-      try {
-        const { fs, db, projectRef, chunkRef } = await firestore()
-        const meta = await fs.getDoc(projectRef(uid, id))
-        if (!meta.exists()) return
-        const count = Math.min(Number(meta.data().chunkCount) || 0, MAX_CHUNKS)
-        const batch = fs.writeBatch(db)
-        for (let index = 0; index < count; index += 1) batch.delete(chunkRef(uid, id, index))
-        batch.delete(projectRef(uid, id))
-        await batch.commit()
-      } catch (error) {
-        throw toCloudError(error, 'Could not delete the cloud project.')
-      }
-    },
+    removeProject,
 
     async createShare(uid, projectId, name, serialized) {
       const shareId = createShareId()
@@ -231,20 +324,7 @@ export function createFirebaseBackend(config: FirebaseWebConfig): CloudBackend {
       }
     },
 
-    async revokeShare(_uid, shareId) {
-      try {
-        const { fs, db, shareRef, shareChunkRef } = await firestore()
-        const meta = await fs.getDoc(shareRef(shareId))
-        if (!meta.exists()) return
-        const count = Math.min(Number(meta.data().chunkCount) || 0, MAX_CHUNKS)
-        const batch = fs.writeBatch(db)
-        for (let index = 0; index < count; index += 1) batch.delete(shareChunkRef(shareId, index))
-        batch.delete(shareRef(shareId))
-        await batch.commit()
-      } catch (error) {
-        throw toCloudError(error, 'Could not revoke the share link.')
-      }
-    },
+    revokeShare: (_uid, shareId) => removeShare(shareId),
 
     async loadShare(shareId) {
       if (!SHARE_ID_PATTERN.test(shareId)) return null

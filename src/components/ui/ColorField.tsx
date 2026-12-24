@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { KeyframeButton } from './KeyframeButton'
+import type { KeyframeControl } from './KeyframeButton'
 import styles from './fields.module.css'
 
 export interface ColorFieldProps {
@@ -8,12 +10,13 @@ export interface ColorFieldProps {
   onCommit: (value: string) => void
   disabled?: boolean
   testId?: string
+  keyframe?: KeyframeControl
 }
 
 const HEX = /^#?([0-9a-fA-F]{6})$/
 
 /** Colour swatch (native picker) plus a hex text input. */
-export function ColorField({ label, value, onCommit, disabled, testId }: ColorFieldProps) {
+export function ColorField({ label, value, onCommit, disabled, testId, keyframe }: ColorFieldProps) {
   const [draft, setDraft] = useState<string | null>(null)
   const rgb = value.slice(0, 7)
 
@@ -24,7 +27,7 @@ export function ColorField({ label, value, onCommit, disabled, testId }: ColorFi
   }
 
   return (
-    <div className={styles.colorField}>
+    <div className={styles.colorField} data-animated={keyframe && keyframe.state !== 'none' ? true : undefined}>
       <input
         type="color"
         className={styles.colorSwatch}
@@ -54,6 +57,7 @@ export function ColorField({ label, value, onCommit, disabled, testId }: ColorFi
           }
         }}
       />
+      {keyframe && <KeyframeButton label={label} control={keyframe} disabled={disabled} testId={testId} />}
     </div>
   )
 }

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Icons } from '../icons'
 import { IconButton } from '../ui/IconButton'
-import { exportCurrentProject, importProjectFile, saveNow, startNewProject } from '../../services/project-session'
+import { exportCurrentProject, importProjectFile, saveNow } from '../../services/project-session'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectCanRedo, selectCanUndo, useProjectStore } from '../../stores/project-store'
 import type { SaveStatus } from '../../stores/project-store'
@@ -36,14 +36,10 @@ export function TopBar() {
   const toggleRightPanel = useEditorStore((state) => state.toggleRightPanel)
   const rightPanelOpen = useEditorStore((state) => state.rightPanelOpen)
   const notify = useEditorStore((state) => state.notify)
+  const setWelcomeOpen = useEditorStore((state) => state.setWelcomeOpen)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [nameDraft, setNameDraft] = useState<string | null>(null)
   const [dialog, setDialog] = useState<'export' | 'share' | null>(null)
-
-  const handleNewProject = async () => {
-    const confirmed = window.confirm('Start a new project? Your current project stays saved.')
-    if (confirmed) await startNewProject()
-  }
 
   const handleImport = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -63,7 +59,7 @@ export function TopBar() {
 
   return (
     <header className={styles.topBar}>
-      <div className={styles.brand}>
+      <button type="button" className={styles.brand} onClick={() => setWelcomeOpen(true)} title="Start screen: templates and recent projects">
         <span className={styles.logo} aria-hidden="true">
           <svg viewBox="0 0 32 32" width="22" height="22">
             <rect width="32" height="32" rx="7" fill="#24262c" />
@@ -71,7 +67,7 @@ export function TopBar() {
           </svg>
         </span>
         <span className={styles.brandName}>MotionStudio</span>
-      </div>
+      </button>
 
       <div className={styles.divider} />
 
@@ -108,15 +104,21 @@ export function TopBar() {
       <div className={styles.divider} />
 
       <div className={styles.group}>
-        <button type="button" className={styles.textButton} onClick={handleNewProject} data-testid="new-project" title="New project">
+        <button type="button" className={`${styles.textButton} ${styles.wideOnly}`} onClick={() => setWelcomeOpen(true)} data-testid="new-project" title="New project">
           <Icons.File />
           <span className={styles.buttonLabel}>New</span>
         </button>
-        <button type="button" className={styles.textButton} onClick={() => void saveNow()} data-testid="save-project" title="Save (Ctrl+S)">
+        <button type="button" className={`${styles.textButton} ${styles.wideOnly}`} onClick={() => void saveNow()} data-testid="save-project" title="Save (Ctrl+S)">
           <Icons.Save />
           <span className={styles.buttonLabel}>Save</span>
         </button>
-        <ProjectMenu onImport={() => fileInputRef.current?.click()} onExport={exportCurrentProject} />
+        <ProjectMenu
+          onImport={() => fileInputRef.current?.click()}
+          onExport={exportCurrentProject}
+          onNew={() => setWelcomeOpen(true)}
+          onExportAnimation={() => setDialog('export')}
+          onShare={() => setDialog('share')}
+        />
         <input
           ref={fileInputRef}
           type="file"
@@ -130,11 +132,11 @@ export function TopBar() {
       <div className={styles.divider} />
 
       <div className={styles.group}>
-        <button type="button" className={styles.textButton} onClick={() => setDialog('export')} data-testid="export-open" title="Export as MP4, GIF or Lottie">
+        <button type="button" className={`${styles.textButton} ${styles.wideOnly}`} onClick={() => setDialog('export')} data-testid="export-open" title="Export as MP4, GIF or Lottie">
           <Icons.Download />
           <span className={styles.buttonLabel}>Export</span>
         </button>
-        <button type="button" className={styles.textButton} onClick={() => setDialog('share')} data-testid="share-open" title="Share a view-only link">
+        <button type="button" className={`${styles.textButton} ${styles.wideOnly}`} onClick={() => setDialog('share')} data-testid="share-open" title="Share a view-only link">
           <Icons.Link />
           <span className={styles.buttonLabel}>Share</span>
         </button>
@@ -148,10 +150,11 @@ export function TopBar() {
         data-active={isPreviewing || undefined}
         onClick={isPreviewing ? stopPreview : startPreview}
         data-testid="preview-toggle"
+        aria-label={isPreviewing ? 'Stop preview' : 'Preview'}
         title={isPreviewing ? 'Stop preview (Esc)' : 'Preview animation'}
       >
         {isPreviewing ? <Icons.Stop /> : <Icons.Play />}
-        <span>{isPreviewing ? 'Stop' : 'Preview'}</span>
+        <span className={styles.previewLabel}>{isPreviewing ? 'Stop' : 'Preview'}</span>
       </button>
 
       <AccountMenu />

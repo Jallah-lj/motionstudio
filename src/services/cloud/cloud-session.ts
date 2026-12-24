@@ -2,6 +2,7 @@ import { useAuthStore } from '../../stores/auth-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { SyncedProjectRepository } from '../persistence/synced-repository'
+import type { SyncBaseStore } from '../persistence/sync-base-store'
 import type { ProjectRepository } from '../persistence/project-repository'
 import type { CloudBackend, ShareInfo } from './cloud-backend'
 import { CloudError, SHARE_ID_PATTERN } from './cloud-backend'
@@ -16,20 +17,30 @@ import { readFirebaseConfig } from './firebase-config'
 let backend: CloudBackend | null = null
 let unsubscribeAuth: (() => void) | null = null
 let repository: SyncedProjectRepository | null = null
+/** Pauses syncing while the account is being deleted, so autosave can't re-upload a project. */
+let deletingAccount = false
 
 export function getCloudTarget() {
   const { status, user } = useAuthStore.getState()
-  return backend && status === 'signed-in' && user ? { backend, uid: user.uid } : null
+  return backend && !deletingAccount && status === 'signed-in' && user ? { backend, uid: user.uid } : null
 }
 
 /** Wraps the local repository so saves and loads include the cloud when signed in. */
-export function createSyncedRepository(local: ProjectRepository): SyncedProjectRepository {
-  const setSync = useAuthStore.getState().setSync
+export function createSyncedRepository(local: ProjectRepository, bases?: SyncBaseStore): SyncedProjectRepository {
+  const { setSync, setConflict } = useAuthStore.getState()
   repository = new SyncedProjectRepository(local, getCloudTarget, {
     onSyncStart: () => setSync('syncing'),
     onSyncSuccess: () => setSync('synced'),
     onSyncError: (message) => setSync('error', message),
-  })
+    onConflict: (remote) => {
+      setSync('error', 'This project was also changed on another device.')
+      setConflict(remote)
+    },
+  }, bases)
+  return repository
+}
+
+export function getSyncedRepository(): SyncedProjectRepository | null {
   return repository
 }
 
@@ -107,6 +118,55 @@ export async function signUp(email: string, password: string): Promise<string | 
     return null
   } catch (error) {
     return messageOf(error, 'Could not create the account.')
+  }
+}
+
+export function isGoogleSignInAvailable(): boolean {
+  return backend?.signInWithGoogle !== undefined
+}
+
+export async function signInWithGoogle(): Promise<string | null> {
+  if (!backend?.signInWithGoogle) return 'Google sign-in is not available in this build.'
+  try {
+    await backend.signInWithGoogle()
+    return null
+  } catch (error) {
+    return messageOf(error, 'Google sign-in failed.')
+  }
+}
+
+export async function resendVerification(): Promise<string | null> {
+  if (!backend) return 'Cloud accounts are not available in this build.'
+  try {
+    await backend.sendVerificationEmail()
+    return null
+  } catch (error) {
+    return messageOf(error, 'Could not send the verification email.')
+  }
+}
+
+/** Checks whether the user has clicked the link in the verification email. */
+export async function checkVerification(): Promise<boolean> {
+  const user = await backend?.refreshUser().catch(() => null)
+  if (user) useAuthStore.getState().setAuth('signed-in', user)
+  return user?.emailVerified ?? false
+}
+
+/** Permanently deletes the account and its cloud data. Copies in this browser stay. */
+export async function deleteAccount(password?: string): Promise<string | null> {
+  const user = useAuthStore.getState().user
+  if (!backend || !user) return 'You are not signed in.'
+  deletingAccount = true
+  try {
+    // Let a running upload finish first, or it could recreate a deleted project.
+    await repository?.settle()
+    await backend.deleteAccount(password)
+    repository?.forgetUser(user.uid)
+    return null
+  } catch (error) {
+    return messageOf(error, 'Could not delete the account.')
+  } finally {
+    deletingAccount = false
   }
 }
 

@@ -6,10 +6,12 @@ import { IconButton } from '../../components/ui/IconButton'
 import { NumberField } from '../../components/ui/NumberField'
 import { resolveLayerAtFrame } from '../../engine/animation'
 import { isPropertyAnimated, keyframeAtFrame } from '../../engine/keyframe-operations'
+import { PRESETS, presetSupports } from '../../engine/presets'
 import { layerTypeLabel } from '../../engine/layer-operations'
 import { LIMITS } from '../../engine/types'
 import type { AnimatableProperty, Layer, LayerPatch, TextLayer } from '../../engine/types'
 import { duplicateSelection } from '../../services/clipboard'
+import { groupSelection, ungroupSelection } from '../../services/grouping'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, selectLayers, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
@@ -51,6 +53,7 @@ function LayerProperties({ layer }: { layer: Layer }) {
   const editLayers = useProjectStore((state) => state.editLayers)
   const toggleKeyframe = useProjectStore((state) => state.toggleKeyframe)
   const removeLayers = useProjectStore((state) => state.removeLayers)
+  const setPivot = useProjectStore((state) => state.setPivot)
   const frame = useEditorStore((state) => state.currentFrame)
   const assets = useProjectStore((state) => state.project.assets)
   // Fields show the layer as it appears at the playhead.
@@ -107,6 +110,23 @@ function LayerProperties({ layer }: { layer: Layer }) {
             <span />
           )}
         </Row>
+        <Row label="Rotates">
+          <div className={styles.segmented} role="radiogroup" aria-label="Rotation point">
+            {(['center', 'topLeft'] as const).map((pivot) => (
+              <button
+                key={pivot}
+                type="button"
+                role="radio"
+                aria-checked={layer.pivot === pivot}
+                data-active={layer.pivot === pivot || undefined}
+                onClick={() => setPivot(layer.id, pivot, frame)}
+                data-testid={`pivot-${pivot}`}
+              >
+                {pivot === 'center' ? 'Around centre' : 'Around corner'}
+              </button>
+            ))}
+          </div>
+        </Row>
       </div>
 
       <div className={styles.group}>
@@ -141,12 +161,20 @@ function LayerProperties({ layer }: { layer: Layer }) {
           </Row>
         ) : (
           <Row label="Fill">
-            <ColorField label="Fill colour" value={layer.fill} onCommit={(fill) => update({ fill }, `fill-${layer.id}`)} testId="prop-fill" />
+            <ColorField
+              label="Fill colour"
+              value={shown.fill}
+              onCommit={(fill) => update({ fill }, `fill-${layer.id}`)}
+              testId="prop-fill"
+              keyframe={keyframe('fill')}
+            />
           </Row>
         )}
       </div>
 
       {layer.type === 'text' && <TextProperties layer={layer} onUpdate={update} />}
+
+      <PresetPicker layers={[layer]} />
 
       <div className={styles.group}>
         <Row label="Layer">
@@ -169,6 +197,31 @@ function LayerProperties({ layer }: { layer: Layer }) {
         </Row>
       </div>
     </>
+  )
+}
+
+/** One click adds a ready-made animation at the playhead. */
+function PresetPicker({ layers }: { layers: Layer[] }) {
+  const applyPreset = useProjectStore((state) => state.applyPreset)
+  const frame = useEditorStore((state) => state.currentFrame)
+  return (
+    <div className={styles.group}>
+      <h3 className={styles.groupTitle}>Animate from playhead</h3>
+      <div className={styles.presets}>
+        {PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            className={styles.preset}
+            disabled={!layers.some((layer) => presetSupports(layer, preset.id))}
+            onClick={() => applyPreset(layers.map((layer) => layer.id), preset.id, frame)}
+            data-testid={`preset-${preset.id}`}
+          >
+            {preset.label}
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -240,23 +293,47 @@ function TextProperties({ layer, onUpdate }: { layer: TextLayer; onUpdate: (patc
 
 function MultiSelection({ layers }: { layers: Layer[] }) {
   const updateLayers = useProjectStore((state) => state.updateLayers)
+  const editLayers = useProjectStore((state) => state.editLayers)
+  const frame = useEditorStore((state) => state.currentFrame)
   const removeLayers = useProjectStore((state) => state.removeLayers)
   const allVisible = layers.every((layer) => layer.visible)
   const allLocked = layers.every((layer) => layer.locked)
+  const groupIds = new Set(layers.map((layer) => layer.groupId))
+  const isOneGroup = groupIds.size === 1 && !groupIds.has(null)
+  const primary = resolveLayerAtFrame(layers[layers.length - 1], frame)
+  const setFill = (fill: string) => editLayers(new Map(layers.map((layer) => [layer.id, { fill }])), frame, { coalesceKey: 'fill-selection' })
   const patchAll = (patch: LayerPatch) => updateLayers(new Map(layers.map((layer) => [layer.id, patch])))
 
   return (
+    <>
     <div className={styles.group}>
-      <p className={styles.note}>{layers.length} layers selected</p>
+      <p className={styles.note}>{isOneGroup ? `Group of ${layers.length} layers` : `${layers.length} layers selected`}</p>
       <Row label="Fill">
-        <ColorField label="Fill colour" value={layers[layers.length - 1].fill} onCommit={(fill) => patchAll({ fill })} />
+        <ColorField label="Fill colour" value={primary.fill} onCommit={setFill} />
       </Row>
       <Row label="Layers">
         <IconButton label={allVisible ? 'Hide all' : 'Show all'} icon={allVisible ? <Icons.Eye /> : <Icons.EyeOff />} onClick={() => patchAll({ visible: !allVisible })} />
         <IconButton label={allLocked ? 'Unlock all' : 'Lock all'} icon={allLocked ? <Icons.Lock /> : <Icons.Unlock />} onClick={() => patchAll({ locked: !allLocked })} />
         <IconButton label="Delete selected" icon={<Icons.Trash />} onClick={() => removeLayers(layers.map((layer) => layer.id))} />
       </Row>
+      <Row label="Group">
+        <button type="button" className={styles.actionButton} onClick={groupSelection} disabled={isOneGroup} title="Ctrl + G" data-testid="group-layers">
+          Group
+        </button>
+        <button
+          type="button"
+          className={styles.actionButton}
+          onClick={ungroupSelection}
+          disabled={layers.every((layer) => layer.groupId === null)}
+          title="Ctrl + Shift + G"
+          data-testid="ungroup-layers"
+        >
+          Ungroup
+        </button>
+      </Row>
     </div>
+    <PresetPicker layers={layers} />
+    </>
   )
 }
 
@@ -268,7 +345,7 @@ function ProjectSettings() {
 
   return (
     <>
-      <p className={styles.note}>Nothing selected. Pick a tool on the left or select a layer.</p>
+      <p className={styles.note}>Nothing selected. Pick a tool or select a layer.</p>
       <div className={styles.group}>
         <h3 className={styles.groupTitle}>Canvas</h3>
         <Row label="Resolution">

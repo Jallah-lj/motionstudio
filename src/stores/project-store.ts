@@ -1,4 +1,9 @@
 import { create } from 'zustand'
+import { withPivot } from '../engine/geometry'
+import { groupLayers as groupLayersOp, ungroupLayers as ungroupLayersOp } from '../engine/group-operations'
+import { applyPreset as applyPresetOp } from '../engine/presets'
+import type { PresetId } from '../engine/presets'
+import type { BezierCurve } from '../utils/bezier'
 import {
   addLayer as addLayerOp,
   moveLayer as moveLayerOp,
@@ -24,6 +29,8 @@ import type {
   EasingName,
   ImageAsset,
   KeyframeRef,
+  KeyframeTracks,
+  Pivot,
   Layer,
   LayerPatch,
   Project,
@@ -95,12 +102,18 @@ export interface ProjectStoreState {
   editLayers: (patches: ReadonlyMap<string, LayerPatch>, frame: number, options?: CommitOptions) => void
   moveLayer: (id: string, move: LayerMove) => void
   moveLayerToIndex: (id: string, index: number) => void
+  groupLayers: (ids: readonly string[]) => void
+  ungroupLayers: (ids: readonly string[]) => void
 
   // ---- Keyframe slice ----
   toggleKeyframe: (layerId: string, property: AnimatableProperty, frame: number) => void
   removeKeyframes: (refs: readonly KeyframeRef[], frame: number) => void
   moveKeyframes: (refs: readonly KeyframeRef[], deltaFrames: number) => void
-  setKeyframesEasing: (refs: readonly KeyframeRef[], easing: EasingName) => void
+  setKeyframesEasing: (refs: readonly KeyframeRef[], easing: EasingName, bezier?: BezierCurve, options?: CommitOptions) => void
+  /** Changes the rotation point without moving the object at `frame`. */
+  setPivot: (id: string, pivot: Pivot, frame: number) => void
+  /** Adds a ready-made animation starting at `frame`. */
+  applyPreset: (layerIds: readonly string[], preset: PresetId, frame: number) => void
 
   // ---- History slice ----
   undo: () => void
@@ -143,14 +156,19 @@ function groupRefsByLayer(refs: readonly KeyframeRef[]): Map<string, KeyframeRef
 }
 
 /** Deep-copies a layer with new layer and keyframe ids. */
-function cloneLayerWithNewIds(layer: Layer, offset: number): Layer {
-  const tracks = Object.fromEntries(
+function cloneLayerWithNewIds(layer: Layer, offset: number, groupId: string | null): Layer {
+  const tracks: KeyframeTracks = Object.fromEntries(
     Object.entries(layer.animation.tracks).map(([property, track]) => [
       property,
       track?.map((key) => ({ ...key, id: createId() })),
     ]),
   )
-  return { ...layer, id: createId(), x: layer.x + offset, y: layer.y + offset, animation: { tracks } }
+  // Position keyframes override x/y, so they are offset too.
+  for (const property of ['x', 'y'] as const) {
+    tracks[property] = tracks[property]?.map((key) => ({ ...key, value: key.value + offset }))
+    if (!tracks[property]) delete tracks[property]
+  }
+  return { ...layer, id: createId(), groupId, x: layer.x + offset, y: layer.y + offset, animation: { tracks } }
 }
 
 const initialProject = createProject()
@@ -167,8 +185,11 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
       (options.coalesceKey !== undefined &&
         options.coalesceKey === state.lastCoalesceKey &&
         now - state.lastCommitAt < COALESCE_WINDOW_MS)
+    // Sync compares versions by this stamp, so it must grow with every edit,
+    // even within one millisecond or when this device's clock is behind.
+    const version = Math.max(now, (Date.parse(state.project.updatedAt) || 0) + 1)
     set({
-      project: { ...next, updatedAt: new Date(now).toISOString() },
+      project: { ...next, updatedAt: new Date(version).toISOString() },
       past: coalesce ? state.past : [...state.past, state.project].slice(-HISTORY_LIMIT),
       future: [],
       revision: state.revision + 1,
@@ -334,7 +355,14 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
         throw new Error(`A scene can contain at most ${LIMITS.layersPerScene} layers.`)
       }
       // Keep stacking order of the copies, placing them above everything else.
-      const copies = [...layers].sort((a, b) => a.zIndex - b.zIndex).map((layer) => cloneLayerWithNewIds(layer, offset))
+      // Copied groups become new groups, separate from the originals.
+      const groupIds = new Map<string, string>()
+      const copyGroup = (id: string | null) => {
+        if (!id || layers.filter((layer) => layer.groupId === id).length < 2) return null
+        if (!groupIds.has(id)) groupIds.set(id, createId())
+        return groupIds.get(id)!
+      }
+      const copies = [...layers].sort((a, b) => a.zIndex - b.zIndex).map((layer) => cloneLayerWithNewIds(layer, offset, copyGroup(layer.groupId)))
       const knownAssets = new Set(project.assets.map((asset) => asset.id))
       const neededAssetIds = new Set(copies.flatMap((layer) => (layer.type === 'image' ? [layer.assetId] : [])))
       const newAssets = assets.filter((asset) => neededAssetIds.has(asset.id) && !knownAssets.has(asset.id))
@@ -384,15 +412,27 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
       )
     },
 
-    setKeyframesEasing: (refs, easing) => {
+    setPivot: (id, pivot, frame) => commitPerLayer([id], (layer) => withPivot(layer, pivot, frame)),
+
+    applyPreset: (layerIds, preset, frame) => {
+      const { fps, width, height } = get().project
+      commitPerLayer(layerIds, (layer, scene) =>
+        applyPresetOp(layer, preset, { frame, fps, durationFrames: scene.durationFrames, canvasWidth: width, canvasHeight: height }),
+      )
+    },
+
+    setKeyframesEasing: (refs, easing, bezier, options) => {
       const byLayer = groupRefsByLayer(refs)
-      commitPerLayer(byLayer.keys(), (layer) => setKeyframesEasingInLayer(layer, byLayer.get(layer.id) ?? [], easing))
+      commitPerLayer(byLayer.keys(), (layer) => setKeyframesEasingInLayer(layer, byLayer.get(layer.id) ?? [], easing, bezier), options)
     },
 
     updateLayer: (id, patch, options) => commitLayers((layers) => updateLayerOp(layers, id, patch), options),
     updateLayers: (patches) => commitLayers((layers) => updateLayersOp(layers, patches)),
     moveLayer: (id, move) => commitLayers((layers) => moveLayerOp(layers, id, move)),
     moveLayerToIndex: (id, index) => commitLayers((layers) => moveLayerToIndexOp(layers, id, index)),
+
+    groupLayers: (ids) => commitLayers((layers) => groupLayersOp(layers, ids)),
+    ungroupLayers: (ids) => commitLayers((layers) => ungroupLayersOp(layers, ids)),
 
     undo: () => {
       const { past, future, project } = get()

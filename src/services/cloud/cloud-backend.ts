@@ -4,6 +4,9 @@ import type { ProjectSummary } from '../../engine/types'
 export interface CloudUser {
   uid: string
   email: string | null
+  emailVerified: boolean
+  /** False for accounts that only sign in with Google. */
+  hasPassword: boolean
 }
 
 /** One stored cloud project: the serialized project (validated on load like any other input). */
@@ -23,9 +26,24 @@ export interface CloudBackend {
   signUp(email: string, password: string): Promise<void>
   signOut(): Promise<void>
   sendPasswordReset(email: string): Promise<void>
+  /** Present only when Google sign-in is enabled for this build. */
+  signInWithGoogle?(): Promise<void>
+  sendVerificationEmail(): Promise<void>
+  /** Re-reads the account from the server (e.g. after the user clicked the verification link). */
+  refreshUser(): Promise<CloudUser | null>
+  /**
+   * Confirms the user's identity, then permanently deletes their cloud
+   * projects, share links and account. `password` is needed for password accounts.
+   */
+  deleteAccount(password?: string): Promise<void>
   listProjects(uid: string): Promise<ProjectSummary[]>
   loadProject(uid: string, id: string): Promise<CloudProjectRecord | null>
-  saveProject(uid: string, summary: ProjectSummary, serialized: string): Promise<void>
+  /**
+   * Saves atomically. `expected` lists the cloud versions (`updatedAt`) this
+   * device knows about; null means it has never synced the project; omit it to
+   * overwrite. Rejects with SyncConflictError when another device's version is there.
+   */
+  saveProject(uid: string, summary: ProjectSummary, serialized: string, expected?: readonly string[] | null): Promise<void>
   removeProject(uid: string, id: string): Promise<void>
 
   /** Publishes a read-only snapshot; returns the new share id. */
@@ -65,6 +83,12 @@ export function createShareId(length = 22): string {
 
 export const SHARE_ID_PATTERN = /^[A-Za-z0-9]{20,40}$/
 
+/** Whether saving `localVersion` would overwrite changes this device has not seen. */
+export function isConflict(remoteVersion: string, localVersion: string, expected: readonly string[] | null | undefined): boolean {
+  if (expected === undefined || remoteVersion === localVersion) return false
+  return expected === null ? remoteVersion > localVersion : !expected.includes(remoteVersion)
+}
+
 /** Errors with a message that is safe and useful to show to the user. */
 export class CloudError extends Error {
   readonly code: string
@@ -72,5 +96,14 @@ export class CloudError extends Error {
     super(message, options)
     this.name = 'CloudError'
     this.code = code
+  }
+}
+
+export class SyncConflictError extends CloudError {
+  readonly remote: ProjectSummary
+  constructor(remote: ProjectSummary) {
+    super('This project was changed on another device.', 'conflict')
+    this.name = 'SyncConflictError'
+    this.remote = remote
   }
 }

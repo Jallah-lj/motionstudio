@@ -59,7 +59,7 @@ describe('lottie export', () => {
     const rect = { ...createLayer('rectangle', { name: 'L', x: 0, y: 0 }), x: 100, y: 50, width: 200, height: 80, rotation: 15, opacity: 0.5, fill: '#ff8000', cornerRadius: 12 } as Layer
     const layer = (projectToLottie(withLayers([rect])).json as Json).layers[0]
     expect(layer.ty).toBe(4)
-    expect(layer.ks.p).toEqual({ s: true, x: { a: 0, k: 100 }, y: { a: 0, k: 50 } })
+    expect(layer.ks.p).toEqual({ s: true, x: { a: 0, k: 200 }, y: { a: 0, k: 90 } }) // centre of the box
     expect(layer.ks.r).toEqual({ a: 0, k: 15 })
     expect(layer.ks.o).toEqual({ a: 0, k: 50 })
     const [shape, fill] = layer.shapes[0].it

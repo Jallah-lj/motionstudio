@@ -1,0 +1,151 @@
+.lead {
+  margin: -6px 0 16px;
+  color: var(--color-text-muted);
+}
+
+.heading {
+  margin: 22px 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.blanks {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.blank {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 68px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+
+.blank:hover:not(:disabled),
+.blank:focus-visible {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.blankShape {
+  display: grid;
+  flex: none;
+  place-items: center;
+  height: 38px;
+  max-width: 56px;
+  border: 1.5px dashed var(--color-text-faint);
+  border-radius: 4px;
+  color: var(--color-text-muted);
+}
+
+.blank strong,
+.template strong {
+  display: block;
+  font-weight: 600;
+}
+
+.blank small,
+.template small {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.templates {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px 12px;
+  align-items: start;
+}
+
+.template {
+  text-align: left;
+}
+
+.preview {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 1px var(--color-border);
+  transition: box-shadow 140ms ease;
+}
+
+.template:hover .preview,
+.template:focus-visible .preview {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.template:focus-visible {
+  outline: none;
+}
+
+/* Konva sizes its elements in pixels; scale them to the card instead. */
+.preview > div,
+.preview canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.preview canvas {
+  object-fit: contain;
+}
+
+.recent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  text-align: left;
+}
+
+.recent button:hover:not(:disabled) {
+  background: var(--color-hover);
+}
+
+.recentName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent time {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .blanks {
+    gap: 8px;
+  }
+  .blank {
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    height: 96px;
+    padding: 0 6px;
+    text-align: center;
+  }
+  .templates {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

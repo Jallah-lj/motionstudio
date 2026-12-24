@@ -1,11 +1,13 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createProject } from '../../src/engine/project-factory'
 import { serializeProject } from '../../src/engine/project-serializer'
 import type { ProjectSummary } from '../../src/engine/types'
-import { CloudError } from '../../src/services/cloud/cloud-backend'
+import { CloudError, isConflict, SyncConflictError } from '../../src/services/cloud/cloud-backend'
 import type { CloudBackend, CloudUser } from '../../src/services/cloud/cloud-backend'
 import {
   createSyncedRepository,
+  checkVerification,
+  deleteAccount,
   disposeCloud,
   findCurrentShare,
   initializeCloud,
@@ -20,6 +22,9 @@ import { createShareId, SHARE_ID_PATTERN } from '../../src/services/cloud/cloud-
 import { readFirebaseConfig } from '../../src/services/cloud/firebase-config'
 import { splitIntoChunks } from '../../src/services/cloud/firebase-backend'
 import { LocalStorageProjectRepository } from '../../src/services/persistence/local-storage'
+import { resolveConflict } from '../../src/services/conflict-resolution'
+import { SyncBaseStore } from '../../src/services/persistence/sync-base-store'
+import { deleteProject, disposeProjectSession, initializeProjectSession, saveNow } from '../../src/services/project-session'
 import { SyncedProjectRepository } from '../../src/services/persistence/synced-repository'
 import { useAuthStore } from '../../src/stores/auth-store'
 import { useProjectStore } from '../../src/stores/project-store'
@@ -50,12 +55,12 @@ class FakeBackend implements CloudBackend {
     if (this.accounts.has(email)) throw new CloudError('An account already exists for that email. Sign in instead.', 'auth/email-already-in-use')
     if (password.length < 6) throw new CloudError('Use a password with at least 6 characters.', 'auth/weak-password')
     this.accounts.set(email, password)
-    this.user = { uid: `uid-${email}`, email }
+    this.user = { uid: `uid-${email}`, email, emailVerified: false, hasPassword: true }
     this.emit()
   }
   async signIn(email: string, password: string) {
     if (this.accounts.get(email) !== password) throw new CloudError('Email or password is incorrect.', 'auth/invalid-credential')
-    this.user = { uid: `uid-${email}`, email }
+    this.user = { uid: `uid-${email}`, email, emailVerified: false, hasPassword: true }
     this.emit()
   }
   async signOut() {
@@ -63,15 +68,36 @@ class FakeBackend implements CloudBackend {
     this.emit()
   }
   async sendPasswordReset() {}
+  async sendVerificationEmail() {}
+  async refreshUser() {
+    return this.user
+  }
+  async deleteAccount(password?: string) {
+    const user = this.user
+    if (!user?.email || this.accounts.get(user.email) !== password) throw new CloudError('Email or password is incorrect.', 'auth/invalid-credential')
+    this.store.delete(user.uid)
+    for (const [id, share] of this.shares) if (share.ownerUid === user.uid) this.shares.delete(id)
+    this.accounts.delete(user.email)
+    this.user = null
+    this.emit()
+  }
   async listProjects(uid: string) {
     return [...this.bucket(uid).values()].map((entry) => entry.summary)
   }
   async loadProject(uid: string, id: string) {
     return this.bucket(uid).get(id) ?? null
   }
-  async saveProject(uid: string, summary: ProjectSummary, serialized: string) {
+  /** Next save reaches the server but its reply is lost. */
+  loseReply = false
+  async saveProject(uid: string, summary: ProjectSummary, serialized: string, expected?: readonly string[] | null) {
     if (this.failSaves) throw new CloudError('The cloud service is unreachable.', 'unavailable')
+    const previous = this.bucket(uid).get(summary.id)
+    if (previous && isConflict(previous.summary.updatedAt, summary.updatedAt, expected)) throw new SyncConflictError(previous.summary)
     this.bucket(uid).set(summary.id, { summary, serialized })
+    if (this.loseReply) {
+      this.loseReply = false
+      throw new CloudError('Network error.', 'unavailable')
+    }
   }
   async removeProject(uid: string, id: string) {
     this.bucket(uid).delete(id)
@@ -145,6 +171,7 @@ describe('synced repository', () => {
       onSyncStart: () => events.push('start'),
       onSyncSuccess: () => events.push('ok'),
       onSyncError: (message) => events.push(`error:${message}`),
+      onConflict: (remote) => events.push(`conflict:${remote.name}`),
     })
   })
 
@@ -210,6 +237,147 @@ describe('synced repository', () => {
 
   it('cannot read another user\'s projects', async () => {
     await expect(backend.listProjects('uid-someone-else')).rejects.toThrow(/access/)
+  })
+})
+
+describe('changes from another device', () => {
+  const email = 'two@example.com'
+  let backend: FakeBackend
+  let storage: MemoryStorage
+
+  const store = () => useProjectStore.getState()
+  const cloudCopy = () => backend.store.get(`uid-${email}`)!.get(store().project.id)!
+  /** Another device saves its own version of the open project. */
+  const editElsewhere = async (name: string) => {
+    const project = { ...store().project, name, updatedAt: new Date(Date.now() + 60_000).toISOString() }
+    await backend.saveProject(`uid-${email}`, { id: project.id, name, updatedAt: project.updatedAt }, serializeProject(project))
+  }
+
+  beforeEach(async () => {
+    resetStores()
+    disposeCloud()
+    useAuthStore.setState({ status: 'disabled', user: null, syncStatus: 'idle', syncError: null, conflict: null, conflictDialogOpen: false })
+    backend = new FakeBackend()
+    storage = new MemoryStorage()
+    const repository = createSyncedRepository(new LocalStorageProjectRepository(storage), new SyncBaseStore(storage))
+    await initializeCloud(async () => backend)
+    await signUp(email, 'secret1')
+    await initializeProjectSession(repository, 10_000)
+    store().renameProject('Shared start')
+    await saveNow()
+  })
+  afterEach(() => disposeProjectSession())
+
+  it('detects the other version, overwrites nothing and pauses syncing', async () => {
+    await editElsewhere('Theirs')
+    store().renameProject('Mine')
+    await saveNow()
+    expect(useAuthStore.getState().conflict?.name).toBe('Theirs')
+    store().renameProject('Mine again')
+    await saveNow()
+    expect(cloudCopy().summary.name).toBe('Theirs')
+    expect(store().saveStatus).toBe('saved') // still safe in this browser
+  })
+
+  it.each([
+    ['mine', 'Mine', 'Mine'],
+    ['theirs', 'Theirs', 'Theirs'],
+  ] as const)('resolves with "%s"', async (choice, onScreen, inCloud) => {
+    await editElsewhere('Theirs')
+    store().renameProject('Mine')
+    await saveNow()
+    expect(await resolveConflict(choice)).toBeNull()
+    expect(store().project.name).toBe(onScreen)
+    expect(cloudCopy().summary.name).toBe(inCloud)
+    store().renameProject('Continues')
+    await saveNow()
+    expect(cloudCopy().summary.name).toBe('Continues')
+    expect(useAuthStore.getState().conflict).toBeNull()
+  })
+
+  it('keeps both versions as separate projects', async () => {
+    const originalId = store().project.id
+    await editElsewhere('Theirs')
+    store().renameProject('Mine')
+    await saveNow()
+    expect(await resolveConflict('both')).toBeNull()
+    expect(store().project.name).toBe('Mine (this device)')
+    expect(store().project.id).not.toBe(originalId)
+    const names = [...backend.store.get(`uid-${email}`)!.values()].map((entry) => entry.summary.name)
+    expect(names).toEqual(expect.arrayContaining(['Mine (this device)', 'Theirs']))
+    expect(names).not.toContain('Mine')
+  })
+
+  it('does not mistake its own save for a conflict when the reply was lost', async () => {
+    backend.loseReply = true
+    store().renameProject('Sent but unconfirmed')
+    await saveNow()
+    expect(useAuthStore.getState().syncStatus).toBe('error')
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    store().renameProject('Next edit')
+    await saveNow()
+    expect(useAuthStore.getState().conflict).toBeNull()
+    expect(cloudCopy().summary.name).toBe('Next edit')
+  })
+
+  it('notices a conflict on the next visit after editing offline', async () => {
+    backend.failSaves = true
+    store().renameProject('Offline edit')
+    await saveNow()
+    backend.failSaves = false
+    await editElsewhere('Theirs')
+    disposeProjectSession()
+    const reopened = createSyncedRepository(new LocalStorageProjectRepository(storage), new SyncBaseStore(storage))
+    await initializeProjectSession(reopened, 10_000)
+    expect(store().project.name).toBe('Offline edit')
+    expect(useAuthStore.getState().conflict?.name).toBe('Theirs')
+  })
+
+  it('opens the newer cloud version silently when nothing changed here', async () => {
+    await editElsewhere('Theirs')
+    disposeProjectSession()
+    await initializeProjectSession(createSyncedRepository(new LocalStorageProjectRepository(storage), new SyncBaseStore(storage)), 10_000)
+    expect(store().project.name).toBe('Theirs')
+    expect(useAuthStore.getState().conflict).toBeNull()
+  })
+
+  it('deletes a project everywhere, with its share link, and opens another', async () => {
+    const id = store().project.id
+    expect((await publishCurrentShare()).ok).toBe(true)
+    store().renameProject('Edited just before deleting')
+    expect(await deleteProject(id)).toEqual({ ok: true })
+    await saveNow()
+    expect(backend.shares.size).toBe(0)
+    expect(backend.store.get(`uid-${email}`)!.has(id)).toBe(false)
+    expect(storage.getItem(`motionstudio.v1.project.${id}`)).toBeNull()
+    expect(store().project.id).not.toBe(id)
+  })
+
+  it('keeps the local copy when the cloud delete fails', async () => {
+    const id = store().project.id
+    backend.removeProject = async () => {
+      throw new CloudError('The cloud service is unreachable.', 'unavailable')
+    }
+    expect(await deleteProject(id)).toEqual({ ok: false, error: 'The cloud service is unreachable.' })
+    expect(store().project.id).toBe(id)
+    expect(storage.getItem(`motionstudio.v1.project.${id}`)).not.toBeNull()
+  })
+
+  it('deletes the account only with the right password and keeps local projects', async () => {
+    await publishCurrentShare()
+    expect(await deleteAccount('wrong')).toMatch(/incorrect/)
+    expect(backend.store.has(`uid-${email}`)).toBe(true)
+    expect(await deleteAccount('secret1')).toBeNull()
+    expect(backend.store.size + backend.shares.size).toBe(0)
+    expect(useAuthStore.getState().status).toBe('signed-out')
+    expect(storage.getItem(`motionstudio.v1.project.${store().project.id}`)).not.toBeNull()
+  })
+
+  it('updates the verified state after the link was clicked', async () => {
+    expect(await checkVerification()).toBe(false)
+    backend.user = { ...backend.user!, emailVerified: true }
+    expect(await checkVerification()).toBe(true)
+    expect(useAuthStore.getState().user?.emailVerified).toBe(true)
   })
 })
 

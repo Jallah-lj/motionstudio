@@ -14,10 +14,12 @@ export function ZoomControls({ scale }: { scale: number }) {
   const fitToScreen = useCanvasStore((state) => state.fitToScreen)
   const snapEnabled = useCanvasStore((state) => state.snapEnabled)
   const toggleSnap = useCanvasStore((state) => state.toggleSnap)
+  const onionSkin = useCanvasStore((state) => state.onionSkin)
+  const toggleOnionSkin = useCanvasStore((state) => state.toggleOnionSkin)
   const canvas = { width, height }
 
   return (
-    <div className={styles.zoomControls} role="group" aria-label="Zoom">
+    <div className={styles.zoomControls} role="group" aria-label="View">
       <button
         type="button"
         className={styles.zoomButton}
@@ -29,6 +31,18 @@ export function ZoomControls({ scale }: { scale: number }) {
         data-testid="snap-toggle"
       >
         <Icons.Magnet />
+      </button>
+      <button
+        type="button"
+        className={styles.zoomButton}
+        data-active={onionSkin || undefined}
+        aria-pressed={onionSkin}
+        onClick={toggleOnionSkin}
+        aria-label="Ghost frames"
+        title={`Ghost frames ${onionSkin ? 'on' : 'off'}: show animated objects just before and after the playhead`}
+        data-testid="onion-toggle"
+      >
+        <Icons.Onion />
       </button>
       <span className={styles.zoomDivider} />
       <button type="button" className={styles.zoomButton} onClick={() => zoomBy(1 / ZOOM_STEP, canvas)} aria-label="Zoom out" title="Zoom out (Ctrl + -)">

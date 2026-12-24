@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { findToolByShortcut } from '../editor/tools'
 import { resolveLayerAtFrame } from '../engine/animation'
 import type { LayerPatch } from '../engine/types'
+import { groupSelection, ungroupSelection } from '../services/grouping'
 import { copySelection, cutSelection, duplicateSelection, pasteClipboard } from '../services/clipboard'
 import { saveNow } from '../services/project-session'
 import { useCanvasStore } from '../stores/canvas-store'
@@ -52,6 +53,12 @@ export function useKeyboardShortcuts(): void {
         else if (key === 'x') cutSelection()
         else if (key === 'v') pasteClipboard()
         else duplicateSelection()
+        return
+      }
+      if (mod && key === 'g' && !editor.isPreviewing) {
+        event.preventDefault()
+        if (event.shiftKey) ungroupSelection()
+        else groupSelection()
         return
       }
       if (mod && key === 'a') {

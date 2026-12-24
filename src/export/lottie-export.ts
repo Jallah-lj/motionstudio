@@ -1,5 +1,8 @@
-import { sampleTrack } from '../engine/animation'
+import { keyframeValueOf, resolveLayerAtFrame, sampleTrack } from '../engine/animation'
 import { sortByZIndex } from '../engine/layer-operations'
+import { DEFAULT_BEZIER } from '../engine/types'
+import type { BezierCurve } from '../utils/bezier'
+import { numberToColor } from '../utils/color'
 import type { AnimatableProperty, EasingName, ImageAsset, Keyframe, Layer, Project, Scene, TextLayer } from '../engine/types'
 
 /**
@@ -7,7 +10,7 @@ import type { AnimatableProperty, EasingName, ImageAsset, Keyframe, Layer, Proje
  * lottie-web, LottieFiles and the official mobile players.
  *
  * Mapping:
- *  - Layer transform: anchor [0,0] = our top-left pivot, position (split X/Y),
+ *  - Layer transform: anchor = the rotation pivot, position (split X/Y),
  *    rotation, opacity. Keyframes keep their frames and easing; our cubic
  *    easings map to their standard cubic-bezier equivalents, "hold" to hold keys.
  *  - Rectangles/ellipses become shape layers whose size is the box size.
@@ -26,15 +29,16 @@ interface BezierHandles {
   i: { x: Vec; y: Vec }
 }
 
-const EASING_BEZIER: Record<Exclude<EasingName, 'hold'>, [number, number, number, number]> = {
+const EASING_BEZIER: Record<Exclude<EasingName, 'hold' | 'custom'>, BezierCurve> = {
   linear: [0.333, 0.333, 0.667, 0.667],
   easeIn: [0.32, 0, 0.67, 0],
   easeOut: [0.33, 1, 0.68, 1],
   easeInOut: [0.65, 0, 0.35, 1],
 }
 
-function handles(easing: Exclude<EasingName, 'hold'>, dims: number): BezierHandles {
-  const [x1, y1, x2, y2] = EASING_BEZIER[easing]
+function handles(key: Pick<KeySpec, 'easing' | 'bezier'>, dims: number): BezierHandles {
+  const [x1, y1, x2, y2] =
+    key.easing === 'custom' || key.easing === 'hold' ? (key.bezier ?? DEFAULT_BEZIER) : EASING_BEZIER[key.easing]
   const fill = (value: number) => Array.from({ length: dims }, () => value)
   return { o: { x: fill(x1), y: fill(y1) }, i: { x: fill(x2), y: fill(y2) } }
 }
@@ -45,6 +49,7 @@ interface KeySpec {
   frame: number
   value: Vec
   easing: EasingName
+  bezier?: BezierCurve
 }
 
 /** Static value or keyframed property in Lottie's format. */
@@ -57,7 +62,7 @@ function lottieProperty(keys: KeySpec[] | null, staticValue: Vec) {
       const entry: Record<string, unknown> = { t: key.frame, s: key.value.map(round) }
       if (index < keys.length - 1) {
         if (key.easing === 'hold') entry.h = 1
-        else Object.assign(entry, handles(key.easing, key.value.length))
+        else Object.assign(entry, handles(key, key.value.length))
       }
       return entry
     }),
@@ -71,29 +76,40 @@ function trackOf(layer: Layer, property: AnimatableProperty): readonly Keyframe[
 
 function oneDimensional(layer: Layer, property: AnimatableProperty, map: (value: number) => number = (value) => value) {
   const track = trackOf(layer, property)
-  return lottieProperty(track ? track.map((key) => ({ frame: key.frame, value: [map(key.value)], easing: key.easing })) : null, [map(layer[property])])
+  return lottieProperty(track ? track.map((key) => ({ frame: key.frame, value: [map(key.value)], easing: key.easing, bezier: key.bezier })) : null, [
+    map(keyframeValueOf(layer, property)),
+  ])
 }
 
 /**
- * Keyframes for a value derived from width and height together (size, half
- * size, image scale). Exact keys when the tracks line up; otherwise baked.
+ * Keyframes for a value derived from two properties together (box size, image
+ * scale, pivot position). Exact keys when the tracks line up; otherwise baked.
  */
-function sizeKeys(layer: Layer, map: (width: number, height: number) => Vec): KeySpec[] | null {
-  const width = trackOf(layer, 'width')
-  const height = trackOf(layer, 'height')
-  if (!width && !height) return null
-  const at = (frame: number) =>
-    map(Math.max(1, sampleTrack(width ?? undefined, frame) ?? layer.width), Math.max(1, sampleTrack(height ?? undefined, frame) ?? layer.height))
-  const single = width && height ? null : (width ?? height)!
-  if (single) return single.map((key) => ({ frame: key.frame, value: at(key.frame), easing: key.easing }))
+function jointKeys(layer: Layer, first: AnimatableProperty, second: AnimatableProperty, map: (first: number, second: number) => Vec): KeySpec[] | null {
+  const a = trackOf(layer, first)
+  const b = trackOf(layer, second)
+  if (!a && !b) return null
+  const valueAt = (property: AnimatableProperty, track: readonly Keyframe[] | null, frame: number) => {
+    const value = sampleTrack(track ?? undefined, frame) ?? keyframeValueOf(layer, property)
+    return property === 'width' || property === 'height' ? Math.max(1, value) : value
+  }
+  const at = (frame: number) => map(valueAt(first, a, frame), valueAt(second, b, frame))
+  const exact = (track: readonly Keyframe[]) =>
+    track.map((key) => ({ frame: key.frame, value: at(key.frame), easing: key.easing, bezier: key.bezier }))
+  if (!a || !b) return exact((a ?? b)!)
   const aligned =
-    width!.length === height!.length && width!.every((key, index) => key.frame === height![index].frame && key.easing === height![index].easing)
-  if (aligned) return width!.map((key) => ({ frame: key.frame, value: at(key.frame), easing: key.easing }))
-  const start = Math.min(width![0].frame, height![0].frame)
-  const end = Math.max(width![width!.length - 1].frame, height![height!.length - 1].frame)
+    a.length === b.length &&
+    a.every((key, index) => key.frame === b[index].frame && key.easing === b[index].easing && String(key.bezier) === String(b[index].bezier))
+  if (aligned) return exact(a)
+  const start = Math.min(a[0].frame, b[0].frame)
+  const end = Math.max(a[a.length - 1].frame, b[b.length - 1].frame)
   const baked: KeySpec[] = []
   for (let frame = start; frame <= end; frame += 1) baked.push({ frame, value: at(frame), easing: 'linear' })
   return baked
+}
+
+function sizeKeys(layer: Layer, map: (width: number, height: number) => Vec): KeySpec[] | null {
+  return jointKeys(layer, 'width', 'height', map)
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -103,15 +119,40 @@ function hexToRgb(hex: string): [number, number, number] {
   return [((number >> 16) & 255) / 255, ((number >> 8) & 255) / 255, (number & 255) / 255].map(round) as [number, number, number]
 }
 
-function transform(layer: Layer, extra: Record<string, unknown> = {}) {
+/** Layers that never rotate can keep a corner anchor, which keeps their keyframes simple. */
+function rotatesAroundCentre(layer: Layer): boolean {
+  return layer.pivot === 'center' && (layer.rotation !== 0 || trackOf(layer, 'rotation') !== null)
+}
+
+/** `anchorSize` is the unscaled content size when it differs from the box (images). */
+function transform(layer: Layer, extra: Record<string, unknown> = {}, anchorSize?: { width: number; height: number }) {
+  const centred = rotatesAroundCentre(layer)
+  const half = (w: number, h: number) => [w / 2, h / 2, 0]
+  const anchor = !centred
+    ? { a: 0, k: [0, 0, 0] }
+    : anchorSize
+      ? { a: 0, k: half(anchorSize.width, anchorSize.height).map(round) }
+      : lottieProperty(sizeKeys(layer, half), half(layer.width, layer.height))
+  const centreOf = (position: 'x' | 'y', size: 'width' | 'height') => {
+    const map = (value: number, length: number) => [value + length / 2]
+    return lottieProperty(jointKeys(layer, position, size, map), map(layer[position], layer[size]))
+  }
   return {
-    a: { a: 0, k: [0, 0, 0] },
-    p: { s: true, x: oneDimensional(layer, 'x'), y: oneDimensional(layer, 'y') },
+    a: anchor,
+    p: centred
+      ? { s: true, x: centreOf('x', 'width'), y: centreOf('y', 'height') }
+      : { s: true, x: oneDimensional(layer, 'x'), y: oneDimensional(layer, 'y') },
     s: { a: 0, k: [100, 100, 100] },
     r: oneDimensional(layer, 'rotation'),
     o: oneDimensional(layer, 'opacity', (value) => Math.min(100, Math.max(0, value * 100))),
     ...extra,
   }
+}
+
+function fillColor(layer: Layer) {
+  const track = trackOf(layer, 'fill')
+  const keys = track?.map((key) => ({ frame: key.frame, value: [...hexToRgb(numberToColor(key.value)), 1], easing: key.easing, bezier: key.bezier })) ?? null
+  return lottieProperty(keys, [...hexToRgb(layer.fill), 1])
 }
 
 function baseLayer(layer: Layer, index: number, scene: Scene) {
@@ -135,7 +176,7 @@ function shapeLayer(layer: Extract<Layer, { type: 'rectangle' | 'circle' }>, ind
         nm: layer.name,
         it: [
           geometry,
-          { ty: 'fl', nm: 'Fill', c: { a: 0, k: [...hexToRgb(layer.fill), 1] }, o: { a: 0, k: 100 }, r: 1 },
+          { ty: 'fl', nm: 'Fill', c: fillColor(layer), o: { a: 0, k: 100 }, r: 1 },
           { ty: 'tr', p: { a: 0, k: [0, 0] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 }, o: { a: 0, k: 100 } },
         ],
       },
@@ -149,7 +190,7 @@ function imageLayer(layer: Extract<Layer, { type: 'image' }>, asset: ImageAsset,
     ...baseLayer(layer, index, scene),
     ty: 2,
     refId: asset.id,
-    ks: transform(layer, { s: lottieProperty(sizeKeys(layer, toScale), toScale(layer.width, layer.height)) }),
+    ks: transform(layer, { s: lottieProperty(sizeKeys(layer, toScale), toScale(layer.width, layer.height)) }, asset),
   }
 }
 
@@ -181,7 +222,7 @@ function textLayer(layer: TextLayer, index: number, scene: Scene) {
               tr: 0,
               lh: round(layer.fontSize * 1.2),
               ls: 0,
-              fc: hexToRgb(layer.fill),
+              fc: hexToRgb(resolveLayerAtFrame(layer, 0).fill),
               sz: [layer.width, layer.height],
               ps: [0, 0],
             },
@@ -193,6 +234,14 @@ function textLayer(layer: TextLayer, index: number, scene: Scene) {
       a: [],
     },
   }
+}
+
+/** Text boxes can't resize in Lottie, so their size (and pivot) must be constant. */
+function withoutSizeTracks(layer: TextLayer): TextLayer['animation'] {
+  const tracks = { ...layer.animation.tracks }
+  delete tracks.width
+  delete tracks.height
+  return { tracks }
 }
 
 export interface LottieExportResult {
@@ -226,7 +275,8 @@ export function projectToLottie(project: Project, sceneIndex = 0): LottieExportR
       const name = fontName(layer)
       fonts.set(name, { fName: name, fFamily: layer.fontFamily, fStyle: fontStyleLabel(layer.fontStyle), ascent: 75 })
       if (trackOf(layer, 'width') || trackOf(layer, 'height')) warnings.push(`"${layer.name}": text box size animation is not supported in Lottie and was dropped.`)
-      layers.push(textLayer(layer, index, scene))
+      if (trackOf(layer, 'fill')) warnings.push(`"${layer.name}": text colour animation is not supported in Lottie; its first colour is used.`)
+      layers.push(textLayer({ ...layer, width: resolveLayerAtFrame(layer, 0).width, animation: withoutSizeTracks(layer) }, index, scene))
     }
   })
   if (fonts.size > 0) warnings.push('Text uses the viewer’s installed fonts, so it may look slightly different in other players.')

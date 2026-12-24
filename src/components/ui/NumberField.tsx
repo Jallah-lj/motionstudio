@@ -1,7 +1,8 @@
 import { useId, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { roundTo } from '../../utils/math'
-import { Icons } from '../icons'
+import { KeyframeButton } from './KeyframeButton'
+import type { KeyframeControl } from './KeyframeButton'
 import styles from './fields.module.css'
 
 export interface NumberFieldProps {
@@ -16,8 +17,7 @@ export interface NumberFieldProps {
   decimals?: number
   disabled?: boolean
   testId?: string
-  /** Keyframe toggle: 'none' (static), 'animated' (has keys, none here), 'key' (keyframe at playhead). */
-  keyframe?: { state: 'none' | 'animated' | 'key'; onToggle: () => void }
+  keyframe?: KeyframeControl
 }
 
 /**
@@ -73,24 +73,7 @@ export function NumberField({ label, value, onCommit, min, max, step = 1, suffix
         data-testid={testId}
       />
       {suffix && <span className={styles.numberSuffix}>{suffix}</span>}
-      {keyframe && (
-        <button
-          type="button"
-          className={styles.keyframeButton}
-          data-state={keyframe.state}
-          aria-label={keyframe.state === 'key' ? `Remove ${label} keyframe` : `Add ${label} keyframe`}
-          title={keyframe.state === 'key' ? 'Remove keyframe at playhead' : 'Add keyframe at playhead'}
-          aria-pressed={keyframe.state === 'key'}
-          disabled={disabled}
-          data-testid={testId ? `${testId}-keyframe` : undefined}
-          onClick={(event) => {
-            event.preventDefault()
-            keyframe.onToggle()
-          }}
-        >
-          {keyframe.state === 'key' ? <Icons.DiamondFilled /> : <Icons.Diamond />}
-        </button>
-      )}
+      {keyframe && <KeyframeButton label={label} control={keyframe} disabled={disabled} testId={testId} />}
     </label>
   )
 }

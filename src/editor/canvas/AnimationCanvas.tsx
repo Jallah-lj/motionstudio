@@ -3,12 +3,16 @@ import type { DragEvent as ReactDragEvent } from 'react'
 import type Konva from 'konva'
 import { Group, Layer as KonvaLayer, Line, Rect, Stage } from 'react-konva'
 import { resolveLayerAtFrame } from '../../engine/animation'
+import { pivotOffset } from '../../engine/geometry'
+import { expandToGroups } from '../../engine/group-operations'
 import { DEFAULT_SIZES } from '../../engine/project-factory'
 import type { Layer, LayerPatch } from '../../engine/types'
 import { getEffectiveScale, useCanvasStore } from '../../stores/canvas-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
+import { selectWithGroup } from '../../services/grouping'
+import { boxAttrs } from '../../render/layer-shapes'
 import { importAndPlaceImage } from '../../services/image-placement'
 import { roundTo } from '../../utils/math'
 import { computeSnap } from '../../utils/snapping'
@@ -18,6 +22,7 @@ import type { Point } from '../../utils/viewport'
 import { TOOLS_BY_ID } from '../tools'
 import { CanvasObject } from './CanvasObject'
 import { CanvasTransformer } from './CanvasTransformer'
+import { OnionSkin } from './OnionSkin'
 import { ZoomControls } from './ZoomControls'
 import styles from './AnimationCanvas.module.css'
 
@@ -28,6 +33,8 @@ const CLICK_THRESHOLD = 4
 interface Draft {
   start: Point
   current: Point
+  /** Box selection: ids that stay selected (Shift/Ctrl). Absent while drawing an object. */
+  keepSelected?: string[]
 }
 
 function draftBounds(draft: Draft) {
@@ -58,9 +65,7 @@ export function AnimationCanvas() {
   const addLayer = useProjectStore((state) => state.addLayer)
 
   const selectedIds = useSelectionStore((state) => state.selectedIds)
-  const select = useSelectionStore((state) => state.select)
   const setSelection = useSelectionStore((state) => state.setSelection)
-  const clearSelection = useSelectionStore((state) => state.clearSelection)
 
   const activeTool = useEditorStore((state) => state.activeTool)
   const currentFrame = useEditorStore((state) => state.currentFrame)
@@ -77,6 +82,8 @@ export function AnimationCanvas() {
   const zoomBy = useCanvasStore((state) => state.zoomBy)
   const panBy = useCanvasStore((state) => state.panBy)
   const snapEnabled = useCanvasStore((state) => state.snapEnabled)
+  const onionSkin = useCanvasStore((state) => state.onionSkin)
+  const isPlaying = useEditorStore((state) => state.isPlaying)
   const assetUrls = useMemo(() => new Map(assets.map((asset) => [asset.id, asset.dataUrl])), [assets])
 
   const canvasSize = useMemo(() => ({ width: project.width, height: project.height }), [project.width, project.height])
@@ -135,11 +142,11 @@ export function AnimationCanvas() {
       const additive = event.evt.shiftKey || event.evt.ctrlKey || event.evt.metaKey
       const alreadySelected = useSelectionStore.getState().selectedIds.includes(id)
       // Keep a multi-selection intact when starting to drag one of its members.
-      if (additive || !alreadySelected) select(id, { additive })
+      if (additive || !alreadySelected) selectWithGroup(id, additive)
       // Editing while playing would fight the playhead; pause first.
       if (useEditorStore.getState().isPlaying) useEditorStore.getState().setPlaying(false)
     },
-    [select],
+    [],
   )
 
   /**
@@ -156,13 +163,16 @@ export function AnimationCanvas() {
         const patches = new Map<string, LayerPatch>()
         for (const dragId of pendingDragIds.current) {
           const node = nodesRef.current.get(dragId)
-          if (node) patches.set(dragId, { x: roundTo(node.x()), y: roundTo(node.y()) })
+          const layer = layersById.get(dragId)
+          if (!node || !layer) continue
+          const pivot = pivotOffset(layer)
+          patches.set(dragId, { x: roundTo(node.x() - pivot.x), y: roundTo(node.y() - pivot.y) })
         }
         pendingDragIds.current.clear()
         editLayers(patches, useEditorStore.getState().currentFrame)
       })
     },
-    [editLayers],
+    [editLayers, layersById],
   )
 
   /** Snaps a single dragged object to the canvas and other objects (hold Alt to bypass). */
@@ -211,17 +221,21 @@ export function AnimationCanvas() {
         const scaleY = Math.abs(node.scaleY())
         // Bake scale into width/height so strokes and text never render stretched.
         node.scale({ x: 1, y: 1 })
+        const width = Math.max(1, layer.width * scaleX)
+        const height = Math.max(1, layer.height * scaleY)
+        // The node sits on the pivot; convert back to the box's top-left at its new size.
+        const pivot = pivotOffset({ pivot: layer.pivot, width, height })
         const patch: LayerPatch = {
-          x: roundTo(node.x()),
-          y: roundTo(node.y()),
-          width: roundTo(Math.max(1, layer.width * scaleX)),
+          x: roundTo(node.x() - pivot.x),
+          y: roundTo(node.y() - pivot.y),
+          width: roundTo(width),
           rotation: roundTo(node.rotation()),
         }
         if (layer.type === 'text') {
           // Text height follows its content; vertical scaling changes the font size instead.
           if (Math.abs(scaleY - 1) > 0.001) patch.fontSize = roundTo(Math.max(1, layer.fontSize * scaleY))
         } else {
-          patch.height = roundTo(Math.max(1, layer.height * scaleY))
+          patch.height = roundTo(height)
         }
         patches.set(layer.id, patch)
       }
@@ -237,17 +251,42 @@ export function AnimationCanvas() {
 
   const handleDoubleClick = useCallback(
     (layer: Layer) => {
-      if (layer.type !== 'text') return
-      setSelection([layer.id])
-      requestTextFocus()
+      // Double-click reaches a single object inside a group.
+      if (layer.groupId || layer.type === 'text') setSelection([layer.id])
+      if (layer.type === 'text') requestTextFocus()
     },
     [setSelection, requestTextFocus],
   )
 
   // ---- Stage interaction: creation and deselection ----
 
+  /** Selects every unlocked, visible object the box touches (whole groups at a time). */
+  const finishBoxSelection = useCallback(
+    (box: Box, keepSelected: readonly string[]) => {
+      const group = contentGroupRef.current
+      const isClick = box.width * scale < CLICK_THRESHOLD && box.height * scale < CLICK_THRESHOLD
+      const touched =
+        !group || isClick
+          ? []
+          : resolvedLayers
+              .filter((layer) => {
+                const node = nodesRef.current.get(layer.id)
+                if (!node || !layer.visible || layer.locked) return false
+                const rect = node.getClientRect({ relativeTo: group, skipShadow: true })
+                return rect.x < box.x + box.width && rect.x + rect.width > box.x && rect.y < box.y + box.height && rect.y + rect.height > box.y
+              })
+              .map((layer) => layer.id)
+      setSelection([...keepSelected, ...expandToGroups(resolvedLayers, touched)])
+    },
+    [resolvedLayers, scale, setSelection],
+  )
+
   const finishDraft = useCallback(
     (finalDraft: Draft) => {
+      if (finalDraft.keepSelected) {
+        finishBoxSelection(draftBounds(finalDraft), finalDraft.keepSelected)
+        return
+      }
       if (!creationType) return
       const bounds = draftBounds(finalDraft)
       const isClick = bounds.width < CLICK_THRESHOLD && bounds.height < CLICK_THRESHOLD
@@ -269,7 +308,7 @@ export function AnimationCanvas() {
         notify('error', error instanceof Error ? error.message : 'Could not create the object.')
       }
     },
-    [creationType, addLayer, setSelection, setTool, requestTextFocus, notify],
+    [creationType, addLayer, setSelection, setTool, requestTextFocus, notify, finishBoxSelection],
   )
 
   const handleStagePointerDown = useCallback(
@@ -286,16 +325,18 @@ export function AnimationCanvas() {
         return
       }
       const additive = event.evt.shiftKey || event.evt.ctrlKey || event.evt.metaKey
-      if (!additive) clearSelection()
+      const keepSelected = additive ? useSelectionStore.getState().selectedIds : []
+      if (!additive) setSelection([])
+      setDraft({ start: point, current: point, keepSelected })
     },
-    [editing, creationType, toLogical, clearSelection],
+    [editing, creationType, toLogical, setSelection],
   )
 
   const handleStagePointerMove = useCallback(
     (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
       if (!draft) return
       const point = toLogical(event.target.getStage())
-      if (point) setDraft({ start: draft.start, current: point })
+      if (point) setDraft({ ...draft, current: point })
     },
     [draft, toLogical],
   )
@@ -376,6 +417,9 @@ export function AnimationCanvas() {
               clipWidth={isPreviewing ? project.width : undefined}
               clipHeight={isPreviewing ? project.height : undefined}
             >
+              {editing && onionSkin && !isPlaying && (
+                <OnionSkin layers={scene.layers} frame={currentFrame} durationFrames={scene.durationFrames} assetUrls={assetUrls} />
+              )}
               {resolvedLayers.map((layer) => (
                 <CanvasObject
                   key={layer.id}
@@ -404,11 +448,7 @@ export function AnimationCanvas() {
             {selectedLayers.map((layer) => (
               <Rect
                 key={`outline-${layer.id}`}
-                x={layer.x}
-                y={layer.y}
-                width={layer.width}
-                height={layer.height}
-                rotation={layer.rotation}
+                {...boxAttrs(layer)}
                 stroke={layer.locked ? '#9aa0ab' : ACCENT}
                 strokeWidth={outlineWidth}
                 dash={layer.locked ? [4 / scale, 3 / scale] : undefined}
@@ -417,11 +457,7 @@ export function AnimationCanvas() {
             ))}
             {hoveredLayer && (
               <Rect
-                x={hoveredLayer.x}
-                y={hoveredLayer.y}
-                width={hoveredLayer.width}
-                height={hoveredLayer.height}
-                rotation={hoveredLayer.rotation}
+                {...boxAttrs(hoveredLayer)}
                 stroke={ACCENT}
                 strokeWidth={outlineWidth}
                 opacity={0.6}

@@ -62,11 +62,11 @@ describe('image layers and assets', () => {
     }
   })
 
-  it('migrates schema v1 projects to v2', () => {
+  it('migrates schema v1 projects to the current version', () => {
     const v1 = { ...createProject(), schemaVersion: 1 } as Record<string, unknown>
     delete v1.assets
     const result = deserializeProject(JSON.stringify(v1))
-    expect(result.ok && result.project).toMatchObject({ schemaVersion: 2, assets: [] })
+    expect(result.ok && result.project).toMatchObject({ schemaVersion: 3, assets: [] })
   })
 })
 

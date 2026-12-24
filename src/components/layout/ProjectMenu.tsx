@@ -3,17 +3,24 @@ import type { SummaryWithLocation } from '../../services/persistence/synced-repo
 import { listProjects, openProject } from '../../services/project-session'
 import { useProjectStore } from '../../stores/project-store'
 import { Icons } from '../icons'
+import { IconButton } from '../ui/IconButton'
+import { DeleteProjectDialog } from './DeleteProjectDialog'
 import styles from './TopBar.module.css'
 
 interface ProjectMenuProps {
   onImport: () => void
   onExport: () => void
+  /** Shown in the menu on phones, where the top bar has no room for them. */
+  onNew: () => void
+  onExportAnimation: () => void
+  onShare: () => void
 }
 
 /** Dropdown with recent projects plus JSON import/export. */
-export function ProjectMenu({ onImport, onExport }: ProjectMenuProps) {
+export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onShare }: ProjectMenuProps) {
   const [open, setOpen] = useState(false)
   const [projects, setProjects] = useState<SummaryWithLocation[]>([])
+  const [deleting, setDeleting] = useState<SummaryWithLocation | null>(null)
   const currentId = useProjectStore((state) => state.project.id)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -63,11 +70,23 @@ export function ProjectMenu({ onImport, onExport }: ProjectMenuProps) {
       </button>
       {open && (
         <div className={styles.menu} role="menu">
+          <div className={styles.phoneOnly}>
+            <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onNew)}>
+              New project…
+            </button>
+            <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onExportAnimation)}>
+              Export animation…
+            </button>
+            <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onShare)}>
+              Share…
+            </button>
+            <div className={styles.menuSeparator} />
+          </div>
           <div className={styles.menuSection}>Recent projects</div>
           {projects.length === 0 && <div className={styles.menuEmpty}>No saved projects</div>}
           {projects.slice(0, 8).map((project) => (
+            <div key={project.id} className={styles.menuRow}>
             <button
-              key={project.id}
               type="button"
               role="menuitem"
               className={styles.menuItem}
@@ -82,6 +101,8 @@ export function ProjectMenu({ onImport, onExport }: ProjectMenuProps) {
               )}
               {project.id === currentId && <span className={styles.menuItemMeta}>Open</span>}
             </button>
+            <IconButton size="sm" label={`Delete ${project.name}`} icon={<Icons.Trash />} onClick={() => run(() => setDeleting(project))} data-testid="delete-project" />
+            </div>
           ))}
           <div className={styles.menuSeparator} />
           <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onImport)} data-testid="import-project">
@@ -92,6 +113,7 @@ export function ProjectMenu({ onImport, onExport }: ProjectMenuProps) {
           </button>
         </div>
       )}
+      {deleting && <DeleteProjectDialog project={deleting} onClose={() => setDeleting(null)} />}
     </div>
   )
 }

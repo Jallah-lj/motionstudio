@@ -1,9 +1,11 @@
+import { pivotOffset } from '../engine/geometry'
 import type { Layer } from '../engine/types'
 
 /**
  * Konva geometry for a layer, shared by the editor canvas and the offline
  * renderer used for export and the share viewer, so all three draw identically.
- * Convention: (x, y) is the top-left of the unrotated box and rotation pivots there.
+ * Layers store the top-left of the unrotated box; nodes sit on the layer's pivot
+ * (via Konva's offset), so rotation turns around it.
  */
 export type ShapeKind = 'Rect' | 'Ellipse' | 'Text' | 'Image'
 
@@ -25,13 +27,30 @@ export function shapeKind(layer: Layer, imageReady: boolean): ShapeKind {
 
 /** Common transform and appearance attributes. */
 export function baseAttrs(layer: Layer) {
+  const pivot = pivotOffset(layer)
   return {
-    x: layer.x,
-    y: layer.y,
+    x: layer.x + pivot.x,
+    y: layer.y + pivot.y,
+    offsetX: pivot.x,
+    offsetY: pivot.y,
     rotation: layer.rotation,
     opacity: layer.opacity,
     visible: layer.visible,
     fill: layer.type === 'image' ? undefined : layer.fill,
+  }
+}
+
+/** The layer's rotated bounding box as a Konva rect (selection and hover outlines). */
+export function boxAttrs(layer: Layer) {
+  const pivot = pivotOffset(layer)
+  return {
+    x: layer.x + pivot.x,
+    y: layer.y + pivot.y,
+    offsetX: pivot.x,
+    offsetY: pivot.y,
+    width: layer.width,
+    height: layer.height,
+    rotation: layer.rotation,
   }
 }
 
@@ -40,9 +59,13 @@ export function geometryAttrs(layer: Layer, imageReady: boolean): Record<string,
   switch (layer.type) {
     case 'rectangle':
       return { width: layer.width, height: layer.height, cornerRadius: layer.cornerRadius }
-    case 'circle':
-      // Negative offset moves the ellipse centre to (w/2, h/2) so the node origin is the top-left.
-      return { radiusX: layer.width / 2, radiusY: layer.height / 2, offsetX: -layer.width / 2, offsetY: -layer.height / 2 }
+    case 'circle': {
+      // Konva draws ellipses around their centre, so the offset is relative to that.
+      const pivot = pivotOffset(layer)
+      const radiusX = layer.width / 2
+      const radiusY = layer.height / 2
+      return { radiusX, radiusY, offsetX: pivot.x - radiusX, offsetY: pivot.y - radiusY }
+    }
     case 'text':
       return {
         width: layer.width,

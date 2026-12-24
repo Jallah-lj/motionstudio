@@ -1,0 +1,67 @@
+.editor {
+  display: flex;
+  gap: 14px;
+}
+
+.graph {
+  overflow: visible;
+  touch-action: none;
+}
+
+.frame {
+  fill: var(--color-input);
+  stroke: var(--color-border);
+}
+
+.arm {
+  stroke: var(--color-text-faint);
+  stroke-dasharray: 3 3;
+}
+
+.curve {
+  fill: none;
+  stroke: var(--color-keyframe);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.handle {
+  fill: var(--color-panel);
+  stroke: var(--color-accent);
+  stroke-width: 2.5;
+  cursor: grab;
+}
+
+.handle:active {
+  cursor: grabbing;
+  fill: var(--color-accent);
+}
+
+.presets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 104px;
+}
+
+.presets button {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  text-align: left;
+}
+
+.presets button:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.values {
+  margin-top: auto;
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}

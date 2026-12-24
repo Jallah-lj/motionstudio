@@ -13,6 +13,8 @@ export interface FirebaseWebConfig {
   appId: string
   messagingSenderId?: string
   storageBucket?: string
+  /** Set once the Google provider is enabled in Firebase and the CSP allows its popup (see README). */
+  googleSignIn: boolean
 }
 
 const SAFE_VALUE = /^[A-Za-z0-9:._-]{1,200}$/
@@ -33,5 +35,5 @@ export function readFirebaseConfig(env: Record<string, string | undefined> = imp
     console.warn('Firebase configuration contains unexpected characters; cloud features are disabled.')
     return null
   }
-  return { apiKey, authDomain, projectId, appId, messagingSenderId: config.messagingSenderId, storageBucket: config.storageBucket }
+  return { apiKey, authDomain, projectId, appId, messagingSenderId: config.messagingSenderId, storageBucket: config.storageBucket, googleSignIn: env.VITE_GOOGLE_SIGN_IN === 'true' }
 }

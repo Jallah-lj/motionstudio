@@ -1,4 +1,5 @@
 import { clamp } from '../utils/math'
+import { dissolveSingletons } from './group-operations'
 import { LIMITS } from './types'
 import type { Layer, LayerPatch, LayerType } from './types'
 
@@ -25,7 +26,7 @@ export function addLayer(layers: readonly Layer[], layer: Layer): Layer[] {
 export function removeLayers(layers: readonly Layer[], ids: ReadonlySet<string> | readonly string[]): Layer[] {
   const toRemove = ids instanceof Set ? ids : new Set(ids)
   if (toRemove.size === 0) return [...layers]
-  return normalizeZIndices(layers.filter((layer) => !toRemove.has(layer.id)))
+  return dissolveSingletons(normalizeZIndices(layers.filter((layer) => !toRemove.has(layer.id))))
 }
 
 
@@ -53,6 +54,8 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
   if (patch.rotation !== undefined) next.rotation = normalizeRotation(finite(patch.rotation, layer.rotation))
   if (patch.opacity !== undefined) next.opacity = clamp(finite(patch.opacity, layer.opacity), 0, 1)
   if (patch.fill !== undefined && /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(patch.fill)) next.fill = patch.fill.toLowerCase()
+  if (patch.pivot !== undefined) next.pivot = patch.pivot
+  if (patch.groupId !== undefined) next.groupId = patch.groupId
   if (patch.visible !== undefined) next.visible = patch.visible
   if (patch.locked !== undefined) next.locked = patch.locked
   if (patch.zIndex !== undefined) next.zIndex = Math.max(0, Math.round(finite(patch.zIndex, layer.zIndex)))

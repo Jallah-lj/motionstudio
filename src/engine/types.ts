@@ -1,3 +1,5 @@
+import type { BezierCurve } from '../utils/bezier'
+
 /**
  * Core document model for MotionStudio.
  *
@@ -7,17 +9,17 @@
  */
 
 /** Bump when the persisted shape changes; add a migration in project-serializer.ts. */
-export const CURRENT_SCHEMA_VERSION = 2
+export const CURRENT_SCHEMA_VERSION = 3
 
 export type LayerType = 'rectangle' | 'circle' | 'text' | 'image'
 /** Layer types that the drawing tools create directly. */
 export type ShapeLayerType = Exclude<LayerType, 'image'>
 
-/** Numeric layer properties that the animation engine can interpolate. */
-export const ANIMATABLE_PROPERTIES = ['x', 'y', 'width', 'height', 'rotation', 'opacity'] as const
+/** Layer properties that the animation engine can interpolate. `fill` keys hold colours as numbers (utils/color.ts). */
+export const ANIMATABLE_PROPERTIES = ['x', 'y', 'width', 'height', 'rotation', 'opacity', 'fill'] as const
 export type AnimatableProperty = (typeof ANIMATABLE_PROPERTIES)[number]
 
-export const EASINGS = ['linear', 'easeIn', 'easeOut', 'easeInOut', 'hold'] as const
+export const EASINGS = ['linear', 'easeIn', 'easeOut', 'easeInOut', 'hold', 'custom'] as const
 export type EasingName = (typeof EASINGS)[number]
 
 /** A value of one property at one frame. `easing` shapes the segment *leaving* this keyframe. */
@@ -26,9 +28,17 @@ export interface Keyframe {
   frame: number
   value: number
   easing: EasingName
+  /** Timing curve, used when `easing` is 'custom'. */
+  bezier?: BezierCurve
 }
 
 export type KeyframeTracks = Partial<Record<AnimatableProperty, Keyframe[]>>
+
+/** Curve used by 'custom' easing until the user edits it (a gentle ease-in-out). */
+export const DEFAULT_BEZIER: BezierCurve = [0.42, 0, 0.58, 1]
+
+/** Point that rotation turns around. */
+export type Pivot = 'center' | 'topLeft'
 
 export interface LayerAnimation {
   tracks: KeyframeTracks
@@ -36,7 +46,7 @@ export interface LayerAnimation {
 
 /**
  * Properties shared by every layer. `x`/`y` are the top-left of the unrotated
- * bounding box in logical canvas pixels; rotation (degrees) pivots on that point.
+ * bounding box in logical canvas pixels; rotation (degrees) turns around `pivot`.
  */
 export interface BaseLayer {
   id: string
@@ -47,6 +57,10 @@ export interface BaseLayer {
   width: number
   height: number
   rotation: number
+  /** New layers use 'center'; layers rotated before schema v3 keep 'topLeft' so they don't move. */
+  pivot: Pivot
+  /** Layers sharing a group id are selected together. */
+  groupId: string | null
   /** 0..1 */
   opacity: number
   /** #RRGGBB or #RRGGBBAA */

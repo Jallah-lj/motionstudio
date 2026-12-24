@@ -124,3 +124,14 @@
     visibility: visible;
   }
 }
+
+.groupBadge {
+  display: inline-flex;
+  color: var(--color-accent);
+  opacity: 0.75;
+}
+
+.groupBadge svg {
+  width: 13px;
+  height: 13px;
+}

@@ -1,18 +1,19 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { listKeyframes } from '../../engine/keyframe-operations'
-import { EASINGS } from '../../engine/types'
+import { DEFAULT_BEZIER, EASINGS } from '../../engine/types'
 import type { AnimatableProperty, EasingName, KeyframeRef, Layer } from '../../engine/types'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
+import type { BezierCurve } from '../../utils/bezier'
 import { formatTimecode } from '../../utils/format'
 import { Icons } from '../icons'
+import { BezierEditor } from '../ui/BezierEditor'
 import { IconButton } from '../ui/IconButton'
 import styles from './BottomTimeline.module.css'
 
 export const PX_PER_FRAME = 8
-const LABEL_WIDTH = 168
 
 const PROPERTY_LABELS: Record<AnimatableProperty, string> = {
   x: 'Position X',
@@ -21,6 +22,7 @@ const PROPERTY_LABELS: Record<AnimatableProperty, string> = {
   height: 'Height',
   rotation: 'Rotation',
   opacity: 'Opacity',
+  fill: 'Fill colour',
 }
 
 const EASING_LABELS: Record<EasingName, string> = {
@@ -29,9 +31,10 @@ const EASING_LABELS: Record<EasingName, string> = {
   easeOut: 'Ease out',
   easeInOut: 'Ease in-out',
   hold: 'Hold',
+  custom: 'Custom curve',
 }
 
-type TimelineKey = KeyframeRef & { frame: number; easing: EasingName }
+type TimelineKey = KeyframeRef & { frame: number; easing: EasingName; bezier?: BezierCurve }
 
 const refKey = (ref: KeyframeRef) => `${ref.layerId}:${ref.property}:${ref.keyframeId}`
 
@@ -73,6 +76,7 @@ export function BottomTimeline() {
   const clearKeyframeSelection = useSelectionStore((state) => state.clearKeyframeSelection)
   const contentRef = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+  const [curveOpen, setCurveOpen] = useState(false)
   const [drag, setDrag] = useState<KeyDrag | null>(null)
 
   const duration = scene.durationFrames
@@ -94,6 +98,9 @@ export function BottomTimeline() {
   }, [scene.layers])
   const selectedEasings = new Set(selectedKeyframes.map((ref) => allKeys.get(refKey(ref))?.easing).filter(Boolean))
   const sharedEasing = selectedEasings.size === 1 ? ([...selectedEasings][0] as EasingName) : ''
+
+  const firstSelected = selectedKeyframes.length > 0 ? allKeys.get(refKey(selectedKeyframes[0])) : undefined
+  const showCurve = curveOpen && sharedEasing === 'custom'
 
   const frameFromPointer = useCallback((clientX: number) => {
     const rect = contentRef.current?.getBoundingClientRect()
@@ -208,7 +215,11 @@ export function BottomTimeline() {
               aria-label="Keyframe easing"
               data-testid="keyframe-easing"
               value={sharedEasing}
-              onChange={(event) => setKeyframesEasing(selectedKeyframes, event.target.value as EasingName)}
+              onChange={(event) => {
+                const easing = event.target.value as EasingName
+                setKeyframesEasing(selectedKeyframes, easing)
+                setCurveOpen(easing === 'custom')
+              }}
             >
               {sharedEasing === '' && (
                 <option value="" disabled>
@@ -221,6 +232,23 @@ export function BottomTimeline() {
                 </option>
               ))}
             </select>
+            {sharedEasing === 'custom' && (
+              <IconButton
+                label={showCurve ? 'Close curve editor' : 'Edit curve'}
+                icon={<Icons.Curve />}
+                active={showCurve}
+                onClick={() => setCurveOpen(!showCurve)}
+                data-testid="edit-curve"
+              />
+            )}
+            {showCurve && (
+              <div className={styles.curvePopover} role="dialog" aria-label="Easing curve">
+                <BezierEditor
+                  value={firstSelected?.bezier ?? DEFAULT_BEZIER}
+                  onChange={(curve) => setKeyframesEasing(selectedKeyframes, 'custom', curve, { coalesceKey: 'bezier' })}
+                />
+              </div>
+            )}
             <IconButton
               label="Delete keyframes (Delete)"
               icon={<Icons.Trash />}
@@ -237,7 +265,7 @@ export function BottomTimeline() {
 
       <div className={styles.body}>
         <div className={styles.scroller}>
-          <div className={styles.grid} style={{ width: trackWidth + LABEL_WIDTH }}>
+          <div className={styles.grid} style={{ width: `calc(var(--label-width) + ${trackWidth}px)` }}>
             {/* Ruler row */}
             <div className={styles.cornerCell}>Layers</div>
             <div
@@ -330,7 +358,7 @@ export function BottomTimeline() {
               </div>
             )}
 
-            <div className={styles.playhead} style={{ left: LABEL_WIDTH + currentFrame * PX_PER_FRAME + PX_PER_FRAME / 2 }} data-testid="playhead">
+            <div className={styles.playhead} style={{ left: `calc(var(--label-width) + ${currentFrame * PX_PER_FRAME + PX_PER_FRAME / 2}px)` }} data-testid="playhead">
               <span className={styles.playheadHandle} />
             </div>
           </div>

@@ -18,6 +18,8 @@ export interface EditorStoreState {
   /** Preview hides editing chrome (selection, handles) and plays the scene. */
   isPreviewing: boolean
   rightPanelOpen: boolean
+  /** Start screen with templates and recent projects. */
+  welcomeOpen: boolean
   notifications: EditorNotification[]
   /** Incremented to ask the properties panel to focus the text field. */
   textFocusRequest: number
@@ -29,6 +31,7 @@ export interface EditorStoreState {
   startPreview: () => void
   stopPreview: () => void
   toggleRightPanel: () => void
+  setWelcomeOpen: (open: boolean) => void
   requestTextFocus: () => void
   notify: (kind: NotificationKind, message: string) => string
   dismissNotification: (id: string) => void
@@ -41,6 +44,7 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   isPreviewing: false,
   // On narrow screens the inspector overlays the canvas, so it starts closed there.
   rightPanelOpen: typeof window === 'undefined' || window.innerWidth > 900,
+  welcomeOpen: false,
   notifications: [],
   textFocusRequest: 0,
 
@@ -52,6 +56,7 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   startPreview: () => set({ isPreviewing: true, isPlaying: true, activeTool: 'select' }),
   stopPreview: () => set({ isPreviewing: false, isPlaying: false }),
   toggleRightPanel: () => set((state) => ({ rightPanelOpen: !state.rightPanelOpen })),
+  setWelcomeOpen: (welcomeOpen) => set({ welcomeOpen }),
   requestTextFocus: () => set((state) => ({ textFocusRequest: state.textFocusRequest + 1 })),
   notify: (kind, message) => {
     const id = createId()

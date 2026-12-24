@@ -98,6 +98,8 @@ function baseLayerFields(options: CreateLayerOptions) {
     x: options.x,
     y: options.y,
     rotation: 0,
+    pivot: 'center' as const,
+    groupId: null,
     opacity: 1,
     visible: true,
     locked: false,

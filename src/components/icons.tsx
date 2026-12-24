@@ -208,6 +208,24 @@ export const Icons = {
       <path d="M3 13.5c.6-2.4 2.6-3.7 5-3.7s4.4 1.3 5 3.7" />
     </Icon>
   ),
+  Group: (p: IconProps) => (
+    <Icon {...p}>
+      <rect x="4" y="4" width="5" height="5" rx="0.5" />
+      <rect x="7" y="7" width="5" height="5" rx="0.5" />
+      <path d="M1.5 3.5v-2h2M12.5 1.5h2v2M14.5 12.5v2h-2M3.5 14.5h-2v-2" />
+    </Icon>
+  ),
+  Onion: (p: IconProps) => (
+    <Icon {...p}>
+      <circle cx="10" cy="8" r="4" />
+      <path d="M7.2 4.1a4 4 0 1 0 0 7.8" strokeDasharray="1.5 2" />
+    </Icon>
+  ),
+  Curve: (p: IconProps) => (
+    <Icon {...p}>
+      <path d="M2.5 13C9 13 7 3 13.5 3" />
+    </Icon>
+  ),
   Close: (p: IconProps) => (
     <Icon {...p}>
       <path d="m4 4 8 8M12 4l-8 8" />

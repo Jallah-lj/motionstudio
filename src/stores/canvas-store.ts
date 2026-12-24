@@ -13,6 +13,9 @@ export interface CanvasStoreState {
   /** Snap dragged objects to the canvas and other objects. */
   snapEnabled: boolean
   toggleSnap: () => void
+  /** Show faint copies of animated objects around the playhead. */
+  onionSkin: boolean
+  toggleOnionSkin: () => void
   setViewport: (size: Size) => void
   /** Sets an absolute zoom; `anchor` (screen point) stays fixed, defaults to the viewport centre. */
   setZoom: (zoom: number, canvas: Size, anchor?: Point) => void
@@ -33,6 +36,8 @@ export const useCanvasStore = create<CanvasStoreState>()((set, get) => ({
   pan: { x: 0, y: 0 },
   snapEnabled: true,
   toggleSnap: () => set((state) => ({ snapEnabled: !state.snapEnabled })),
+  onionSkin: false,
+  toggleOnionSkin: () => set((state) => ({ onionSkin: !state.onionSkin })),
   setViewport: (size) =>
     set((state) =>
       state.viewport.width === size.width && state.viewport.height === size.height ? state : { viewport: size },

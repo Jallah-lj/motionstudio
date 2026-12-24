@@ -235,8 +235,8 @@ test.describe('persistence', () => {
     await page.getByLabel('Project name').fill('First Project')
     await page.getByLabel('Project name').press('Enter')
     await createObject(page, 'rectangle', 300, 200)
-    page.once('dialog', (dialog) => void dialog.accept())
     await page.getByTestId('new-project').click()
+    await page.getByTestId('template-blank').click()
     await expect(page.getByLabel('Project name')).toHaveValue('Untitled Project')
     await expect(page.getByTestId('layer-count')).toHaveText('0')
 

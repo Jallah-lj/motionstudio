@@ -23,9 +23,8 @@ export interface CanvasObjectProps {
 }
 
 /**
- * Renders one layer as a Konva node. All shapes share the same geometry
- * convention: (x, y) is the top-left of the unrotated box and rotation pivots
- * there, so the Transformer can treat every type identically.
+ * Renders one layer as a Konva node positioned on the layer's pivot, so the
+ * Transformer can treat every type identically.
  */
 function CanvasObjectComponent({
   layer,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createSyncedRepository, disposeCloud, initializeCloud } from '../services/cloud/cloud-session'
+import { SyncBaseStore } from '../services/persistence/sync-base-store'
 import { LocalStorageProjectRepository } from '../services/persistence/local-storage'
 import { disposeProjectSession, initializeProjectSession } from '../services/project-session'
 import { useEditorStore } from '../stores/editor-store'
@@ -51,8 +52,11 @@ function EditorApp() {
     if (!local) useEditorStore.getState().notify('error', 'Browser storage is unavailable. Changes will not be saved.')
     // Learn the signed-in user first (bounded wait) so the last project can come from the cloud.
     const boot = withTimeout(initializeCloud(), CLOUD_BOOT_TIMEOUT_MS).then(() =>
-      local ? initializeProjectSession(createSyncedRepository(local)) : undefined,
-    )
+      local ? initializeProjectSession(createSyncedRepository(local, new SyncBaseStore(window.localStorage))) : undefined,
+    ).then((outcome) => {
+      // First visit: offer templates instead of an empty canvas.
+      if (outcome === 'created') useEditorStore.getState().setWelcomeOpen(true)
+    })
     boot
       .catch((error: unknown) => console.error('Startup failed', error))
       .finally(() => {

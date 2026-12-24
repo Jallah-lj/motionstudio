@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { signOut, syncNow } from '../../services/cloud/cloud-session'
+import { checkVerification, resendVerification, signOut, syncNow } from '../../services/cloud/cloud-session'
 import { useAuthStore } from '../../stores/auth-store'
 import { formatClockTime } from '../../utils/format'
+import { useEditorStore } from '../../stores/editor-store'
 import { Icons } from '../icons'
+import { DeleteAccountDialog } from './DeleteAccountDialog'
 import styles from './TopBar.module.css'
 
 const SYNC_LABELS = {
@@ -20,7 +22,11 @@ export function AccountMenu() {
   const syncError = useAuthStore((state) => state.syncError)
   const lastSyncedAt = useAuthStore((state) => state.lastSyncedAt)
   const openAuthDialog = useAuthStore((state) => state.openAuthDialog)
+  const conflict = useAuthStore((state) => state.conflict)
+  const setConflictDialogOpen = useAuthStore((state) => state.setConflictDialogOpen)
+  const notify = useEditorStore((state) => state.notify)
   const [open, setOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -52,6 +58,16 @@ export function AccountMenu() {
     )
   }
 
+  const handleResend = async () => {
+    const failure = await resendVerification()
+    if (failure) notify('error', failure)
+    else notify('success', `Verification email sent to ${user.email}. It may land in spam.`)
+  }
+  const handleCheck = async () => {
+    if (await checkVerification()) notify('success', 'Email verified.')
+    else notify('info', 'Not verified yet. Open the link in the email, then check again.')
+  }
+
   const label = user.email ?? 'Account'
   return (
     <div className={styles.menuRoot} ref={rootRef}>
@@ -76,6 +92,19 @@ export function AccountMenu() {
           <div className={styles.accountEmail} data-testid="account-email">
             {label}
           </div>
+          {!user.emailVerified && (
+            <div className={styles.verify} data-testid="verify-email">
+              Verify your email so you can always recover this account.
+              <div className={styles.verifyActions}>
+                <button type="button" onClick={() => void handleResend()}>
+                  Send email
+                </button>
+                <button type="button" onClick={() => void handleCheck()}>
+                  I’ve verified
+                </button>
+              </div>
+            </div>
+          )}
           <div className={styles.syncLine} data-sync={syncStatus} data-testid="sync-status">
             <Icons.Cloud />
             <span>
@@ -85,9 +114,24 @@ export function AccountMenu() {
           </div>
           {syncStatus === 'error' && syncError && <div className={styles.syncError}>{syncError}</div>}
           <div className={styles.menuSeparator} />
-          <button type="button" role="menuitem" className={styles.menuItem} onClick={() => void syncNow()}>
-            Sync now
-          </button>
+          {conflict ? (
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.menuItem}
+              onClick={() => {
+                setOpen(false)
+                setConflictDialogOpen(true)
+              }}
+              data-testid="resolve-conflict"
+            >
+              Choose a version…
+            </button>
+          ) : (
+            <button type="button" role="menuitem" className={styles.menuItem} onClick={() => void syncNow()}>
+              Sync now
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"
@@ -100,8 +144,21 @@ export function AccountMenu() {
           >
             Sign out
           </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={`${styles.menuItem} ${styles.menuItemDanger}`}
+            onClick={() => {
+              setOpen(false)
+              setDeleting(true)
+            }}
+            data-testid="delete-account"
+          >
+            Delete account…
+          </button>
         </div>
       )}
+      {deleting && <DeleteAccountDialog user={user} onClose={() => setDeleting(false)} />}
     </div>
   )
 }

@@ -1,7 +1,9 @@
+import type { BezierCurve } from '../utils/bezier'
+import { colorToNumber } from '../utils/color'
 import { clamp } from '../utils/math'
-import { removeKeyframe, resolveLayerAtFrame, upsertKeyframe } from './animation'
+import { keyframeValueOf, removeKeyframe, resolveLayerAtFrame, upsertKeyframe } from './animation'
 import { applyLayerPatch } from './layer-operations'
-import { ANIMATABLE_PROPERTIES, LIMITS } from './types'
+import { ANIMATABLE_PROPERTIES, DEFAULT_BEZIER, LIMITS } from './types'
 import type { AnimatableProperty, EasingName, Keyframe, KeyframeRef, Layer, LayerPatch } from './types'
 
 /**
@@ -39,6 +41,8 @@ export function sanitizeAnimatedValue(property: AnimatableProperty, value: numbe
       return clamp(value, -36_000, 36_000)
     case 'opacity':
       return clamp(value, 0, 1)
+    case 'fill':
+      return clamp(Math.round(value), 0, 0xffffffff)
   }
 }
 
@@ -50,9 +54,11 @@ export function applyAnimatedPatch<T extends Layer>(layer: T, patch: LayerPatch,
   const staticPatch: LayerPatch = {}
   let next: T = layer
   for (const [key, value] of Object.entries(patch) as [keyof LayerPatch, unknown][]) {
-    if (isAnimatableProperty(key) && typeof value === 'number' && isPropertyAnimated(layer, key)) {
+    if (isAnimatableProperty(key) && isPropertyAnimated(layer, key)) {
+      const numeric = key === 'fill' ? colorToNumber(String(value)) : value
+      if (typeof numeric !== 'number') continue
       const existing = keyframeAtFrame(next, key, frame)
-      const sanitized = sanitizeAnimatedValue(key, value)
+      const sanitized = sanitizeAnimatedValue(key, numeric)
       if (existing?.value === sanitized) continue
       next = upsertKeyframe(next, key, frame, sanitized, existing?.easing ?? 'linear')
     } else {
@@ -69,7 +75,7 @@ export function applyAnimatedPatch<T extends Layer>(layer: T, patch: LayerPatch,
 export function toggleKeyframe<T extends Layer>(layer: T, property: AnimatableProperty, frame: number): T {
   const existing = keyframeAtFrame(layer, property, frame)
   if (existing) return removeKeyframesFromLayer(layer, [{ property, keyframeId: existing.id }], frame)
-  const value = resolveLayerAtFrame(layer, frame)[property]
+  const value = keyframeValueOf(resolveLayerAtFrame(layer, frame), property)
   return upsertKeyframe(layer, property, frame, value)
 }
 
@@ -126,10 +132,15 @@ export function moveKeyframesInLayer<T extends Layer>(
   return changed ? { ...layer, animation: { tracks } } : layer
 }
 
+function sameCurve(a: BezierCurve | undefined, b: BezierCurve): boolean {
+  return a !== undefined && a.every((value, index) => value === b[index])
+}
+
 export function setKeyframesEasingInLayer<T extends Layer>(
   layer: T,
   refs: readonly Pick<KeyframeRef, 'property' | 'keyframeId'>[],
   easing: EasingName,
+  bezier?: BezierCurve,
 ): T {
   let changed = false
   const tracks = { ...layer.animation.tracks }
@@ -138,16 +149,18 @@ export function setKeyframesEasingInLayer<T extends Layer>(
     const track = tracks[property]
     if (!track || ids.size === 0) continue
     tracks[property] = track.map((key) => {
-      if (!ids.has(key.id) || key.easing === easing) return key
+      if (!ids.has(key.id)) return key
+      if (key.easing === easing && (easing !== 'custom' || !bezier || sameCurve(key.bezier, bezier))) return key
       changed = true
-      return { ...key, easing }
+      const { bezier: previous, ...rest } = key
+      return easing === 'custom' ? { ...rest, easing, bezier: bezier ?? previous ?? DEFAULT_BEZIER } : { ...rest, easing }
     })
   }
   return changed ? { ...layer, animation: { tracks } } : layer
 }
 
 /** Every keyframe of a layer as refs, for selection and display. */
-export function listKeyframes(layer: Layer): (KeyframeRef & { frame: number; easing: EasingName })[] {
+export function listKeyframes(layer: Layer): (KeyframeRef & { frame: number; easing: EasingName; bezier?: BezierCurve })[] {
   return ANIMATABLE_PROPERTIES.flatMap((property) =>
     (layer.animation.tracks[property] ?? []).map((key) => ({
       layerId: layer.id,
@@ -155,6 +168,7 @@ export function listKeyframes(layer: Layer): (KeyframeRef & { frame: number; eas
       keyframeId: key.id,
       frame: key.frame,
       easing: key.easing,
+      bezier: key.bezier,
     })),
   )
 }

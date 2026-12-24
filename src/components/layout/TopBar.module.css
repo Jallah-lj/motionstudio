@@ -12,8 +12,15 @@
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
+  height: 34px;
+  padding: 0 8px 0 4px;
+  border-radius: var(--radius-sm);
   flex: none;
+}
+
+.brand:hover {
+  background: var(--color-hover);
 }
 
 .logo {
@@ -34,8 +41,10 @@
 }
 
 .projectName {
-  width: 220px;
-  min-width: 80px;
+  /* Grows with the name, so the save state sits right beside it. */
+  field-sizing: content;
+  min-width: 60px;
+  max-width: 280px;
   height: 28px;
   padding: 0 8px;
   background: transparent;
@@ -208,7 +217,7 @@
     display: none;
   }
   .projectName {
-    width: 150px;
+    max-width: 170px;
   }
 }
 
@@ -326,4 +335,83 @@
 .menuItemCloud svg {
   width: 13px;
   height: 13px;
+}
+
+.menuRow {
+  display: flex;
+  align-items: center;
+}
+
+.menuRow .menuItem {
+  flex: 1;
+  min-width: 0;
+}
+
+.menuItemDanger {
+  color: #ff8a94;
+}
+
+.verify {
+  margin: 0 6px 6px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 196, 0, 0.1);
+  color: #f3cf6b;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.verifyActions {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.verifyActions button {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.phoneOnly {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .topBar {
+    gap: 2px;
+    padding: 0 6px;
+  }
+  .divider,
+  .wideOnly {
+    display: none;
+  }
+  .phoneOnly {
+    display: block;
+  }
+  .projectName {
+    flex: 0 1 auto;
+    max-width: 100%;
+    font-size: 14px;
+  }
+  .previewLabel {
+    display: none;
+  }
+  .previewButton,
+  .topBar .textButton {
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+  .menu {
+    position: fixed;
+    top: 54px;
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
+  .menuItem {
+    height: 40px;
+  }
 }

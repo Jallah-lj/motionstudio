@@ -1,4 +1,5 @@
 import { deserializeProject, MAX_SERIALIZED_BYTES, serializeProject } from '../engine/project-serializer'
+import { createProject, DEFAULT_PROJECT_SETTINGS } from '../engine/project-factory'
 import type { Project } from '../engine/types'
 import { useEditorStore } from '../stores/editor-store'
 import { useProjectStore } from '../stores/project-store'
@@ -7,6 +8,7 @@ import { useCanvasStore } from '../stores/canvas-store'
 import { createId } from '../utils/id'
 import { downloadBlob } from '../utils/download'
 import { toSafeFilename } from '../utils/format'
+import { CloudError } from './cloud/cloud-backend'
 import { createAutosave } from './persistence/autosave'
 import type { AutosaveController } from './persistence/autosave'
 import type { ProjectRepository } from './persistence/project-repository'
@@ -34,9 +36,15 @@ function resetEditorState(): void {
   useCanvasStore.getState().fitToScreen()
 }
 
-function openLoadedProject(project: Project, saved: boolean): void {
+/** Shows `project` in the editor and resets selection, playhead and zoom. */
+export function openLoadedProject(project: Project, saved: boolean): void {
   useProjectStore.getState().loadProject(project, { saved })
   resetEditorState()
+}
+
+/** A version stamp newer than `project`, so sync sees the replacement as an edit. */
+function nextVersion(project: Project): string {
+  return new Date(Math.max(Date.now(), (Date.parse(project.updatedAt) || 0) + 1)).toISOString()
 }
 
 export type BootstrapOutcome = 'restored' | 'created' | 'recovered' | 'cancelled'
@@ -92,11 +100,14 @@ export async function saveNow(): Promise<boolean> {
   return autosave.flush(true)
 }
 
-export async function startNewProject(): Promise<void> {
+/** Opens `project` (default: an empty one) as a new project. */
+export async function startNewProject(project: Project = createProject()): Promise<void> {
   // Persist the current project first so nothing is lost.
   await autosave?.flush()
-  useProjectStore.getState().newProject()
-  resetEditorState()
+  const current = useProjectStore.getState().project
+  const isUntouched = current.name === DEFAULT_PROJECT_SETTINGS.name && current.scenes.every((scene) => scene.layers.length === 0)
+  // Reuse an untouched empty project instead of leaving it behind in the project list.
+  openLoadedProject(isUntouched ? { ...project, id: current.id, createdAt: current.createdAt, updatedAt: nextVersion(current) } : project, false)
   await autosave?.flush(true)
 }
 
@@ -109,6 +120,30 @@ export async function openProject(id: string): Promise<boolean> {
   }
   openLoadedProject(result.project, true)
   return true
+}
+
+/**
+ * Permanently deletes a project from this browser and, when signed in, from
+ * the cloud. If it was open, the most recent other project (or a new one) opens.
+ */
+export async function deleteProject(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  // Finish pending saves first so a late autosave can't bring the project back.
+  await autosave?.flush()
+  try {
+    await requireRepository().remove(id)
+  } catch (error) {
+    return { ok: false, error: error instanceof CloudError ? error.message : 'The project could not be deleted.' }
+  }
+  if (useProjectStore.getState().project.id === id) {
+    const result = await requireRepository().loadLast()
+    if (result.status === 'ok') openLoadedProject(result.project, true)
+    else {
+      useProjectStore.getState().newProject()
+      resetEditorState()
+      await autosave?.flush(true)
+    }
+  }
+  return { ok: true }
 }
 
 export async function listProjects(): Promise<SummaryWithLocation[]> {

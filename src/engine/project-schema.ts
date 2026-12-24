@@ -20,6 +20,9 @@ const keyframeSchema = z.object({
   frame: z.number().int().min(0).max(LIMITS.maxDurationFrames),
   value: z.number(),
   easing: z.enum(EASINGS),
+  bezier: z
+    .tuple([z.number().min(0).max(1), z.number().min(-2).max(3), z.number().min(0).max(1), z.number().min(-2).max(3)])
+    .optional(),
 })
 
 const trackSchema = z.array(keyframeSchema).max(LIMITS.keyframesPerTrack)
@@ -39,6 +42,8 @@ const baseLayerShape = {
   width: size,
   height: size,
   rotation: z.number().min(-36_000).max(36_000),
+  pivot: z.enum(['center', 'topLeft']),
+  groupId: id.nullable(),
   opacity: z.number().min(0).max(1),
   fill: colour,
   visible: z.boolean(),

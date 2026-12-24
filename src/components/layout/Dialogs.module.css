@@ -175,3 +175,80 @@
   font-family: var(--font-mono, monospace);
   font-size: 12px;
 }
+
+.dangerSolid {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  background: #c93a47;
+  color: #fff;
+  font-weight: 500;
+}
+
+.dangerSolid:hover:not(:disabled) {
+  background: #d94a57;
+}
+
+.dangerSolid:disabled {
+  opacity: 0.5;
+}
+
+.versions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.versions dt {
+  color: var(--color-text-faint);
+  font-size: 11.5px;
+}
+
+.versions dd {
+  margin: 2px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.choices {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.choice {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  text-align: left;
+}
+
+.choice:first-child {
+  border-color: var(--color-accent-border);
+}
+
+.choice:hover:not(:disabled) {
+  background: var(--color-hover);
+}
+
+.choice span {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.stacked {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}

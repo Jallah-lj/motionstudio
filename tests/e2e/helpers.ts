@@ -40,6 +40,8 @@ export async function createObject(page: Page, tool: 'rectangle' | 'circle' | 't
 export async function openEditor(page: Page): Promise<void> {
   await page.goto('/')
   await expect(page.getByTestId('editor')).toBeVisible()
+  await page.getByTestId('template-blank').click()
+  await expect(page.getByTestId('welcome-dialog')).toHaveCount(0)
   await expect(page.getByTestId('save-status')).toHaveText('Saved')
 }
 
