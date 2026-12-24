@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createSyncedRepository, disposeCloud, initializeCloud } from '../services/cloud/cloud-session'
 import { SyncBaseStore } from '../services/persistence/sync-base-store'
-import { LocalStorageProjectRepository } from '../services/persistence/local-storage'
+import { openLocalRepository } from '../services/persistence/open-repository'
 import { disposeProjectSession, initializeProjectSession } from '../services/project-session'
 import { useEditorStore } from '../stores/editor-store'
 import { EditorPage } from './EditorPage'
@@ -9,15 +9,6 @@ import { NotFoundPage } from './NotFoundPage'
 import { matchRoute } from './routes'
 import { SharePage } from './SharePage'
 import styles from './App.module.css'
-
-function createRepository(): LocalStorageProjectRepository | null {
-  try {
-    // Accessing window.localStorage throws when storage is blocked (e.g. some privacy modes).
-    return new LocalStorageProjectRepository(window.localStorage)
-  } catch {
-    return null
-  }
-}
 
 const CLOUD_BOOT_TIMEOUT_MS = 4000
 
@@ -34,6 +25,14 @@ function withTimeout(promise: Promise<unknown>, ms: number): Promise<void> {
   })
 }
 
+function readLocalStorage(): Storage | null {
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
+}
+
 /** Picks the screen for the current URL. The share viewer never boots the editor or touches local projects. */
 export function App() {
   const route = matchRoute(window.location.pathname)
@@ -48,16 +47,18 @@ function EditorApp() {
 
   useEffect(() => {
     let active = true
-    const local = createRepository()
-    if (!local) useEditorStore.getState().notify('error', 'Browser storage is unavailable. Changes will not be saved.')
-    // Learn the signed-in user first (bounded wait) so the last project can come from the cloud.
-    const boot = withTimeout(initializeCloud(), CLOUD_BOOT_TIMEOUT_MS).then(() =>
-      local ? initializeProjectSession(createSyncedRepository(local, new SyncBaseStore(window.localStorage))) : undefined,
-    ).then((outcome) => {
+    const boot = async () => {
+      // Learn the signed-in user first (bounded wait) so the last project can come from the cloud.
+      const [local] = await Promise.all([openLocalRepository(), withTimeout(initializeCloud(), CLOUD_BOOT_TIMEOUT_MS)])
+      if (!active) return
+      const { notify, setWelcomeOpen } = useEditorStore.getState()
+      if (!local) return notify('error', 'Browser storage is unavailable. Changes will not be saved.')
+      if (local.limited) notify('info', 'This browser limits storage to about 5 MB. Projects with several images may not fit.')
+      const outcome = await initializeProjectSession(createSyncedRepository(local.repository, new SyncBaseStore(readLocalStorage())))
       // First visit: offer templates instead of an empty canvas.
-      if (outcome === 'created') useEditorStore.getState().setWelcomeOpen(true)
-    })
-    boot
+      if (outcome === 'created') setWelcomeOpen(true)
+    }
+    boot()
       .catch((error: unknown) => console.error('Startup failed', error))
       .finally(() => {
         if (active) setReady(true)

@@ -49,6 +49,8 @@ import type { FirebaseWebConfig } from './firebase-config'
 export const CHUNK_SIZE = 700_000
 /** Firestore batches are capped at 500 writes; keep well under. */
 export const MAX_CHUNKS = 400
+/** Firestore rejects a single commit over 10 MiB; this leaves room for JSON escaping. */
+export const MAX_CLOUD_LENGTH = 9_000_000
 
 export function splitIntoChunks(serialized: string, size = CHUNK_SIZE): string[] {
   const chunks: string[] = []
@@ -101,7 +103,7 @@ export function createFirebaseBackend({ googleSignIn, ...config }: FirebaseWebCo
   /** Writes a share snapshot (metadata + chunks) atomically, deleting leftover chunks from a larger previous version. */
   async function writeShare(uid: string, shareId: string, projectId: string, name: string, serialized: string, previousCount: number) {
     const chunks = splitIntoChunks(serialized)
-    if (chunks.length > MAX_CHUNKS) throw new CloudError('Project is too large to share.', 'too-large')
+    if (serialized.length > MAX_CLOUD_LENGTH) throw new CloudError('This project is too large to share (9 MB limit).', 'too-large')
     try {
       const { fs, db, shareRef, shareChunkRef } = await firestore()
       const batch = fs.writeBatch(db)
@@ -266,7 +268,7 @@ export function createFirebaseBackend({ googleSignIn, ...config }: FirebaseWebCo
 
     async saveProject(uid, summary, serialized, expected) {
       const chunks = splitIntoChunks(serialized)
-      if (chunks.length > MAX_CHUNKS) throw new CloudError('Project is too large to sync.', 'too-large')
+      if (serialized.length > MAX_CLOUD_LENGTH) throw new CloudError('This project is too large for the cloud (9 MB limit). It is saved on this device.', 'too-large')
       try {
         const { fs, db, projectRef, chunkRef } = await firestore()
         // A transaction, so another device can't save between the version check and the write.

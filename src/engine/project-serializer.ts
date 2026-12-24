@@ -6,8 +6,8 @@ import { normalizeZIndices } from './layer-operations'
 
 export type DeserializeResult = { ok: true; project: Project } | { ok: false; error: string }
 
-/** Hard cap on serialized size to avoid parsing absurd payloads. */
-export const MAX_SERIALIZED_BYTES = 10 * 1024 * 1024
+/** Hard cap on serialized size, for saving and loading alike, to avoid absurd payloads. */
+export const MAX_SERIALIZED_BYTES = 50 * 1024 * 1024
 
 /** Maps the records of an untrusted array; anything else passes through for validation to reject. */
 function mapRecords(value: unknown, map: (record: Record<string, unknown>) => Record<string, unknown>): unknown {

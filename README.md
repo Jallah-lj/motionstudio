@@ -6,7 +6,7 @@ management, undo/redo and local project persistence. Milestone 2 adds keyframe
 animation, image layers, copy/paste/duplicate and snapping. Milestone 3 adds
 optional accounts (Firebase Authentication) and cloud project sync (Cloud
 Firestore). Milestone 4 adds MP4, GIF and Lottie export and read-only share
-links. The document model is ready for a future Windows desktop build.
+links. Milestone 5 adds a Windows desktop app built from the same code.
 
 > Note: the editor is 2D (Konva.js is a 2D canvas library). 3D would need a
 > different rendering engine (e.g. Three.js) and is not part of Milestone 1.
@@ -17,8 +17,8 @@ links. The document model is ready for a future Windows desktop build.
 - **Canvas** (react-konva): create rectangles, circles/ellipses and text by clicking or dragging; select (Shift/Ctrl for multi-select), drag, resize and rotate with the Konva Transformer; delete; nudge with the arrow keys. The canvas resolution is configurable (default 1280×720) and scales to fit the window.
 - **Layers**: rename (double-click), delete, hide/show, lock/unlock, reorder (buttons or drag-and-drop), select from the list or the timeline.
 - **Properties**: X/Y, width/height, rotation, opacity, fill colour, visibility, lock, corner radius, and text content/size/style/alignment. With nothing selected you get the project settings: resolution, background, fps and duration.
-- **Accounts and cloud sync** (Milestone 3): sign up or sign in with Google, or with email and password (with password reset). The sign-in screen pairs an animated preview of the editor with the form: Sign in / Create account tabs, a show/hide password toggle, a Caps Lock warning, a password strength meter, email checks before anything is sent, and a "Continue without an account" option. When signed in, every autosave also goes to your account, so projects open on any device. The account menu shows sync status, asks you to verify your email, and has **Sync now**, **Sign out** and **Delete account**. If a project was also changed on another device, syncing pauses and you choose: keep both, keep this version, or use the other one. Projects can be deleted from the Projects menu. The project list marks cloud projects with a cloud icon. Signing in is optional: signed out, MotionStudio works exactly as before and saves in this browser.
-- **Persistence**: debounced autosave to `localStorage`, a manual save (Ctrl+S), restore after refresh, recent projects, and JSON import/export. All stored and imported data is validated with Zod.
+- **Accounts and cloud sync** (Milestone 3): sign up or sign in with Google, or with email and password (with password reset). The sign-in screen pairs an animated preview of the editor with the form: Sign in / Create account tabs, a show/hide password toggle, a Caps Lock warning, a password strength meter, email checks before anything is sent, and a "Continue without an account" option. When signed in, every autosave also goes to your account, so projects open on any device. The account menu shows sync status, asks you to verify your email, and has **Sync now**, **Sign out** and **Delete account**. If a project was also changed on another device, syncing pauses and you choose: keep both, keep this version, or use the other one. Projects can be deleted from the Projects menu. The project list marks cloud projects with a cloud icon. Signing in is optional: signed out, MotionStudio works exactly as before and saves on this device.
+- **Persistence**: debounced autosave to IndexedDB (projects up to 50 MB), a manual save (Ctrl+S), restore after refresh, recent projects, and JSON import/export. All stored and imported data is validated with Zod.
 - **Preview**: plays the timeline at the project fps with the editing overlays hidden and the canvas clipped to its bounds.
 - **Keyframe animation** (Milestone 2): click ◇ next to X, Y, W, H, rotation, opacity or fill to animate that property. Once a property is animated, editing it at the playhead (in the panel, by dragging, resizing or nudging on the canvas) adds or updates a keyframe at that frame. The timeline shows keyframes per layer (expand a layer for per-property tracks). Click a keyframe to select it and jump to it, Shift-click to add to the selection, drag to retime, press Delete to remove, and pick an easing (linear, ease in/out/in-out, hold). Removing a property's last keyframe keeps the value it had at the playhead.
 - **Image layers** (Milestone 2): import PNG, JPEG, WebP or GIF with the Image tool (`I`) or by dropping a file on the canvas. Images are decoded and re-encoded in the browser (at most 2048 px), so only clean bitmap data is stored. Images live in a project asset library shared by duplicated layers, and unused images are removed when their layers are deleted.
@@ -28,6 +28,7 @@ links. The document model is ready for a future Windows desktop build.
 - **Start screen**: blank landscape, square and portrait canvases, five animated templates (title reveal, logo intro, lower third, bouncing dots, quote post) and recent projects. It opens on the first visit and from **New** or the logo.
 - **Selecting and grouping**: drag a box on empty canvas to select several objects; group them with `Ctrl+G` so a click selects them together (double-click picks one). Objects rotate around their centre, or their corner if you choose it in the properties panel.
 - **Animation tools**: colour keyframes, a custom easing curve editor, onion skin (ghosts of nearby frames), and presets that start at the playhead (fade in/out, slide in, rise up, pop in, bounce, spin).
+- **Windows app** (Milestone 5): the same editor in its own window, with an installer. It opens and saves `.motionstudio` files directly, and `Ctrl+S` keeps writing the project's file once it has one.
 - **Phone layout**: below 700 px wide, the tools move under the canvas, the inspector becomes a bottom sheet, and New, Export and Share move into the Projects menu.
 - **Snapping** (Milestone 2): dragged objects snap to the canvas edges and centre and to other objects, with pink guides. Toggle it with the magnet button, or hold `Alt` while dragging to bypass it.
 
@@ -42,6 +43,7 @@ links. The document model is ready for a future Windows desktop build.
 | Delete selection | `Delete` / `Backspace` |
 | Undo / Redo | `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` |
 | Save | `Ctrl+S` |
+| New / Open file / Save file as (Windows app) | `Ctrl+N` / `Ctrl+O` / `Ctrl+Shift+S` |
 | Select all | `Ctrl+A` |
 | Group / Ungroup | `Ctrl+G` / `Ctrl+Shift+G` |
 | Nudge (1 px / 10 px) | Arrow keys / `Shift`+Arrow keys |
@@ -52,7 +54,7 @@ links. The document model is ready for a future Windows desktop build.
 
 ## Technology stack
 
-React 19 · TypeScript (strict) · Vite 8 · Konva + react-konva · Zustand · Zod · CSS Modules · Vitest · Playwright · Cloudflare Pages.
+React 19 · TypeScript (strict) · Vite 8 · Konva + react-konva · Zustand · Zod · CSS Modules · Vitest · Playwright · Cloudflare Pages · Electron (Windows app).
 
 ## Architecture
 
@@ -74,9 +76,10 @@ src/
   export/         Video export (main thread renders, encoder.worker.ts encodes GIF/MP4), Lottie exporter
   stores/         Zustand stores: project (document, layers, history), selection, canvas (viewport), editor (UI)
   services/
-    persistence/  ProjectRepository interface, localStorage implementation, synced (local + cloud) repository, autosave controller
+    persistence/  ProjectRepository interface, IndexedDB implementation (localStorage as fallback), synced (local + cloud) repository, autosave controller
     cloud/        CloudBackend interface, Firebase implementation (loaded on demand), config, auth/sync session
     project-session.ts  Startup restore, new/open/import/export, manual save
+    project-files.ts    Project files on disk; desktop.ts is the bridge to the Windows app
     clipboard.ts        In-app copy/cut/paste/duplicate
     image-import.ts     Image validation and safe re-encoding; image-placement.ts adds them to the canvas
   hooks/          Keyboard shortcuts, playback clock, selection pruning
@@ -85,6 +88,8 @@ src/
 tests/
   unit/           Vitest suites
   e2e/            Playwright suites
+  desktop/        Playwright suite that drives the Windows app
+desktop/          Electron shell with its own package.json: main process, preload bridge, installer settings
 ```
 
 Key decisions:
@@ -92,6 +97,8 @@ Key decisions:
 - **The engine is pure.** `src/engine` knows nothing about React, Konva or storage. Layer operations are immutable functions, so history and React rendering can rely on reference equality.
 - **Animation is separate from rendering.** The canvas draws `resolveLayerAtFrame(layer, frame)`. Keyframe editing (`engine/keyframe-operations.ts`) is pure functions. Edits go through `editLayers(patches, frame)`, which keyframes animated properties and changes the rest directly.
 - **Persistence sits behind an interface.** Stores and UI call `services/project-session.ts`, which talks to a `ProjectRepository`. `SyncedProjectRepository` wraps the local repository: it always saves to the browser first, then mirrors to the cloud when signed in. Cloud data is schema-validated exactly like local data.
+- **Old projects move to IndexedDB on their own.** On start, `open-repository.ts` copies projects left in `localStorage` by earlier versions, and deletes the originals only once the copies are committed. If that fails, nothing is removed and it is retried next time. When a page closes with unsaved changes, a last copy goes to `localStorage` (the only storage that can be written at that moment) and the next start picks it up.
+- **The desktop shell is thin.** `desktop/src/main.ts` serves the web build from a private `app://` address with the same security headers as the website. The page reaches the computer only through the few functions in `desktop/src/bridge.ts`, and never sees file paths.
 - **Conflicts are detected, never overwritten silently.** `sync-base-store.ts` remembers which cloud version this browser last saw. A save runs in a Firestore transaction and is refused if the cloud copy is a different version; `conflict-resolution.ts` applies the user's choice. When only one side changed, the newer copy is used without asking.
 - **The cloud provider sits behind `CloudBackend`.** `firebase-backend.ts` implements it with Firebase Auth and the Firestore Lite client. The Firebase SDK is loaded on demand (auth about 76 KB, Firestore about 154 KB on first sync), so local-only use stays light. Unit tests use an in-memory fake backend. Another provider could be added by implementing the same interface.
 - **Cloud data layout.** `users/{uid}/projects/{projectId}` holds the project name, `updatedAt` and a chunk count. `users/{uid}/projects/{projectId}/chunks/{n}` holds the serialized project split into 700 KB pieces, because Firestore documents are limited to 1 MiB and projects with images can be larger. All pieces are written in one atomic batch.
@@ -128,6 +135,7 @@ npm run lint       # ESLint
 npm run test       # Vitest unit tests
 npm run test:watch # Vitest in watch mode
 npm run test:e2e   # Playwright: builds, serves the production bundle with the production CSP, runs browser tests
+npm run test:desktop # Playwright: builds and drives the Windows app (see below)
 ```
 
 ## Building
@@ -136,6 +144,31 @@ npm run test:e2e   # Playwright: builds, serves the production bundle with the p
 npm run build      # type-check + production build into dist/
 npm run preview    # serve dist/ locally (with the same security headers as production)
 ```
+
+## Windows desktop app
+
+One-time setup. Electron lives in `desktop/` so that website builds never download it:
+
+```powershell
+npm --prefix desktop install
+```
+
+```powershell
+npm --prefix desktop exec install-electron
+```
+
+Then:
+
+```bash
+npm run desktop:start  # build and open the app
+npm run desktop:dist   # build the installer: desktop/release/MotionStudio-Setup-<version>.exe
+```
+
+- The installer is **not code-signed**, so Windows SmartScreen warns about an unknown publisher (**More info → Run anyway**). Removing the warning needs a paid code-signing certificate.
+- It installs for the current user, without administrator rights, and links `.motionstudio` files to the app. Uninstalling keeps your projects.
+- The app has its own storage, separate from the browser's. Sign in, or use project files, to move projects between them.
+- There are no automatic updates: install a newer version over the old one. The version number is in `desktop/package.json`.
+- After changing the logo, run `node desktop/make-icon.mjs`.
 
 ## Deployment (Cloudflare Pages)
 
@@ -196,8 +229,8 @@ If someone signs in with Google using the address of an existing password accoun
 
 ## Security notes
 
-- Imported and stored projects are parsed with `JSON.parse` and schema-validated. They are never evaluated, and unknown keys are stripped. Size limits apply: 5 MB for imports, 10 MB for stored data.
-- Malformed `localStorage` data never crashes startup. It is moved to a `motionstudio.v1.recovery.*` key and the user is told.
+- Imported and stored projects are parsed with `JSON.parse` and schema-validated. They are never evaluated, and unknown keys are stripped. Projects are limited to 50 MB.
+- Malformed stored data never crashes startup. It is moved to the `recovery` store in IndexedDB and the user is told.
 - All user text (layer names, text content, notifications) is rendered as React text or drawn on the canvas. The app has no `dangerouslySetInnerHTML`.
 - Colours and font families are validated with strict patterns so they can't smuggle CSS or URLs.
 - Images are accepted only as PNG, JPEG, WebP or GIF (never SVG). They are decoded with `createImageBitmap` and re-encoded on a canvas. Stored images must be base64 PNG/JPEG/WebP `data:` URLs that match their declared type, and every image layer must reference an existing asset.
@@ -206,6 +239,7 @@ If someone signs in with Google using the address of an existing password accoun
 - Google sign-in opens Google's own window and loads one script from `apis.google.com` and one frame from the project's `firebaseapp.com` domain, only when someone uses it. Passwords go directly to Firebase Authentication; MotionStudio never stores them.
 - Cloud copies are validated with the same Zod schema as local and imported data. A damaged cloud copy is ignored in favour of the local one.
 - Share links: anyone can **get** a share by its exact id, but nobody can list shares except their owner, and only the owner can create, change or delete one (checked against the share's `ownerUid`, including for its chunks). The viewer route only accepts 20–40 character alphanumeric ids, and shared data is schema-validated before it is drawn.
+- The Windows app runs the page sandboxed, with no Node.js access. Only the app's own page can call the bridge, files are limited to ones the user picked, the window can't leave the app, and web links open in the default browser.
 - Exports are produced entirely in the browser; no project data is sent anywhere to render video.
 
 ## Current limitations
@@ -214,7 +248,10 @@ If someone signs in with Google using the address of an existing password accoun
 - Text content can't be animated, and colour keyframes need a plain fill colour.
 - Snapping works when dragging a single object, not a multi-selection or while resizing.
 - The clipboard is in-app only, not shared with other apps. Groups can't be nested.
-- Signed out, projects live only in this browser's `localStorage` (about 5 MB). Images count against that limit, so a few large images can fill it. Use **Projects → Export** for backups.
+- Signed out, projects live only on this device, and clearing the browser's site data deletes them. Use **Projects → Export project file** for backups.
+- Browsers that block IndexedDB fall back to `localStorage` (about 5 MB); the app says so.
+- Projects over 9 MB save on the device but can't sync or be shared, because Firestore limits the size of one write.
+- The Windows app has no Google sign-in, because Google blocks it inside apps. Google users can set a password with **Forgot password?** and use that.
 - Conflicting versions are kept or replaced whole; there is no merging of individual layers.
 - If you delete a project while another device still has a copy of it, that device's next save can bring it back.
 - Cloud projects you open are also cached in the browser, and that copy stays after you sign out. On a shared computer, delete the projects from the Projects menu after signing out.
@@ -228,9 +265,10 @@ If someone signs in with Google using the address of an existing password accoun
 ## Roadmap
 
 - **Milestone 2: Animation** (done). Keyframe creation and editing, easing, image layers, copy/paste/duplicate, snapping.
-- **Milestone 2.5: Polish** (done, except storage). Centre rotation, grouping, box selection, colour keyframes, easing curves, onion skin, presets. Still open: assets in IndexedDB to lift the storage limit.
+- **Milestone 2.5: Polish** (done). Centre rotation, grouping, box selection, colour keyframes, easing curves, onion skin, presets. Projects in IndexedDB instead of `localStorage`.
 - **Milestone 3: Cloud** (done). Firebase email/password accounts, cloud project sync through Firestore, owner-only security rules.
 - **Milestone 3.5: Cloud polish** (done). Conflict detection, project and account deletion, email verification. Google sign-in.
 - **Milestone 4: Export and sharing** (done). MP4 (H.264) and GIF export in a worker, Lottie JSON export, read-only share links with owner revoke.
 - **Milestone 4.5: Export polish.** WebM, audio tracks, dithered GIFs, PNG sequence, share-link previews (thumbnails).
-- **Milestone 5: Desktop.** A Windows installer (Tauri or Electron) built from the same codebase, with native file access.
+- **Milestone 5: Desktop** (done). An Electron app for Windows with an installer and direct access to project files.
+- **Milestone 5.5: Desktop polish.** Code signing, automatic updates, Google sign-in through the default browser.

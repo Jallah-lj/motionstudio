@@ -1,3 +1,5 @@
+import { getDesktop } from '../desktop'
+
 /**
  * Firebase web configuration from Vite env vars (see .env.example).
  *
@@ -35,5 +37,14 @@ export function readFirebaseConfig(env: Record<string, string | undefined> = imp
     console.warn('Firebase configuration contains unexpected characters; cloud features are disabled.')
     return null
   }
-  return { apiKey, authDomain, projectId, appId, messagingSenderId: config.messagingSenderId, storageBucket: config.storageBucket, googleSignIn: env.VITE_GOOGLE_SIGN_IN === 'true' }
+  return {
+    apiKey,
+    authDomain,
+    projectId,
+    appId,
+    messagingSenderId: config.messagingSenderId,
+    storageBucket: config.storageBucket,
+    // Google and Firebase refuse sign-in windows inside desktop apps.
+    googleSignIn: env.VITE_GOOGLE_SIGN_IN === 'true' && !getDesktop(),
+  }
 }

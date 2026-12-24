@@ -4,7 +4,8 @@ import { resolveLayerAtFrame } from '../engine/animation'
 import type { LayerPatch } from '../engine/types'
 import { groupSelection, ungroupSelection } from '../services/grouping'
 import { copySelection, cutSelection, duplicateSelection, pasteClipboard } from '../services/clipboard'
-import { saveNow } from '../services/project-session'
+import { getDesktop } from '../services/desktop'
+import { openProjectFile, saveProject, saveProjectAs } from '../services/project-files'
 import { useCanvasStore } from '../stores/canvas-store'
 import { useEditorStore } from '../stores/editor-store'
 import { selectLayers, useProjectStore } from '../stores/project-store'
@@ -31,7 +32,13 @@ export function useKeyboardShortcuts(): void {
       // Save works everywhere, including inside fields.
       if (mod && key === 's') {
         event.preventDefault()
-        void saveNow()
+        void (event.shiftKey && getDesktop() ? saveProjectAs() : saveProject())
+        return
+      }
+      if (mod && getDesktop() && (key === 'o' || key === 'n')) {
+        event.preventDefault()
+        if (key === 'o') void openProjectFile()
+        else editor.setWelcomeOpen(true)
         return
       }
       if (isTypingTarget(event.target)) return

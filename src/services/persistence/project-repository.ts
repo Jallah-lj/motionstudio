@@ -3,11 +3,8 @@ import type { Project, ProjectSummary } from '../../engine/types'
 /**
  * Storage-agnostic contract for persisting projects.
  *
- * Milestone 1 ships a localStorage implementation. Milestone 3 can add a
- * Supabase-backed implementation (or a composite that caches locally and syncs
- * remotely) without touching stores or UI: they depend only on this interface.
- * Methods are async even though localStorage is synchronous, so a network
- * implementation is a drop-in replacement.
+ * Implementations: IndexedDB (default), localStorage (fallback) and a wrapper
+ * that also syncs to the cloud. Stores and UI depend only on this interface.
  */
 export type LoadResult =
   | { status: 'ok'; project: Project }
@@ -22,6 +19,8 @@ export interface ProjectRepository {
   save(project: Project): Promise<void>
   list(): Promise<ProjectSummary[]>
   remove(id: string): Promise<void>
+  /** Writes synchronously while the page is closing. Best effort; must not throw. */
+  saveOnExit?(project: Project): void
 }
 
 export class PersistenceError extends Error {

@@ -1,0 +1,68 @@
+{
+  "name": "motionstudio-desktop",
+  "productName": "MotionStudio",
+  "private": true,
+  "version": "0.1.0",
+  "description": "MotionStudio animation editor for Windows",
+  "author": "jallah-lj",
+  "type": "module",
+  "main": "out/main.js",
+  "scripts": {
+    "compile": "node ../node_modules/typescript/bin/tsc -p .",
+    "web": "npm --prefix .. run build",
+    "start": "npm run web && npm run compile && electron .",
+    "dist": "npm run web && npm run compile && electron-builder --win nsis --publish never"
+  },
+  "build": {
+    "appId": "dev.pages.motionstudio-9dz",
+    "productName": "MotionStudio",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "out/**/*",
+      "package.json",
+      {
+        "from": "../dist",
+        "to": "web"
+      }
+    ],
+    "fileAssociations": [
+      {
+        "ext": "motionstudio",
+        "name": "MotionStudio project",
+        "role": "Editor"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "MotionStudio-Setup-${version}.${ext}"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

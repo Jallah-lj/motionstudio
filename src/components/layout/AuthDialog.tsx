@@ -3,6 +3,7 @@ import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from '
 import { isGoogleSignInAvailable, sendPasswordReset, signIn, signInWithGoogle, signUp } from '../../services/cloud/cloud-session'
 import { useAuthStore } from '../../stores/auth-store'
 import { useEditorStore } from '../../stores/editor-store'
+import { getDesktop } from '../../services/desktop'
 import { Icons } from '../icons'
 import { MIN_PASSWORD, passwordStrength } from './password-strength'
 import styles from './AuthDialog.module.css'
@@ -342,7 +343,8 @@ function AuthDialogContent() {
             <button type="button" className={styles.guest} onClick={close} disabled={busy} data-testid="auth-guest">
               Continue without an account
             </button>
-            <p className={styles.note}>Without an account, projects are saved in this browser only.</p>
+            {getDesktop() && <p className={styles.note}>Signed up with Google? Use “Forgot password?” to set a password for this app.</p>}
+            <p className={styles.note}>Without an account, projects are saved on this device only.</p>
           </footer>
         </section>
       </div>

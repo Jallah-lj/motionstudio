@@ -54,10 +54,23 @@ export function createAutosave(repository: ProjectRepository, delayMs = DEFAULT_
     timer = setTimeout(() => void save(), delayMs)
   })
 
+  // Closing the page: start a normal save, then keep a synchronous copy in case it can't finish.
+  const hasUnsaved = () => useProjectStore.getState().revision !== savedRevision
+  const handleBeforeUnload = () => {
+    if (hasUnsaved()) void save()
+  }
+  const handlePageHide = () => {
+    if (hasUnsaved()) repository.saveOnExit?.(useProjectStore.getState().project)
+  }
+  window.addEventListener('beforeunload', handleBeforeUnload)
+  window.addEventListener('pagehide', handlePageHide)
+
   return {
     flush: (force) => save(force),
     dispose: () => {
       unsubscribe()
+      window.removeEventListener('beforeunload', handleBeforeUnload)
+      window.removeEventListener('pagehide', handlePageHide)
       if (timer) clearTimeout(timer)
       timer = null
     },

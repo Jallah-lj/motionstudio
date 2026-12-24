@@ -161,7 +161,7 @@ describe('project session (restoration after refresh)', () => {
     await initializeProjectSession(new LocalStorageProjectRepository(new MemoryStorage()), 10)
     const source = createProject({ name: 'Imported' })
     const good = new File([serializeProject(source)], 'scene.json', { type: 'application/json' })
-    expect(await importProjectFile(good)).toEqual({ ok: true })
+    expect(await importProjectFile(good)).toEqual({ ok: true, projectId: useProjectStore.getState().project.id, newerThanFile: false })
     expect(useProjectStore.getState().project.name).toBe('Imported')
     expect(useProjectStore.getState().project.id).not.toBe(source.id)
 

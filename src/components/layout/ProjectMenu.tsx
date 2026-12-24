@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { SummaryWithLocation } from '../../services/persistence/synced-repository'
 import { listProjects, openProject } from '../../services/project-session'
 import { useProjectStore } from '../../stores/project-store'
+import { getDesktop } from '../../services/desktop'
 import { Icons } from '../icons'
 import { IconButton } from '../ui/IconButton'
 import { DeleteProjectDialog } from './DeleteProjectDialog'
@@ -106,10 +107,10 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
           ))}
           <div className={styles.menuSeparator} />
           <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onImport)} data-testid="import-project">
-            Import project (.json)…
+            {getDesktop() ? 'Open project file…' : 'Import project file…'}
           </button>
           <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onExport)} data-testid="export-project">
-            Export project (.json)
+            {getDesktop() ? 'Save project file as…' : 'Export project file'}
           </button>
         </div>
       )}

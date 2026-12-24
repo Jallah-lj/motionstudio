@@ -56,6 +56,10 @@ export class SyncedProjectRepository implements ProjectRepository {
     await this.pushToCloud(project)
   }
 
+  saveOnExit(project: Project): void {
+    this.local.saveOnExit?.(project)
+  }
+
   /** Mirrors a project to the cloud. Never throws; returns whether it synced. */
   pushToCloud(project: Project): Promise<boolean> {
     return this.enqueue(async () => {

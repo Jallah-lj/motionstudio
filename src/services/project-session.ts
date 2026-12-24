@@ -152,7 +152,7 @@ export async function listProjects(): Promise<SummaryWithLocation[]> {
   return items.map((item) => ('location' in item ? (item as SummaryWithLocation) : { ...item, location: 'local' as const }))
 }
 
-export const MAX_IMPORT_BYTES = Math.min(MAX_SERIALIZED_BYTES, 5 * 1024 * 1024)
+export const MAX_IMPORT_BYTES = MAX_SERIALIZED_BYTES
 
 /**
  * Imports a project file chosen by the user. The file is read as text,
@@ -160,22 +160,38 @@ export const MAX_IMPORT_BYTES = Math.min(MAX_SERIALIZED_BYTES, 5 * 1024 * 1024)
  * The import becomes a new project (fresh id) so it can't overwrite another.
  */
 export async function importProjectFile(file: File): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (file.size > MAX_IMPORT_BYTES) return { ok: false, error: 'File is too large (max 5 MB).' }
-  const looksLikeJson = file.name.toLowerCase().endsWith('.json') || file.type === 'application/json'
-  if (!looksLikeJson) return { ok: false, error: 'Please choose a MotionStudio .json project file.' }
-  let text: string
+  if (file.size > MAX_IMPORT_BYTES) return { ok: false, error: `File is too large (max ${MAX_IMPORT_BYTES / 1024 / 1024} MB).` }
+  if (!/\.(json|motionstudio)$/i.test(file.name) && file.type !== 'application/json') {
+    return { ok: false, error: 'Please choose a MotionStudio project file (.json or .motionstudio).' }
+  }
   try {
-    text = await file.text()
+    return await importProjectText(await file.text())
   } catch {
     return { ok: false, error: 'The file could not be read.' }
   }
+}
+
+/** `newerThanFile`: the app's own copy had later edits, so that one was opened. */
+export type ImportResult = { ok: true; projectId: string; newerThanFile: boolean } | { ok: false; error: string }
+
+/**
+ * Opens project text from a file. `linkedId` is the project this file belongs
+ * to, if known: it is updated instead of duplicated, and if it has been edited
+ * since the file was written, the edited version opens.
+ */
+export async function importProjectText(text: string, linkedId: string | null = null): Promise<ImportResult> {
   const result = deserializeProject(text)
   if (!result.ok) return { ok: false, error: result.error }
   await autosave?.flush()
-  const imported: Project = { ...result.project, id: createId(), updatedAt: new Date().toISOString() }
-  openLoadedProject(imported, false)
+  const existing = linkedId ? await requireRepository().load(linkedId) : null
+  if (existing?.status === 'ok' && existing.project.updatedAt >= result.project.updatedAt) {
+    openLoadedProject(existing.project, true)
+    return { ok: true, projectId: existing.project.id, newerThanFile: existing.project.updatedAt > result.project.updatedAt }
+  }
+  const id = existing?.status === 'ok' ? existing.project.id : createId()
+  openLoadedProject({ ...result.project, id, updatedAt: new Date().toISOString() }, false)
   await autosave?.flush(true)
-  return { ok: true }
+  return { ok: true, projectId: id, newerThanFile: false }
 }
 
 /** Downloads the current project as a JSON file. */

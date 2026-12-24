@@ -37,6 +37,26 @@ export async function createObject(page: Page, tool: 'rectangle' | 'circle' | 't
   await clickCanvas(page, x, y)
 }
 
+/** Reads a value straight from the app's IndexedDB; `id` defaults to the last opened project. */
+export async function readStored(page: Page, store: 'projects' | 'recovery', id?: string): Promise<string | undefined> {
+  return page.evaluate(
+    async ({ store, id }) => {
+      const result = <T>(request: IDBRequest<T>) =>
+        new Promise<T>((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        })
+      const database = await result(indexedDB.open('motionstudio'))
+      const transaction = database.transaction([store, 'meta'])
+      const key = id ?? ((await result(transaction.objectStore('meta').get('last'))) as string)
+      const value = (await result(transaction.objectStore(store).get(key))) as string | undefined
+      database.close()
+      return value
+    },
+    { store, id },
+  )
+}
+
 export async function openEditor(page: Page): Promise<void> {
   await page.goto('/')
   await expect(page.getByTestId('editor')).toBeVisible()

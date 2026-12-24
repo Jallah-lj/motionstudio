@@ -13,8 +13,20 @@ function isQuotaError(error: unknown): boolean {
   )
 }
 
+export interface RawProjects {
+  projects: { id: string; raw: string; summary: ProjectSummary | null }[]
+  lastId: string | null
+}
+
+/** Summary taken from the project text itself, for projects missing from the index. */
+function readSummary(id: string, raw: string): ProjectSummary | null {
+  const result = deserializeProject(raw)
+  return result.ok ? { id, name: result.project.name, updatedAt: result.project.updatedAt } : null
+}
+
 /**
- * Persists projects in Web Storage. Layout:
+ * Persists projects in Web Storage. Used by earlier versions, and still the
+ * fallback where IndexedDB is blocked. Layout:
  *   <prefix>.project.<id>   serialized project JSON
  *   <prefix>.index          JSON array of ProjectSummary (validated on read)
  *   <prefix>.last           id of the last opened project
@@ -109,6 +121,43 @@ export class LocalStorageProjectRepository implements ProjectRepository {
   }
 
   async save(project: Project): Promise<void> {
+    this.writeProject(project)
+  }
+
+  saveOnExit(project: Project): void {
+    try {
+      this.writeProject(project)
+    } catch (error) {
+      console.warn('Could not keep a copy while closing', error)
+    }
+  }
+
+  /** Every stored project as unvalidated text, for moving it to another repository. */
+  exportRaw(): RawProjects {
+    const prefix = this.projectKey('')
+    const index = new Map(this.readIndex().map((entry) => [entry.id, entry]))
+    const projects: RawProjects['projects'] = []
+    for (let position = 0; position < this.storage.length; position += 1) {
+      const key = this.storage.key(position)
+      const raw = key?.startsWith(prefix) ? this.read(key) : null
+      if (!key || raw === null) continue
+      const id = key.slice(prefix.length)
+      projects.push({ id, raw, summary: index.get(id) ?? readSummary(id, raw) })
+    }
+    return { projects, lastId: this.read(this.lastKey) }
+  }
+
+  /** Deletes what `exportRaw` returned, except projects written again since. */
+  removeRaw({ projects }: RawProjects): void {
+    const moved = new Set(projects.filter(({ id, raw }) => this.read(this.projectKey(id)) === raw).map(({ id }) => id))
+    for (const id of moved) this.storage.removeItem(this.projectKey(id))
+    const rest = this.readIndex().filter((entry) => !moved.has(entry.id))
+    if (rest.length > 0) return this.writeIndex(rest)
+    this.storage.removeItem(this.indexKey)
+    this.storage.removeItem(this.lastKey)
+  }
+
+  private writeProject(project: Project): void {
     this.write(this.projectKey(project.id), serializeProject(project))
     const summary: ProjectSummary = { id: project.id, name: project.name, updatedAt: project.updatedAt }
     this.writeIndex([summary, ...this.readIndex().filter((entry) => entry.id !== project.id)])

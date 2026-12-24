@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { canvasScale, clickCanvas, createObject, dragCanvas, canvasPoint, numberValue, openEditor, setField } from './helpers'
+import { canvasPoint, canvasScale, clickCanvas, createObject, dragCanvas, numberValue, openEditor, readStored, setField } from './helpers'
 
 test.describe('editor shell', () => {
   test('renders the full desktop layout', async ({ page }) => {
@@ -206,10 +206,7 @@ test.describe('persistence', () => {
     await createObject(page, 'circle', 640, 360)
     await page.getByTestId('save-project').click()
     await expect(page.getByTestId('save-status')).toHaveText('Saved')
-    const stored = await page.evaluate(() => {
-      const id = localStorage.getItem('motionstudio.v1.last')
-      return id ? localStorage.getItem(`motionstudio.v1.project.${id}`) : null
-    })
+    const stored = await readStored(page, 'projects')
     expect(stored).toContain('Circle 1')
   })
 
@@ -223,7 +220,7 @@ test.describe('persistence', () => {
     await page.goto('/')
     await expect(page.getByTestId('notification')).toContainText('could not be read')
     await expect(page.getByTestId('layer-count')).toHaveText('0')
-    const recovery = await page.evaluate(() => localStorage.getItem('motionstudio.v1.recovery.broken'))
+    const recovery = await readStored(page, 'recovery', 'broken')
     expect(recovery).toContain('schemaVersion')
     // The editor remains fully usable.
     await createObject(page, 'rectangle', 300, 200)

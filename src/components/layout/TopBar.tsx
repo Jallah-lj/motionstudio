@@ -2,7 +2,9 @@ import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Icons } from '../icons'
 import { IconButton } from '../ui/IconButton'
-import { exportCurrentProject, importProjectFile, saveNow } from '../../services/project-session'
+import { getDesktop } from '../../services/desktop'
+import { openProjectFile, saveProject, saveProjectAs } from '../../services/project-files'
+import { importProjectFile } from '../../services/project-session'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectCanRedo, selectCanUndo, useProjectStore } from '../../stores/project-store'
 import type { SaveStatus } from '../../stores/project-store'
@@ -108,13 +110,13 @@ export function TopBar() {
           <Icons.File />
           <span className={styles.buttonLabel}>New</span>
         </button>
-        <button type="button" className={`${styles.textButton} ${styles.wideOnly}`} onClick={() => void saveNow()} data-testid="save-project" title="Save (Ctrl+S)">
+        <button type="button" className={`${styles.textButton} ${styles.wideOnly}`} onClick={() => void saveProject()} data-testid="save-project" title="Save (Ctrl+S)">
           <Icons.Save />
           <span className={styles.buttonLabel}>Save</span>
         </button>
         <ProjectMenu
-          onImport={() => fileInputRef.current?.click()}
-          onExport={exportCurrentProject}
+          onImport={() => (getDesktop() ? void openProjectFile() : fileInputRef.current?.click())}
+          onExport={() => void saveProjectAs()}
           onNew={() => setWelcomeOpen(true)}
           onExportAnimation={() => setDialog('export')}
           onShare={() => setDialog('share')}
@@ -122,7 +124,7 @@ export function TopBar() {
         <input
           ref={fileInputRef}
           type="file"
-          accept=".json,application/json"
+          accept=".json,.motionstudio,application/json"
           hidden
           onChange={(event) => void handleImport(event)}
           data-testid="import-input"

@@ -1,3 +1,4 @@
+import { getPublicOrigin } from '../desktop'
 import { useAuthStore } from '../../stores/auth-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
@@ -199,7 +200,7 @@ export async function syncNow(): Promise<boolean> {
 // ---- Share links ----
 
 export function shareUrl(shareId: string): string {
-  return `${window.location.origin}/share/${shareId}`
+  return `${getPublicOrigin()}/share/${shareId}`
 }
 
 export type ShareResult<T> = { ok: true; value: T } | { ok: false; error: string }

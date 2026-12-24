@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { createObject, openEditor, setField } from './helpers'
+import { createObject, openEditor, readStored, setField } from './helpers'
 
 /** A short animated scene: a rectangle moving right over 10 frames. */
 async function buildAnimation(page: Page): Promise<void> {
@@ -89,10 +89,7 @@ test.describe('share viewer', () => {
     await page.getByTestId('project-name').fill('Shared demo')
     await page.getByTestId('project-name').press('Enter')
     await expect(page.getByTestId('save-status')).toHaveText('Saved')
-    const serialized = await page.evaluate(() => {
-      const id = localStorage.getItem('motionstudio.v1.last')
-      return localStorage.getItem(`motionstudio.v1.project.${id}`)!
-    })
+    const serialized = (await readStored(page, 'projects'))!
     const shareId = 'MockedShare00000000000'
     await page.route('https://firestore.googleapis.com/**', async (route) => {
       const body = route.request().postDataJSON() as { documents?: string[] } | null

@@ -37,3 +37,7 @@ npm-debug.log*
 Thumbs.db
 *.suo
 *.sw?
+
+# Desktop build
+desktop/out
+desktop/release
