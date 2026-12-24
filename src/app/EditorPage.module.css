@@ -1,9 +1,15 @@
 .shell {
+  /* --inspector-width and --timeline-height are set while the user has their own sizes. */
+  --inspector-default: 300px;
+  --timeline-default: clamp(160px, 29vh, 300px);
+  /* Below 280px the number fields no longer show their values. The limits always leave room for the canvas, also with the library open. */
+  --inspector-column: clamp(280px, var(--inspector-width, var(--inspector-default)), max(280px, min(640px, 100vw - 624px)));
+  --timeline-row: clamp(110px, var(--timeline-height, var(--timeline-default)), max(110px, 100dvh - 232px));
   position: relative;
   display: grid;
   /* The library column collapses to nothing while it is closed. */
-  grid-template-columns: 52px auto minmax(0, 1fr) 300px;
-  grid-template-rows: 52px minmax(0, 1fr) clamp(160px, 29vh, 300px);
+  grid-template-columns: 52px auto minmax(0, 1fr) var(--inspector-column);
+  grid-template-rows: 52px minmax(0, 1fr) var(--timeline-row);
   grid-template-areas:
     'top top top top'
     'left library center right'
@@ -36,13 +42,14 @@
 }
 .bottom {
   grid-area: bottom;
+  position: relative;
   min-width: 0;
   min-height: 0;
 }
 
 @media (max-width: 1100px) {
   .shell {
-    grid-template-columns: 52px auto minmax(0, 1fr) 260px;
+    --inspector-default: 280px;
   }
 }
 
@@ -75,7 +82,9 @@
 @media (max-width: 700px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 52px minmax(0, 1fr) 50px clamp(130px, 22vh, 190px);
+    --timeline-default: clamp(130px, 22vh, 190px);
+    --timeline-row: clamp(110px, var(--timeline-height, var(--timeline-default)), max(110px, 100dvh - 282px));
+    grid-template-rows: 52px minmax(0, 1fr) 50px var(--timeline-row);
     grid-template-areas:
       'top'
       'center'
@@ -100,7 +109,8 @@
 
 @media (max-height: 600px) and (min-width: 701px) {
   .shell {
-    grid-template-rows: 44px minmax(0, 1fr) 130px;
+    --timeline-default: 130px;
+    grid-template-rows: 44px minmax(0, 1fr) var(--timeline-row);
   }
 }
 

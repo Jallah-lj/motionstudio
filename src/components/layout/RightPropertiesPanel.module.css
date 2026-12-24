@@ -1,8 +1,9 @@
 .sidebar {
+  position: relative;
   display: grid;
   /* Long names are shortened instead of widening the panel. */
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1.6fr) minmax(140px, 1fr);
+  grid-template-rows: clamp(100px, var(--properties-share, 61.5%), max(100px, 100% - 140px)) minmax(0, 1fr);
   height: 100%;
   min-height: 0;
   background: var(--color-panel);
@@ -16,7 +17,11 @@
   min-height: 0;
 }
 
-.properties > *,
+.properties {
+  position: relative;
+}
+
+.properties > :first-child,
 .layers > * {
   flex: 1;
 }
@@ -28,13 +33,17 @@
     right: 0;
     bottom: 0;
     z-index: 20;
-    width: min(300px, 90vw);
+    width: clamp(280px, var(--inspector-width, 300px), 90vw);
     box-shadow: var(--shadow-float);
     transform: translateX(100%);
     transition: transform 160ms ease;
   }
   .sidebar[data-open] {
     transform: none;
+  }
+  /* While the panel is closed its edge must not be draggable at the side of the screen. */
+  .sidebar:not([data-open]) > :last-child {
+    display: none;
   }
 }
 
@@ -54,5 +63,9 @@
   .sidebar[data-open] {
     visibility: visible;
     transition: transform 200ms ease;
+  }
+  /* The sheet always fills the width. */
+  .sidebar[data-open] > :last-child {
+    display: none;
   }
 }

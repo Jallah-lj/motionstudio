@@ -1,0 +1,58 @@
+/* A wide, invisible target with a thin gold line that shows on hover. */
+.handle {
+  --reach: 5px;
+  position: absolute;
+  z-index: 6;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+}
+
+.handle::after {
+  content: '';
+  position: absolute;
+  background: var(--color-accent);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.handle:hover::after,
+.handle:focus-visible::after,
+.handle[data-dragging]::after {
+  opacity: 1;
+}
+
+.handle[data-edge='left'] {
+  top: 0;
+  bottom: 0;
+  left: calc(var(--reach) * -1);
+  width: calc(var(--reach) * 2);
+  cursor: col-resize;
+}
+.handle[data-edge='left']::after {
+  inset: 0 calc(var(--reach) - 1px);
+}
+
+.handle[data-edge='top'],
+.handle[data-edge='bottom'] {
+  right: 0;
+  left: 0;
+  height: calc(var(--reach) * 2);
+  cursor: row-resize;
+}
+.handle[data-edge='top'] {
+  top: calc(var(--reach) * -1);
+}
+.handle[data-edge='bottom'] {
+  bottom: calc(var(--reach) * -1);
+}
+.handle[data-edge='top']::after,
+.handle[data-edge='bottom']::after {
+  inset: calc(var(--reach) - 1px) 0;
+}
+
+@media (pointer: coarse) {
+  .handle {
+    --reach: 9px;
+  }
+}

@@ -1,0 +1,92 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { createObject } from './helpers'
+
+const HANDLES = { width: 'resize-inspectorWidth', height: 'resize-timelineHeight', split: 'resize-propertiesShare' }
+
+/** Size of the panel a handle belongs to. */
+const panel = async (page: Page, id: string) => (await page.getByTestId(id).locator('..').boundingBox())!
+
+async function drag(page: Page, id: string, dx: number, dy: number) {
+  const box = (await page.getByTestId(id).boundingBox())!
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 3 })
+  await page.mouse.move(x + dx, y + dy, { steps: 3 })
+  await page.mouse.up()
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/editor')
+  await page.getByTestId('template-blank').click()
+})
+
+test('panels follow the drag, keep their size after a reload, and reset', async ({ page }) => {
+  const before = { width: (await panel(page, HANDLES.width)).width, height: (await panel(page, HANDLES.height)).height, split: (await panel(page, HANDLES.split)).height }
+  expect(before.width).toBe(300)
+  await drag(page, HANDLES.width, -120, 0)
+  await drag(page, HANDLES.height, 0, -100)
+  const taller = (await panel(page, HANDLES.split)).height
+  await drag(page, HANDLES.split, 0, -80)
+
+  const check = async () => {
+    expect((await panel(page, HANDLES.width)).width).toBeCloseTo(before.width + 120, 0)
+    expect((await panel(page, HANDLES.height)).height).toBeCloseTo(before.height + 100, 0)
+    expect((await panel(page, HANDLES.split)).height).toBeCloseTo(taller - 80, 0)
+  }
+  await check()
+  await page.reload()
+  await page.getByTestId('project-name').waitFor()
+  await check()
+
+  for (const id of Object.values(HANDLES)) await page.getByTestId(id).dblclick()
+  expect((await panel(page, HANDLES.width)).width).toBe(before.width)
+  expect((await panel(page, HANDLES.height)).height).toBeCloseTo(before.height, 0)
+  expect((await panel(page, HANDLES.split)).height).toBeCloseTo(before.split, 0)
+})
+
+test('dragging too far stops at a limit and leaves room for the canvas', async ({ page }) => {
+  await page.keyboard.press('l')
+  await drag(page, HANDLES.width, -1300, 0)
+  await drag(page, HANDLES.height, 0, -800)
+  const canvas = (await page.getByTestId('canvas-container').boundingBox())!
+  expect(canvas.width).toBeGreaterThan(250)
+  expect(canvas.height).toBeGreaterThan(150)
+  const widest = (await panel(page, HANDLES.width)).width
+  // The next drag responds at once instead of first undoing the overshoot.
+  await drag(page, HANDLES.width, 50, 0)
+  expect((await panel(page, HANDLES.width)).width).toBeCloseTo(widest - 50, 0)
+  await drag(page, HANDLES.width, 1000, 0)
+  await drag(page, HANDLES.height, 0, 800)
+  expect((await panel(page, HANDLES.width)).width).toBe(280)
+  expect((await panel(page, HANDLES.height)).height).toBe(110)
+  // A smaller window keeps every panel on screen.
+  await page.setViewportSize({ width: 920, height: 620 })
+  expect((await page.getByTestId('canvas-container').boundingBox())!.width).toBeGreaterThan(250)
+})
+
+test('arrow keys resize without moving the selected layer', async ({ page }) => {
+  await createObject(page, 'rectangle', 400, 300)
+  const x = await page.getByTestId('prop-x').inputValue()
+  const { width } = await panel(page, HANDLES.width)
+  await page.getByTestId(HANDLES.width).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(async () => (await panel(page, HANDLES.width)).width).toBe(width + 16)
+  await page.keyboard.press('Home')
+  await expect.poll(async () => (await panel(page, HANDLES.width)).width).toBe(width)
+  await expect(page.getByTestId('prop-x')).toHaveValue(x)
+})
+
+test('on a phone the timeline can be resized and the sheet keeps the full width', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  // A phone starts with the inspector closed.
+  await page.reload()
+  await page.getByTestId('project-name').waitFor()
+  await expect(page.getByRole('complementary', { name: 'Inspector' })).toBeHidden()
+  const { height } = await panel(page, HANDLES.height)
+  await drag(page, HANDLES.height, 0, -90)
+  expect((await panel(page, HANDLES.height)).height).toBeCloseTo(height + 90, 0)
+  await expect(page.getByTestId(HANDLES.width)).toBeHidden()
+})
