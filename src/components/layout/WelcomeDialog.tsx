@@ -128,7 +128,7 @@ function Welcome() {
             Download for Windows
           </a>
           <p>
-            The same editor as an app, version {WINDOWS_INSTALLER.version} (122 MB). Windows warns about an unknown publisher because the installer isn’t signed yet: choose <b>More info</b>, then <b>Run anyway</b>.
+            The same editor as an app, version {WINDOWS_INSTALLER.version} (125 MB). Windows warns about an unknown publisher because the installer isn’t signed yet: choose <b>More info</b>, then <b>Run anyway</b>.
           </p>
         </aside>
       )}

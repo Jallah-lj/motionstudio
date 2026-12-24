@@ -19,7 +19,7 @@ export function getPublicOrigin(): string {
 }
 
 /** Published installer. Update after each GitHub release (the version in desktop/package.json). */
-const RELEASED_VERSION = '0.3.0'
+const RELEASED_VERSION = '0.4.0'
 
 export const WINDOWS_INSTALLER = {
   version: RELEASED_VERSION,
