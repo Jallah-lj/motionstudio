@@ -23,6 +23,17 @@ export const DEFAULT_SIZES: Record<ShapeLayerType, { width: number; height: numb
   text: { width: 360, height: 60 },
 }
 
+/** Values that leave a layer looking plain and on screen for the whole scene. */
+export const DEFAULT_LAYER_EFFECTS = {
+  scale: 1,
+  reveal: 1,
+  strokeColor: '#000000',
+  strokeWidth: 0,
+  shadow: null,
+  inFrame: 0,
+  outFrame: null,
+} as const
+
 export interface CreateProjectOptions {
   name?: string
   width?: number
@@ -34,7 +45,7 @@ export interface CreateProjectOptions {
 }
 
 export function createScene(name = 'Scene 1', durationFrames: number = DEFAULT_PROJECT_SETTINGS.durationFrames, background: string = DEFAULT_PROJECT_SETTINGS.background): Scene {
-  return { id: createId(), name, durationFrames, background, layers: [] }
+  return { id: createId(), name, durationFrames, background, layers: [], audio: [] }
 }
 
 export function createProject(options: CreateProjectOptions = {}): Project {
@@ -52,6 +63,7 @@ export function createProject(options: CreateProjectOptions = {}): Project {
       createScene('Scene 1', options.durationFrames ?? DEFAULT_PROJECT_SETTINGS.durationFrames, options.background ?? DEFAULT_PROJECT_SETTINGS.background),
     ],
     assets: [],
+    audioAssets: [],
   }
 }
 
@@ -104,6 +116,7 @@ function baseLayerFields(options: CreateLayerOptions) {
     visible: true,
     locked: false,
     zIndex: 0,
+    ...DEFAULT_LAYER_EFFECTS,
     animation: { tracks: {} },
   }
 }

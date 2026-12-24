@@ -6,9 +6,11 @@ import { IconButton } from '../../components/ui/IconButton'
 import { NumberField } from '../../components/ui/NumberField'
 import { resolveLayerAtFrame } from '../../engine/animation'
 import { isPropertyAnimated, keyframeAtFrame } from '../../engine/keyframe-operations'
-import { PRESETS, presetSupports } from '../../engine/presets'
+import { PRESET_GROUPS, PRESETS, presetSupports } from '../../engine/presets'
 import { layerTypeLabel } from '../../engine/layer-operations'
+import { TEXT_STYLES } from '../../engine/text-styles'
 import { LIMITS } from '../../engine/types'
+import { AudioProperties } from './AudioProperties'
 import type { AnimatableProperty, Layer, LayerPatch, TextLayer } from '../../engine/types'
 import { duplicateSelection } from '../../services/clipboard'
 import { groupSelection, ungroupSelection } from '../../services/grouping'
@@ -21,6 +23,8 @@ import styles from './PropertiesPanel.module.css'
 export function PropertiesPanel() {
   const layers = useProjectStore(selectLayers)
   const selectedIds = useSelectionStore((state) => state.selectedIds)
+  const selectedAudioId = useSelectionStore((state) => state.selectedAudioId)
+  const audioClip = useProjectStore(selectActiveScene).audio.find((clip) => clip.id === selectedAudioId)
   const selected = selectedIds
     .map((id) => layers.find((layer) => layer.id === id))
     .filter((layer): layer is Layer => layer !== undefined)
@@ -32,7 +36,7 @@ export function PropertiesPanel() {
         {selected.length === 1 && <span className={styles.badge}>{layerTypeLabel(selected[0].type)}</span>}
       </header>
       <div className={styles.body}>
-        {selected.length === 0 && <ProjectSettings />}
+        {selected.length === 0 && (audioClip ? <AudioProperties key={audioClip.id} clip={audioClip} /> : <ProjectSettings />)}
         {selected.length === 1 && <LayerProperties key={selected[0].id} layer={selected[0]} />}
         {selected.length > 1 && <MultiSelection layers={selected} />}
       </div>
@@ -110,6 +114,19 @@ function LayerProperties({ layer }: { layer: Layer }) {
             <span />
           )}
         </Row>
+        <Row label="Scale">
+          <NumberField
+            label="S"
+            value={shown.scale * 100}
+            suffix="%"
+            min={LIMITS.minScale * 100}
+            max={LIMITS.maxScale * 100}
+            onCommit={(percent) => update({ scale: percent / 100 })}
+            testId="prop-scale"
+            keyframe={keyframe('scale')}
+          />
+          <span />
+        </Row>
         <Row label="Rotates">
           <div className={styles.segmented} role="radiogroup" aria-label="Rotation point">
             {(['center', 'topLeft'] as const).map((pivot) => (
@@ -174,6 +191,8 @@ function LayerProperties({ layer }: { layer: Layer }) {
 
       {layer.type === 'text' && <TextProperties layer={layer} onUpdate={update} />}
 
+      <EffectProperties layer={layer} onUpdate={update} />
+
       <PresetPicker layers={[layer]} />
 
       <div className={styles.group}>
@@ -207,8 +226,11 @@ function PresetPicker({ layers }: { layers: Layer[] }) {
   return (
     <div className={styles.group}>
       <h3 className={styles.groupTitle}>Animate from playhead</h3>
+      {PRESET_GROUPS.map((group) => (
+      <div key={group.id} className={styles.presetGroup}>
+      <span className={styles.rowLabel}>{group.label}</span>
       <div className={styles.presets}>
-        {PRESETS.map((preset) => (
+        {PRESETS.filter((preset) => preset.group === group.id).map((preset) => (
           <button
             key={preset.id}
             type="button"
@@ -221,6 +243,51 @@ function PresetPicker({ layers }: { layers: Layer[] }) {
           </button>
         ))}
       </div>
+      </div>
+      ))}
+    </div>
+  )
+}
+
+/** Outline and shadow, for every kind of layer. */
+function EffectProperties({ layer, onUpdate }: { layer: Layer; onUpdate: (patch: LayerPatch, coalesceKey?: string) => void }) {
+  const { shadow } = layer
+  return (
+    <div className={styles.group}>
+      <h3 className={styles.groupTitle}>Effects</h3>
+      <Row label="Outline">
+        <NumberField label="px" value={layer.strokeWidth} min={0} max={LIMITS.maxStrokeWidth} onCommit={(strokeWidth) => onUpdate({ strokeWidth })} testId="prop-stroke-width" />
+        <ColorField
+          label="Outline colour"
+          value={layer.strokeColor}
+          // Picking a colour for an outline that isn't there yet should show one.
+          onCommit={(strokeColor) => onUpdate({ strokeColor, ...(layer.strokeWidth === 0 ? { strokeWidth: 4 } : {}) }, `stroke-${layer.id}`)}
+          testId="prop-stroke-color"
+        />
+      </Row>
+      <Row label="Shadow">
+        <label className={styles.toggle}>
+          <input
+            type="checkbox"
+            checked={shadow !== null}
+            onChange={(event) => onUpdate({ shadow: event.target.checked ? { color: '#000000', blur: 12, offsetX: 0, offsetY: 4 } : null })}
+            data-testid="prop-shadow"
+          />
+          Shadow or glow
+        </label>
+      </Row>
+      {shadow && (
+        <>
+          <Row label="Blur">
+            <NumberField label="px" value={shadow.blur} min={0} max={LIMITS.maxShadowBlur} onCommit={(blur) => onUpdate({ shadow: { ...shadow, blur } })} testId="prop-shadow-blur" />
+            <ColorField label="Shadow colour" value={shadow.color} onCommit={(color) => onUpdate({ shadow: { ...shadow, color } }, `shadow-${layer.id}`)} testId="prop-shadow-color" />
+          </Row>
+          <Row label="Offset">
+            <NumberField label="X" value={shadow.offsetX} min={-LIMITS.maxShadowOffset} max={LIMITS.maxShadowOffset} onCommit={(offsetX) => onUpdate({ shadow: { ...shadow, offsetX } })} />
+            <NumberField label="Y" value={shadow.offsetY} min={-LIMITS.maxShadowOffset} max={LIMITS.maxShadowOffset} onCommit={(offsetY) => onUpdate({ shadow: { ...shadow, offsetY } })} />
+          </Row>
+        </>
+      )}
     </div>
   )
 }
@@ -269,6 +336,27 @@ function TextProperties({ layer, onUpdate }: { layer: TextLayer; onUpdate: (patc
           <option value="bold">Bold</option>
           <option value="italic">Italic</option>
           <option value="italic bold">Bold italic</option>
+        </select>
+      </Row>
+      <Row label="Style">
+        <select
+          className={styles.select}
+          value=""
+          aria-label="Text style"
+          data-testid="text-style"
+          onChange={(event) => {
+            const style = TEXT_STYLES.find((candidate) => candidate.id === event.target.value)
+            if (style) onUpdate(style.patch)
+          }}
+        >
+          <option value="" disabled>
+            Apply a style…
+          </option>
+          {TEXT_STYLES.map((style) => (
+            <option key={style.id} value={style.id}>
+              {style.label}
+            </option>
+          ))}
         </select>
       </Row>
       <Row label="Align">

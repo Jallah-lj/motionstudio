@@ -211,3 +211,12 @@
 .preset:disabled {
   opacity: 0.4;
 }
+
+.presetGroup {
+  display: grid;
+  gap: 6px;
+}
+
+.presetGroup + .presetGroup {
+  margin-top: 10px;
+}

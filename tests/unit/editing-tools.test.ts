@@ -185,13 +185,13 @@ describe('custom easing', () => {
 })
 
 describe('presets', () => {
-  it.each(PRESETS.map((preset) => preset.id))('%s ends or starts on the current look and stays in the scene', (id) => {
-    const layer = rect()
+  it.each(PRESETS.map((preset) => [preset.id, preset.group] as const))('%s ends or starts on the current look and stays in the scene', (id, group) => {
+    const layer = id === 'typewriter' ? createLayer('text', { name: 'T', x: 5, y: 5 }) : rect()
     const result = applyPreset(layer, id, context)
     const frames = Object.values(result.animation.tracks).flatMap((track) => track.map((key) => key.frame))
     expect(frames.length).toBeGreaterThan(1)
     expect(Math.min(...frames)).toBe(10)
-    const settled = { ...resolveLayerAtFrame(result, id === 'fadeOut' ? 10 : Math.max(...frames)), animation: layer.animation }
+    const settled = { ...resolveLayerAtFrame(result, group === 'out' ? 10 : Math.max(...frames)), animation: layer.animation }
     expect(settled).toEqual(id === 'spin' ? { ...layer, rotation: 360 } : layer)
   })
 

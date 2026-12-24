@@ -1,5 +1,5 @@
 import { pivotOffset } from '../engine/geometry'
-import type { Layer } from '../engine/types'
+import type { Layer, TextLayer } from '../engine/types'
 
 /**
  * Konva geometry for a layer, shared by the editor canvas and the offline
@@ -34,10 +34,40 @@ export function baseAttrs(layer: Layer) {
     offsetX: pivot.x,
     offsetY: pivot.y,
     rotation: layer.rotation,
+    scaleX: layer.scale,
+    scaleY: layer.scale,
     opacity: layer.opacity,
     visible: layer.visible,
     fill: layer.type === 'image' ? undefined : layer.fill,
+    ...effectAttrs(layer),
   }
+}
+
+/** Outline and shadow. Every key is always present so turning an effect off clears the old value. */
+function effectAttrs(layer: Layer) {
+  const hasStroke = layer.strokeWidth > 0
+  return {
+    stroke: hasStroke ? layer.strokeColor : undefined,
+    // The outline sits half inside the shape; text is filled last, so double it there to keep the visible width.
+    strokeWidth: layer.type === 'text' ? layer.strokeWidth * 2 : layer.strokeWidth,
+    strokeEnabled: hasStroke,
+    fillAfterStrokeEnabled: layer.type === 'text',
+    lineJoin: 'round' as const,
+    // Fill and outline must be composed first, or fading shows the overlap and the shadow falls on the outline.
+    perfectDrawEnabled: hasStroke,
+    shadowEnabled: layer.shadow !== null,
+    shadowColor: layer.shadow?.color,
+    shadowBlur: layer.shadow?.blur ?? 0,
+    shadowOffsetX: layer.shadow?.offsetX ?? 0,
+    shadowOffsetY: layer.shadow?.offsetY ?? 0,
+  }
+}
+
+/** The part of a text layer typed out so far. Counts whole characters, so emoji are never cut in half. */
+export function revealedText(layer: Pick<TextLayer, 'text' | 'reveal'>): string {
+  if (layer.reveal >= 1) return layer.text
+  const characters = [...layer.text]
+  return characters.slice(0, Math.floor(characters.length * layer.reveal + 1e-6)).join('')
 }
 
 /** The layer's rotated bounding box as a Konva rect (selection and hover outlines). */
@@ -51,6 +81,9 @@ export function boxAttrs(layer: Layer) {
     width: layer.width,
     height: layer.height,
     rotation: layer.rotation,
+    scaleX: layer.scale,
+    scaleY: layer.scale,
+    strokeScaleEnabled: false,
   }
 }
 
@@ -69,7 +102,7 @@ export function geometryAttrs(layer: Layer, imageReady: boolean): Record<string,
     case 'text':
       return {
         width: layer.width,
-        text: layer.text,
+        text: revealedText(layer),
         fontSize: layer.fontSize,
         fontFamily: layer.fontFamily,
         fontStyle: layer.fontStyle,

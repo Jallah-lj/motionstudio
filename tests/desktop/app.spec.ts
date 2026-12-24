@@ -106,6 +106,24 @@ test('exports an MP4 with the built-in encoder', async ({ launch }, testInfo) =>
   await expect.poll(async () => (await readFile(target).catch(() => Buffer.alloc(0))).subarray(4, 8).toString(), { timeout: 40_000 }).toBe('ftyp')
 })
 
+test('offers a downloaded update and restarts only after confirming', async ({ launch }) => {
+  const { app, page } = await launch()
+  await page.getByTestId('template-blank').click()
+  await expect(page.getByTestId('restart-to-update')).toHaveCount(0)
+  // Stand in for the updater, which only runs in an installed app.
+  await app.evaluate(({ ipcMain, BrowserWindow }) => {
+    ipcMain.removeHandler('update:ready')
+    ipcMain.handle('update:ready', () => '9.9.9')
+    BrowserWindow.getAllWindows()[0].webContents.send('app:command', 'updateReady')
+  })
+  await expect(page.getByTestId('restart-to-update')).toHaveAttribute('title', /MotionStudio 9\.9\.9/)
+  const asked = app.evaluate(({ ipcMain }) => new Promise<boolean>((done) => ipcMain.once('update:restart', () => done(true))))
+  await page.getByTestId('restart-to-update').click()
+  await expect(page.getByTestId('update-dialog')).toContainText('reopens by itself')
+  await page.getByTestId('confirm-update').click()
+  expect(await asked).toBe(true)
+})
+
 test('keeps the page isolated from the computer', async ({ launch }) => {
   const { app, page } = await launch()
   await expect(page.getByTestId('download-windows')).toHaveCount(0)

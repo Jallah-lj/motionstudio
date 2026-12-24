@@ -1,6 +1,7 @@
 import { keyframeValueOf, resolveLayerAtFrame, sampleTrack } from '../engine/animation'
 import { sortByZIndex } from '../engine/layer-operations'
 import { DEFAULT_BEZIER } from '../engine/types'
+import { revealedText } from '../render/layer-shapes'
 import type { BezierCurve } from '../utils/bezier'
 import { numberToColor } from '../utils/color'
 import type { AnimatableProperty, EasingName, ImageAsset, Keyframe, Layer, Project, Scene, TextLayer } from '../engine/types'
@@ -82,34 +83,36 @@ function oneDimensional(layer: Layer, property: AnimatableProperty, map: (value:
 }
 
 /**
- * Keyframes for a value derived from two properties together (box size, image
+ * Keyframes for a value derived from several properties together (box size, image
  * scale, pivot position). Exact keys when the tracks line up; otherwise baked.
  */
-function jointKeys(layer: Layer, first: AnimatableProperty, second: AnimatableProperty, map: (first: number, second: number) => Vec): KeySpec[] | null {
-  const a = trackOf(layer, first)
-  const b = trackOf(layer, second)
-  if (!a && !b) return null
+function jointKeys(layer: Layer, properties: readonly AnimatableProperty[], map: (...values: number[]) => Vec): KeySpec[] | null {
+  const tracks = properties.map((property) => trackOf(layer, property))
+  const present = tracks.filter((track) => track !== null)
+  if (present.length === 0) return null
   const valueAt = (property: AnimatableProperty, track: readonly Keyframe[] | null, frame: number) => {
     const value = sampleTrack(track ?? undefined, frame) ?? keyframeValueOf(layer, property)
     return property === 'width' || property === 'height' ? Math.max(1, value) : value
   }
-  const at = (frame: number) => map(valueAt(first, a, frame), valueAt(second, b, frame))
+  const at = (frame: number) => map(...properties.map((property, index) => valueAt(property, tracks[index], frame)))
   const exact = (track: readonly Keyframe[]) =>
     track.map((key) => ({ frame: key.frame, value: at(key.frame), easing: key.easing, bezier: key.bezier }))
-  if (!a || !b) return exact((a ?? b)!)
-  const aligned =
-    a.length === b.length &&
-    a.every((key, index) => key.frame === b[index].frame && key.easing === b[index].easing && String(key.bezier) === String(b[index].bezier))
+  const [a, ...others] = present
+  const aligned = others.every(
+    (b) =>
+      a.length === b.length &&
+      a.every((key, index) => key.frame === b[index].frame && key.easing === b[index].easing && String(key.bezier) === String(b[index].bezier)),
+  )
   if (aligned) return exact(a)
-  const start = Math.min(a[0].frame, b[0].frame)
-  const end = Math.max(a[a.length - 1].frame, b[b.length - 1].frame)
+  const start = Math.min(...present.map((track) => track[0].frame))
+  const end = Math.max(...present.map((track) => track[track.length - 1].frame))
   const baked: KeySpec[] = []
   for (let frame = start; frame <= end; frame += 1) baked.push({ frame, value: at(frame), easing: 'linear' })
   return baked
 }
 
 function sizeKeys(layer: Layer, map: (width: number, height: number) => Vec): KeySpec[] | null {
-  return jointKeys(layer, 'width', 'height', map)
+  return jointKeys(layer, ['width', 'height'], map)
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -119,9 +122,9 @@ function hexToRgb(hex: string): [number, number, number] {
   return [((number >> 16) & 255) / 255, ((number >> 8) & 255) / 255, (number & 255) / 255].map(round) as [number, number, number]
 }
 
-/** Layers that never rotate can keep a corner anchor, which keeps their keyframes simple. */
+/** Layers that never rotate or scale can keep a corner anchor, which keeps their keyframes simple. */
 function rotatesAroundCentre(layer: Layer): boolean {
-  return layer.pivot === 'center' && (layer.rotation !== 0 || trackOf(layer, 'rotation') !== null)
+  return layer.pivot === 'center' && (layer.rotation !== 0 || layer.scale !== 1 || trackOf(layer, 'rotation') !== null || trackOf(layer, 'scale') !== null)
 }
 
 /** `anchorSize` is the unscaled content size when it differs from the box (images). */
@@ -135,14 +138,14 @@ function transform(layer: Layer, extra: Record<string, unknown> = {}, anchorSize
       : lottieProperty(sizeKeys(layer, half), half(layer.width, layer.height))
   const centreOf = (position: 'x' | 'y', size: 'width' | 'height') => {
     const map = (value: number, length: number) => [value + length / 2]
-    return lottieProperty(jointKeys(layer, position, size, map), map(layer[position], layer[size]))
+    return lottieProperty(jointKeys(layer, [position, size], map), map(layer[position], layer[size]))
   }
   return {
     a: anchor,
     p: centred
       ? { s: true, x: centreOf('x', 'width'), y: centreOf('y', 'height') }
       : { s: true, x: oneDimensional(layer, 'x'), y: oneDimensional(layer, 'y') },
-    s: { a: 0, k: [100, 100, 100] },
+    s: lottieProperty(jointKeys(layer, ['scale'], (scale) => [scale * 100, scale * 100, 100]), [layer.scale * 100, layer.scale * 100, 100]),
     r: oneDimensional(layer, 'rotation'),
     o: oneDimensional(layer, 'opacity', (value) => Math.min(100, Math.max(0, value * 100))),
     ...extra,
@@ -156,7 +159,7 @@ function fillColor(layer: Layer) {
 }
 
 function baseLayer(layer: Layer, index: number, scene: Scene) {
-  return { ddd: 0, ind: index, nm: layer.name, sr: 1, ao: 0, ip: 0, op: scene.durationFrames, st: 0, bm: 0, ...(layer.visible ? {} : { hd: true }) }
+  return { ddd: 0, ind: index, nm: layer.name, sr: 1, ao: 0, ip: layer.inFrame, op: Math.max(layer.inFrame + 1, layer.outFrame ?? scene.durationFrames), st: 0, bm: 0, ...(layer.visible ? {} : { hd: true }) }
 }
 
 function shapeLayer(layer: Extract<Layer, { type: 'rectangle' | 'circle' }>, index: number, scene: Scene) {
@@ -176,6 +179,9 @@ function shapeLayer(layer: Extract<Layer, { type: 'rectangle' | 'circle' }>, ind
         nm: layer.name,
         it: [
           geometry,
+          ...(layer.strokeWidth > 0
+            ? [{ ty: 'st', nm: 'Outline', c: { a: 0, k: [...hexToRgb(layer.strokeColor), 1] }, o: { a: 0, k: 100 }, w: { a: 0, k: layer.strokeWidth }, lc: 2, lj: 2 }]
+            : []),
           { ty: 'fl', nm: 'Fill', c: fillColor(layer), o: { a: 0, k: 100 }, r: 1 },
           { ty: 'tr', p: { a: 0, k: [0, 0] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 }, o: { a: 0, k: 100 } },
         ],
@@ -185,12 +191,12 @@ function shapeLayer(layer: Extract<Layer, { type: 'rectangle' | 'circle' }>, ind
 }
 
 function imageLayer(layer: Extract<Layer, { type: 'image' }>, asset: ImageAsset, index: number, scene: Scene) {
-  const toScale = (w: number, h: number) => [(w / asset.width) * 100, (h / asset.height) * 100, 100]
+  const toScale = (w: number, h: number, scale: number) => [(w / asset.width) * scale * 100, (h / asset.height) * scale * 100, 100]
   return {
     ...baseLayer(layer, index, scene),
     ty: 2,
     refId: asset.id,
-    ks: transform(layer, { s: lottieProperty(sizeKeys(layer, toScale), toScale(layer.width, layer.height)) }, asset),
+    ks: transform(layer, { s: lottieProperty(jointKeys(layer, ['width', 'height', 'scale'], toScale), toScale(layer.width, layer.height, layer.scale)) }, asset),
   }
 }
 
@@ -204,6 +210,17 @@ function fontStyleLabel(style: TextLayer['fontStyle']): string {
   return { normal: 'Regular', bold: 'Bold', italic: 'Italic', 'italic bold': 'Bold Italic' }[style]
 }
 
+/** Text at each frame where the typing effect shows something new. */
+function typedText(layer: TextLayer, scene: Scene): { frame: number; text: string }[] {
+  const steps = [{ frame: 0, text: revealedText(resolveLayerAtFrame(layer, 0)) }]
+  if (!trackOf(layer, 'reveal')) return steps
+  for (let frame = 1; frame < scene.durationFrames; frame += 1) {
+    const text = revealedText(resolveLayerAtFrame(layer, frame))
+    if (text !== steps[steps.length - 1].text) steps.push({ frame, text })
+  }
+  return steps
+}
+
 function textLayer(layer: TextLayer, index: number, scene: Scene) {
   return {
     ...baseLayer(layer, index, scene),
@@ -211,13 +228,12 @@ function textLayer(layer: TextLayer, index: number, scene: Scene) {
     ks: transform(layer),
     t: {
       d: {
-        k: [
-          {
-            t: 0,
+        k: typedText(layer, scene).map(({ frame, text }) => ({
+            t: frame,
             s: {
               s: layer.fontSize,
               f: fontName(layer),
-              t: layer.text.replace(/\r?\n/g, '\r'),
+              t: text.replace(/\r?\n/g, '\r'),
               j: JUSTIFY[layer.align],
               tr: 0,
               lh: round(layer.fontSize * 1.2),
@@ -225,9 +241,9 @@ function textLayer(layer: TextLayer, index: number, scene: Scene) {
               fc: hexToRgb(resolveLayerAtFrame(layer, 0).fill),
               sz: [layer.width, layer.height],
               ps: [0, 0],
+              ...(layer.strokeWidth > 0 ? { sc: hexToRgb(layer.strokeColor), sw: layer.strokeWidth * 2, of: false } : {}),
             },
-          },
-        ],
+        })),
       },
       p: {},
       m: { g: 1, a: { a: 0, k: [0, 0] } },
@@ -279,6 +295,9 @@ export function projectToLottie(project: Project, sceneIndex = 0): LottieExportR
       layers.push(textLayer({ ...layer, width: resolveLayerAtFrame(layer, 0).width, animation: withoutSizeTracks(layer) }, index, scene))
     }
   })
+  if (scene.layers.some((layer) => layer.shadow)) warnings.push('Shadows and glows are not included in Lottie files.')
+  if (scene.layers.some((layer) => layer.type === 'image' && layer.strokeWidth > 0)) warnings.push('Image outlines are not included in Lottie files.')
+  if (scene.audio.length > 0) warnings.push('Lottie files have no sound. Export an MP4 to keep it.')
   if (fonts.size > 0) warnings.push('Text uses the viewer’s installed fonts, so it may look slightly different in other players.')
 
   layers.push({

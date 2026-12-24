@@ -1,8 +1,12 @@
 import { create } from 'zustand'
+import { applyClipPatch, createAudioClip, splitClip } from '../engine/audio-operations'
+import { isOnScreen } from '../engine/animation'
 import { withPivot } from '../engine/geometry'
 import { groupLayers as groupLayersOp, ungroupLayers as ungroupLayersOp } from '../engine/group-operations'
 import { applyPreset as applyPresetOp } from '../engine/presets'
 import type { PresetId } from '../engine/presets'
+import { createTransition } from '../engine/transitions'
+import type { TransitionId } from '../engine/transitions'
 import type { BezierCurve } from '../utils/bezier'
 import {
   addLayer as addLayerOp,
@@ -26,6 +30,9 @@ import type { CreateProjectOptions } from '../engine/project-factory'
 import { LIMITS } from '../engine/types'
 import type {
   AnimatableProperty,
+  AudioAsset,
+  AudioClip,
+  AudioClipPatch,
   EasingName,
   ImageAsset,
   KeyframeRef,
@@ -115,6 +122,21 @@ export interface ProjectStoreState {
   /** Adds a ready-made animation starting at `frame`. */
   applyPreset: (layerIds: readonly string[], preset: PresetId, frame: number) => void
 
+  /** Cuts layers in two at `frame`; returns the ids of the second halves. */
+  splitLayers: (ids: readonly string[], frame: number) => string[]
+  /** Adds a layer already set up by the caller, above everything else. */
+  addPreparedLayer: (layer: Layer) => Layer
+  /** Adds shapes that cover and uncover the canvas, fully covering it at `frame`. */
+  addTransition: (id: TransitionId, frame: number) => string[]
+
+  // ---- Sound slice ----
+  addAudioClip: (asset: AudioAsset, startFrame: number) => AudioClip
+  updateAudioClip: (id: string, patch: AudioClipPatch, options?: CommitOptions) => void
+  removeAudioClip: (id: string) => void
+  duplicateAudioClip: (id: string) => string | null
+  /** Cuts a sound at `frame`; returns the second half's id, or null when the frame is outside it. */
+  splitAudioClip: (id: string, frame: number) => string | null
+
   // ---- History slice ----
   undo: () => void
   redo: () => void
@@ -140,13 +162,15 @@ function replaceScene(project: Project, sceneId: string, update: (scene: Scene) 
   return changed ? { ...project, scenes } : project
 }
 
-/** Drops assets no layer references any more, so deleted images free their storage. */
+/** Drops assets no layer references any more, so deleted images and sounds free their storage. */
 function pruneAssets(project: Project): Project {
-  if (project.assets.length === 0) return project
   const used = new Set<string>()
   for (const scene of project.scenes) for (const layer of scene.layers) if (layer.type === 'image') used.add(layer.assetId)
+  for (const scene of project.scenes) for (const clip of scene.audio) used.add(clip.assetId)
   const assets = project.assets.filter((asset) => used.has(asset.id))
-  return assets.length === project.assets.length ? project : { ...project, assets }
+  const audioAssets = project.audioAssets.filter((asset) => used.has(asset.id))
+  if (assets.length === project.assets.length && audioAssets.length === project.audioAssets.length) return project
+  return { ...project, assets, audioAssets }
 }
 
 function groupRefsByLayer(refs: readonly KeyframeRef[]): Map<string, KeyframeRef[]> {
@@ -234,6 +258,30 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
         }),
       options,
     )
+  }
+
+  function commitAudio(transform: (clips: AudioClip[], project: Project) => AudioClip[], options?: CommitOptions): void {
+    const { activeSceneId } = get()
+    commit((project) => {
+      const next = replaceScene(project, getActiveScene(project, activeSceneId).id, (scene) => {
+        const audio = transform(scene.audio, project)
+        return audio === scene.audio ? scene : { ...scene, audio }
+      })
+      return next === project ? project : pruneAssets(next)
+    }, options)
+  }
+
+  function insertLayers(layers: readonly Layer[]): void {
+    const count = selectLayers(get()).length + layers.length
+    if (count > LIMITS.layersPerScene) throw new Error(`A scene can contain at most ${LIMITS.layersPerScene} layers.`)
+    commitLayers((current) => layers.reduce((stack, layer) => addLayerOp(stack, layer), current))
+  }
+
+  function insertClip(clip: AudioClip): void {
+    if (selectActiveScene(get()).audio.length >= LIMITS.audioClipsPerScene) {
+      throw new Error(`A scene can contain at most ${LIMITS.audioClipsPerScene} sounds.`)
+    }
+    commitAudio((clips) => [...clips, clip])
   }
 
   function restore(project: Project, past: Project[], future: Project[]): void {
@@ -433,6 +481,92 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
 
     groupLayers: (ids) => commitLayers((layers) => groupLayersOp(layers, ids)),
     ungroupLayers: (ids) => commitLayers((layers) => ungroupLayersOp(layers, ids)),
+
+    addPreparedLayer: (layer) => {
+      insertLayers([layer])
+      return selectLayers(get()).find((candidate) => candidate.id === layer.id) ?? layer
+    },
+
+    addTransition: (id, frame) => {
+      const { width, height, fps } = get().project
+      const { durationFrames } = selectActiveScene(get())
+      const layers = createTransition(id, { frame, fps, durationFrames, width, height })
+      insertLayers(layers)
+      return layers.map((layer) => layer.id)
+    },
+
+    splitLayers: (ids, frame) => {
+      const { durationFrames } = selectActiveScene(get())
+      const cut = selectLayers(get()).filter(
+        (layer) => ids.includes(layer.id) && !layer.locked && isOnScreen(layer, frame) && frame > layer.inFrame && frame < durationFrames,
+      )
+      if (cut.length === 0) return []
+      const groups = new Map<string, string>()
+      const groupFor = (id: string | null) => {
+        if (id && !groups.has(id)) groups.set(id, createId())
+        return id && cut.filter((layer) => layer.groupId === id).length > 1 ? groups.get(id)! : null
+      }
+      const halves = new Map(cut.map((layer) => [layer.id, { ...cloneLayerWithNewIds(layer, 0, groupFor(layer.groupId)), inFrame: frame }]))
+      if (selectLayers(get()).length + halves.size > LIMITS.layersPerScene) throw new Error(`A scene can contain at most ${LIMITS.layersPerScene} layers.`)
+      // Each second half sits just above its first half, so the picture doesn't change.
+      commitLayers((layers) =>
+        [...layers]
+          .sort((a, b) => a.zIndex - b.zIndex)
+          .flatMap((layer) => (halves.has(layer.id) ? [{ ...layer, outFrame: frame }, halves.get(layer.id)!] : [layer]))
+          .map((layer, zIndex) => ({ ...layer, zIndex })),
+      )
+      return [...halves.values()].map((layer) => layer.id)
+    },
+
+    addAudioClip: (asset, startFrame) => {
+      const { project, activeSceneId } = get()
+      const scene = getActiveScene(project, activeSceneId)
+      if (scene.audio.length >= LIMITS.audioClipsPerScene) throw new Error(`A scene can contain at most ${LIMITS.audioClipsPerScene} sounds.`)
+      const known = project.audioAssets.some((existing) => existing.id === asset.id)
+      if (!known && project.audioAssets.length >= LIMITS.audioAssetsPerProject) {
+        throw new Error(`A project can contain at most ${LIMITS.audioAssetsPerProject} different sounds.`)
+      }
+      const clip = createAudioClip(asset, Math.min(startFrame, scene.durationFrames - 1))
+      commit((current) => {
+        const withAsset = known ? current : { ...current, audioAssets: [...current.audioAssets, asset] }
+        return replaceScene(withAsset, scene.id, (target) => ({ ...target, audio: [...target.audio, clip] }))
+      })
+      return clip
+    },
+
+    updateAudioClip: (id, patch, options) =>
+      commitAudio((clips, project) => {
+        const clip = clips.find((candidate) => candidate.id === id)
+        const asset = project.audioAssets.find((candidate) => candidate.id === clip?.assetId)
+        if (!clip || !asset) return clips
+        const next = applyClipPatch(clip, patch, asset.durationSeconds)
+        return next === clip ? clips : clips.map((candidate) => (candidate === clip ? next : candidate))
+      }, options),
+
+    removeAudioClip: (id) => commitAudio((clips) => (clips.some((clip) => clip.id === id) ? clips.filter((clip) => clip.id !== id) : clips)),
+
+    duplicateAudioClip: (id) => {
+      const { project } = get()
+      const scene = selectActiveScene(get())
+      const clip = scene.audio.find((candidate) => candidate.id === id)
+      if (!clip) return null
+      // Right after the original, which is how a loop is repeated.
+      const startFrame = Math.min(clip.startFrame + Math.round(clip.duration * project.fps), LIMITS.maxDurationFrames)
+      const copy = { ...clip, id: createId(), startFrame }
+      insertClip(copy)
+      return copy.id
+    },
+
+    splitAudioClip: (id, frame) => {
+      const clip = selectActiveScene(get()).audio.find((candidate) => candidate.id === id)
+      const parts = clip && splitClip(clip, frame, get().project.fps)
+      if (!parts) return null
+      if (selectActiveScene(get()).audio.length >= LIMITS.audioClipsPerScene) {
+        throw new Error(`A scene can contain at most ${LIMITS.audioClipsPerScene} sounds.`)
+      }
+      commitAudio((clips) => clips.flatMap((candidate) => (candidate.id === id ? parts : [candidate])))
+      return parts[1].id
+    },
 
     undo: () => {
       const { past, future, project } = get()

@@ -54,7 +54,7 @@ export class SceneRenderer {
     for (const layer of this.ordered) {
       const imageReady = layer.type === 'image' && this.images.has(layer.assetId)
       const kind = shapeKind(layer, imageReady)
-      const attrs = { ...baseAttrs(layer), ...geometryAttrs(layer, imageReady), listening: false, perfectDrawEnabled: false }
+      const attrs = { ...baseAttrs(layer), ...geometryAttrs(layer, imageReady), listening: false }
       const node =
         kind === 'Rect'
           ? new Konva.Rect(attrs)

@@ -63,7 +63,41 @@ export function pasteClipboard(): string[] {
   return insert(contents.layers, contents.assets, PASTE_OFFSET * pasteCount)
 }
 
+/** Cuts the selected layers or sound in two at the playhead and selects the second part. */
+export function splitSelection(): boolean {
+  const { currentFrame, notify } = useEditorStore.getState()
+  const { selectedAudioId, selectedIds, selectAudio, setSelection } = useSelectionStore.getState()
+  const project = useProjectStore.getState()
+  try {
+    if (selectedAudioId) {
+      const id = project.splitAudioClip(selectedAudioId, currentFrame)
+      if (id) selectAudio(id)
+      else notify('info', 'Move the playhead inside the sound to split it.')
+      return id !== null
+    }
+    if (selectedIds.length === 0) return false
+    const ids = project.splitLayers(selectedIds, currentFrame)
+    if (ids.length > 0) setSelection(ids)
+    else notify('info', 'Move the playhead to where the layer should be cut.')
+    return ids.length > 0
+  } catch (error) {
+    notify('error', error instanceof Error ? error.message : 'Could not split.')
+    return false
+  }
+}
+
 export function duplicateSelection(): string[] {
+  const { selectedAudioId, selectAudio } = useSelectionStore.getState()
+  if (selectedAudioId) {
+    try {
+      const id = useProjectStore.getState().duplicateAudioClip(selectedAudioId)
+      if (id) selectAudio(id)
+      return id ? [id] : []
+    } catch (error) {
+      useEditorStore.getState().notify('error', error instanceof Error ? error.message : 'Could not duplicate the sound.')
+      return []
+    }
+  }
   const layers = selectedLayers()
   return layers.length === 0 ? [] : insert(layers, assetsFor(layers), PASTE_OFFSET)
 }

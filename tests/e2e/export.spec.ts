@@ -37,7 +37,7 @@ test.describe('export', () => {
     await expect(page.getByTestId('export-dialog')).toHaveCount(0)
   })
 
-  test('exports an MP4 or explains why it cannot', async ({ page }) => {
+  test('exports an MP4', async ({ page }) => {
     await buildAnimation(page)
     await page.getByTestId('export-scale').selectOption('0.5')
     const supported = await page.evaluate(async () => {
@@ -45,14 +45,10 @@ test.describe('export', () => {
       const result = await VideoEncoder.isConfigSupported({ codec: 'avc1.42001f', width: 640, height: 360 })
       return Boolean(result.supported)
     })
-    if (!supported) {
-      await page.getByTestId('export-start').click()
-      await expect(page.getByTestId('export-error')).toContainText(/cannot encode MP4/)
-      return
-    }
     const bytes = await exportAndRead(page)
     expect(bytes.subarray(4, 8).toString('ascii')).toBe('ftyp')
-    expect(bytes.includes(Buffer.from('avc1'))).toBe(true)
+    // Without H.264 the app falls back to another codec and says so.
+    expect(bytes.includes(Buffer.from('avc1'))).toBe(supported)
   })
 
   test('exports Lottie JSON', async ({ page }) => {
@@ -86,6 +82,8 @@ test.describe('share viewer', () => {
     // Build a project in the editor, then serve it as a share through a mocked Firestore.
     await openEditor(page)
     await createObject(page, 'circle', 640, 360)
+    await page.getByTestId('tool-library').click()
+    await page.getByTestId('add-sound-chill').click()
     await page.getByTestId('project-name').fill('Shared demo')
     await page.getByTestId('project-name').press('Enter')
     await expect(page.getByTestId('save-status')).toHaveText('Saved')
@@ -104,11 +102,25 @@ test.describe('share viewer', () => {
       })
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(found) })
     })
+    await page.addInitScript(() => {
+      const counter = window as unknown as { soundsStarted: number }
+      counter.soundsStarted = 0
+      const start = AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        counter.soundsStarted += 1
+        return start.apply(this, args)
+      }
+    })
+    const soundsStarted = () => page.evaluate(() => (window as unknown as { soundsStarted: number }).soundsStarted)
     await page.goto(`/share/${shareId}`)
     await expect(page.getByTestId('share-title')).toHaveText('Shared demo', { timeout: 20_000 })
     await expect(page.locator('[data-testid=share-stage] canvas')).toHaveCount(1)
     // Plays by default, pauses on click.
     await expect.poll(async () => Number(await page.getByTestId('share-stage').getAttribute('data-frame'))).toBeGreaterThan(3)
+    // Silent until the viewer asks for sound.
+    expect(await soundsStarted()).toBe(0)
+    await page.getByTestId('share-sound').click()
+    await expect.poll(soundsStarted).toBe(1)
     await page.getByTestId('share-play').click()
     const paused = await page.getByTestId('share-stage').getAttribute('data-frame')
     await page.waitForTimeout(300)

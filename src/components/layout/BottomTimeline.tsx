@@ -9,11 +9,13 @@ import { useSelectionStore } from '../../stores/selection-store'
 import type { BezierCurve } from '../../utils/bezier'
 import { formatTimecode } from '../../utils/format'
 import { Icons } from '../icons'
+import { splitSelection } from '../../services/clipboard'
 import { BezierEditor } from '../ui/BezierEditor'
 import { IconButton } from '../ui/IconButton'
 import styles from './BottomTimeline.module.css'
-
-export const PX_PER_FRAME = 8
+import { LayerBar } from './LayerBar'
+import { AudioRow } from './AudioRow'
+import { PX_PER_FRAME } from './timeline-scale'
 
 const PROPERTY_LABELS: Record<AnimatableProperty, string> = {
   x: 'Position X',
@@ -23,6 +25,8 @@ const PROPERTY_LABELS: Record<AnimatableProperty, string> = {
   rotation: 'Rotation',
   opacity: 'Opacity',
   fill: 'Fill colour',
+  scale: 'Scale',
+  reveal: 'Typed text',
 }
 
 const EASING_LABELS: Record<EasingName, string> = {
@@ -70,6 +74,7 @@ export function BottomTimeline() {
   const setFrame = useEditorStore((state) => state.setFrame)
   const togglePlaying = useEditorStore((state) => state.togglePlaying)
   const selectedIds = useSelectionStore((state) => state.selectedIds)
+  const selectedAudioId = useSelectionStore((state) => state.selectedAudioId)
   const selectedKeyframes = useSelectionStore((state) => state.selectedKeyframes)
   const select = useSelectionStore((state) => state.select)
   const selectKeyframes = useSelectionStore((state) => state.selectKeyframes)
@@ -196,6 +201,13 @@ export function BottomTimeline() {
             active={isPlaying}
             onClick={togglePlaying}
             data-testid="timeline-play"
+          />
+          <IconButton
+            label="Split at playhead (S)"
+            icon={<Icons.Scissors />}
+            disabled={selectedIds.length === 0 && !selectedAudioId}
+            onClick={splitSelection}
+            data-testid="split"
           />
         </div>
         <div className={styles.readout} data-testid="current-frame">
@@ -333,7 +345,7 @@ export function BottomTimeline() {
                       </button>
                     </div>
                     <div className={styles.track} style={{ width: trackWidth }} onPointerDown={handleScrubStart} onPointerMove={handleScrubMove}>
-                      <div className={styles.trackBar} style={{ background: layer.type === 'image' ? '#8b8f99' : layer.fill }} />
+                      <LayerBar layer={layer} durationFrames={duration} />
                       {[...byFrame].map(([frame, refs]) => renderDiamond(refs, frame, 'summary', layer))}
                     </div>
                   </div>
@@ -351,7 +363,10 @@ export function BottomTimeline() {
                 </div>
               )
             })}
-            {layers.length === 0 && (
+            {scene.audio.map((clip) => (
+              <AudioRow key={clip.id} clip={clip} fps={fps} durationFrames={duration} onScrubStart={handleScrubStart} onScrubMove={handleScrubMove} />
+            ))}
+            {layers.length === 0 && scene.audio.length === 0 && (
               <div className={styles.rowContents}>
                 <div className={styles.rowLabelEmpty}>No layers</div>
                 <div className={styles.track} style={{ width: trackWidth }} onPointerDown={handleScrubStart} onPointerMove={handleScrubMove} />

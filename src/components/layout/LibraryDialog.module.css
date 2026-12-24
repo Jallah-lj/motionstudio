@@ -1,0 +1,161 @@
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tab {
+  flex: none;
+  padding: 8px 12px;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.tab:hover {
+  color: var(--color-text);
+}
+
+.tab[aria-selected='true'] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.panel {
+  min-height: 300px;
+}
+
+.lead {
+  margin: 0 0 14px;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 8px;
+}
+
+.card,
+.textStyle,
+.sound,
+.import {
+  background: var(--color-input);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: 13px;
+}
+
+.card:hover,
+.textStyle:hover,
+.import:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.card {
+  padding: 18px 12px;
+}
+
+.textStyle {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 0 0 10px;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.textStyle span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 76px;
+  background: #8d93a1;
+  font-size: 38px;
+  line-height: 1;
+}
+
+.sound {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+}
+
+.sound > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: var(--color-hover);
+  border-radius: 50%;
+}
+
+.preview:hover {
+  background: var(--color-hover-strong);
+}
+
+.add {
+  height: 28px;
+  padding: 0 12px;
+  background: var(--color-accent);
+  border-radius: var(--radius-sm);
+  color: #fff;
+  font-size: 12px;
+}
+
+.add:hover {
+  background: var(--color-accent-hover);
+}
+
+.import {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 12px;
+  border-style: dashed;
+}
+
+.import span {
+  margin-left: auto;
+  color: var(--color-text-faint);
+  font-size: 12px;
+}
+
+.stickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.stickers button {
+  height: 58px;
+  border-radius: var(--radius-sm);
+  font-size: 30px;
+}
+
+.stickers button:hover {
+  background: var(--color-hover);
+}
+
+@media (max-width: 560px) {
+  .import span {
+    display: none;
+  }
+}

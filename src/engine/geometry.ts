@@ -19,10 +19,10 @@ export function withPivot<T extends Layer>(layer: T, pivot: Pivot, frame: number
   const sin = Math.sin(radians)
   const halfWidth = shown.width / 2
   const halfHeight = shown.height / 2
-  // Where the centre lands when rotating about the top-left corner.
+  // Where the centre lands when rotating and scaling about the top-left corner.
   const direction = pivot === 'center' ? 1 : -1
-  const dx = (halfWidth * cos - halfHeight * sin - halfWidth) * direction
-  const dy = (halfWidth * sin + halfHeight * cos - halfHeight) * direction
+  const dx = (shown.scale * (halfWidth * cos - halfHeight * sin) - halfWidth) * direction
+  const dy = (shown.scale * (halfWidth * sin + halfHeight * cos) - halfHeight) * direction
   const tracks = { ...layer.animation.tracks }
   if (tracks.x) tracks.x = tracks.x.map((key) => ({ ...key, value: key.value + dx }))
   if (tracks.y) tracks.y = tracks.y.map((key) => ({ ...key, value: key.value + dy }))

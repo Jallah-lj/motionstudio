@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { ANIMATABLE_PROPERTIES, CURRENT_SCHEMA_VERSION, EASINGS, IMAGE_MIME_TYPES, LIMITS } from './types'
-import type { ImageAsset, KeyframeTracks, Layer, Project, ProjectSummary } from './types'
+import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, CURRENT_SCHEMA_VERSION, EASINGS, IMAGE_MIME_TYPES, LIMITS } from './types'
+import type { AudioAsset, AudioClip, ImageAsset, KeyframeTracks, Layer, Project, ProjectSummary } from './types'
 
 /**
  * Runtime validation for anything that crosses a trust boundary
@@ -49,6 +49,20 @@ const baseLayerShape = {
   visible: z.boolean(),
   locked: z.boolean(),
   zIndex: z.number().int().min(0),
+  scale: z.number().min(LIMITS.minScale).max(LIMITS.maxScale),
+  reveal: z.number().min(0).max(1),
+  strokeColor: colour,
+  strokeWidth: z.number().min(0).max(LIMITS.maxStrokeWidth),
+  shadow: z
+    .object({
+      color: colour,
+      blur: z.number().min(0).max(LIMITS.maxShadowBlur),
+      offsetX: z.number().min(-LIMITS.maxShadowOffset).max(LIMITS.maxShadowOffset),
+      offsetY: z.number().min(-LIMITS.maxShadowOffset).max(LIMITS.maxShadowOffset),
+    })
+    .nullable(),
+  inFrame: z.number().int().min(0).max(LIMITS.maxDurationFrames),
+  outFrame: z.number().int().min(1).max(LIMITS.maxDurationFrames).nullable(),
   animation: z.object({ tracks: tracksSchema }),
 }
 
@@ -82,12 +96,55 @@ export const imageAssetSchema: z.ZodType<ImageAsset> = z
   })
   .refine((asset) => asset.dataUrl.startsWith(`data:${asset.mimeType};`), { message: 'Data URL does not match mimeType', path: ['dataUrl'] })
 
+/**
+ * Base64 audio of known types only. The payload is checked by scanning, not one
+ * big regex, because megabytes of input can overflow a regex engine's stack.
+ */
+function isAudioDataUrl(url: string, mimeType: string): boolean {
+  const prefix = `data:${mimeType};base64,`
+  if (!url.startsWith(prefix) || url.length === prefix.length) return false
+  let end = url.length
+  while (end > url.length - 2 && url.charCodeAt(end - 1) === 61) end -= 1
+  for (let i = prefix.length; i < end; i += 1) {
+    const code = url.charCodeAt(i)
+    const valid = (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || (code >= 47 && code <= 57) || code === 43
+    if (!valid) return false
+  }
+  return true
+}
+
+const seconds = z.number().min(0).max(LIMITS.maxAudioSeconds)
+
+export const audioAssetSchema: z.ZodType<AudioAsset> = z
+  .object({
+    id,
+    name,
+    mimeType: z.enum(AUDIO_MIME_TYPES),
+    durationSeconds: seconds,
+    dataUrl: z.string().max(LIMITS.maxAudioDataUrlLength),
+  })
+  .refine((asset) => isAudioDataUrl(asset.dataUrl, asset.mimeType), { message: 'Expected a base64 audio data URL', path: ['dataUrl'] })
+
+export const audioClipSchema: z.ZodType<AudioClip> = z.object({
+  id,
+  name,
+  assetId: id,
+  startFrame: z.number().int().min(0).max(LIMITS.maxDurationFrames),
+  offset: seconds,
+  duration: seconds,
+  volume: z.number().min(0).max(LIMITS.maxVolume),
+  fadeIn: seconds,
+  fadeOut: seconds,
+  muted: z.boolean(),
+})
+
 export const sceneSchema = z.object({
   id,
   name,
   durationFrames: z.number().int().min(1).max(LIMITS.maxDurationFrames),
   background: colour,
   layers: z.array(layerSchema).max(LIMITS.layersPerScene),
+  audio: z.array(audioClipSchema).max(LIMITS.audioClipsPerScene),
 })
 
 export const projectSchema: z.ZodType<Project> = z
@@ -102,11 +159,21 @@ export const projectSchema: z.ZodType<Project> = z
     updatedAt: isoDate,
     scenes: z.array(sceneSchema).min(1).max(LIMITS.scenesPerProject),
     assets: z.array(imageAssetSchema).max(LIMITS.assetsPerProject),
+    audioAssets: z.array(audioAssetSchema).max(LIMITS.audioAssetsPerProject),
   })
   .superRefine((project, ctx) => {
     const assetIds = new Set(project.assets.map((asset) => asset.id))
     if (assetIds.size !== project.assets.length) ctx.addIssue({ code: 'custom', message: 'Duplicate asset id', path: ['assets'] })
+    const audioIds = new Set(project.audioAssets.map((asset) => asset.id))
+    if (audioIds.size !== project.audioAssets.length) ctx.addIssue({ code: 'custom', message: 'Duplicate audio asset id', path: ['audioAssets'] })
     project.scenes.forEach((scene, sceneIndex) => {
+      const clipIds = new Set<string>()
+      scene.audio.forEach((clip, clipIndex) => {
+        const path = ['scenes', sceneIndex, 'audio', clipIndex]
+        if (clipIds.has(clip.id)) ctx.addIssue({ code: 'custom', message: `Duplicate audio clip id "${clip.id}"`, path })
+        clipIds.add(clip.id)
+        if (!audioIds.has(clip.assetId)) ctx.addIssue({ code: 'custom', message: `Audio clip references missing sound "${clip.assetId}"`, path })
+      })
       const seen = new Set<string>()
       scene.layers.forEach((layer, layerIndex) => {
         if (seen.has(layer.id)) {

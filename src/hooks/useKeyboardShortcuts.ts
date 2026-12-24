@@ -3,7 +3,7 @@ import { findToolByShortcut } from '../editor/tools'
 import { resolveLayerAtFrame } from '../engine/animation'
 import type { LayerPatch } from '../engine/types'
 import { groupSelection, ungroupSelection } from '../services/grouping'
-import { copySelection, cutSelection, duplicateSelection, pasteClipboard } from '../services/clipboard'
+import { copySelection, cutSelection, duplicateSelection, pasteClipboard, splitSelection } from '../services/clipboard'
 import { getDesktop } from '../services/desktop'
 import { openProjectFile, saveProject, saveProjectAs } from '../services/project-files'
 import { useCanvasStore } from '../stores/canvas-store'
@@ -98,7 +98,7 @@ export function useKeyboardShortcuts(): void {
       }
       if (editor.isPreviewing) return
 
-      const { selectedIds, selectedKeyframes } = useSelectionStore.getState()
+      const { selectedIds, selectedKeyframes, selectedAudioId } = useSelectionStore.getState()
       // Selected keyframes take priority: Delete removes them, not the layers.
       if ((key === 'delete' || key === 'backspace') && selectedKeyframes.length > 0) {
         event.preventDefault()
@@ -109,6 +109,19 @@ export function useKeyboardShortcuts(): void {
       if ((key === 'delete' || key === 'backspace') && selectedIds.length > 0) {
         event.preventDefault()
         project.removeLayers(selectedIds)
+        return
+      }
+      if ((key === 'delete' || key === 'backspace') && selectedAudioId) {
+        event.preventDefault()
+        project.removeAudioClip(selectedAudioId)
+        return
+      }
+      if (key === 's' && !event.shiftKey) {
+        splitSelection()
+        return
+      }
+      if (key === 'l' && !event.shiftKey) {
+        editor.setLibraryOpen(true)
         return
       }
       if (key.startsWith('arrow') && selectedIds.length > 0) {

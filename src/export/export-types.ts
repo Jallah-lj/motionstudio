@@ -1,4 +1,10 @@
+import type { MixedAudio } from '../audio/mixer'
+
 export type VideoFormat = 'gif' | 'mp4'
+/** Tried in this order: H.264 plays everywhere but usually stops at 4K. */
+export const VIDEO_CODECS = ['avc', 'hevc', 'vp9', 'av1'] as const
+export type VideoCodecName = (typeof VIDEO_CODECS)[number]
+export const CODEC_LABELS: Record<VideoCodecName, string> = { avc: 'H.264', hevc: 'H.265', vp9: 'VP9', av1: 'AV1' }
 
 export interface VideoExportSettings {
   format: VideoFormat
@@ -10,19 +16,28 @@ export interface VideoExportSettings {
 
 /** Messages from the page to the encoder worker. */
 export type EncoderRequest =
-  | { type: 'start'; format: VideoFormat; width: number; height: number; fps: number }
+  | { type: 'start'; format: VideoFormat; width: number; height: number; fps: number; audio: MixedAudio | null }
+  /** Asks which codec, if any, can encode this size. */
+  | { type: 'probe'; width: number; height: number }
   | { type: 'frame'; bitmap: ImageBitmap; index: number }
   | { type: 'finish' }
 
 /** Messages from the encoder worker to the page. */
 export type EncoderResponse =
-  | { type: 'ready' }
+  | { type: 'ready'; codec: VideoCodecName | null; hasAudio: boolean }
+  | { type: 'probed'; codec: VideoCodecName | null }
   | { type: 'frame-done'; index: number }
   | { type: 'done'; bytes: ArrayBuffer; mimeType: string }
   | { type: 'error'; message: string }
 
 export const GIF_FPS_OPTIONS = [10, 15, 20, 25, 30] as const
 export const SCALE_OPTIONS = [0.25, 0.5, 0.75, 1] as const
+/** Standard sizes, by longest side. */
+export const VIDEO_SIZES = [
+  { label: 'Full HD', pixels: 1920 },
+  { label: '4K', pixels: 3840 },
+  { label: '8K', pixels: 7680 },
+] as const
 /** GIFs get huge quickly; keep them at most this wide/high. */
 export const GIF_MAX_DIMENSION = 1280
 

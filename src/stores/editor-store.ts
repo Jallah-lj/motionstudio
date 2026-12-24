@@ -20,6 +20,8 @@ export interface EditorStoreState {
   rightPanelOpen: boolean
   /** Start screen with templates and recent projects. */
   welcomeOpen: boolean
+  /** Sounds, text styles, stickers and transitions to add. */
+  libraryOpen: boolean
   notifications: EditorNotification[]
   /** Incremented to ask the properties panel to focus the text field. */
   textFocusRequest: number
@@ -32,6 +34,7 @@ export interface EditorStoreState {
   stopPreview: () => void
   toggleRightPanel: () => void
   setWelcomeOpen: (open: boolean) => void
+  setLibraryOpen: (open: boolean) => void
   requestTextFocus: () => void
   notify: (kind: NotificationKind, message: string) => string
   dismissNotification: (id: string) => void
@@ -45,6 +48,7 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   // On narrow screens the inspector overlays the canvas, so it starts closed there.
   rightPanelOpen: typeof window === 'undefined' || window.innerWidth > 900,
   welcomeOpen: false,
+  libraryOpen: false,
   notifications: [],
   textFocusRequest: 0,
 
@@ -57,6 +61,7 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   stopPreview: () => set({ isPreviewing: false, isPlaying: false }),
   toggleRightPanel: () => set((state) => ({ rightPanelOpen: !state.rightPanelOpen })),
   setWelcomeOpen: (welcomeOpen) => set({ welcomeOpen }),
+  setLibraryOpen: (libraryOpen) => set({ libraryOpen }),
   requestTextFocus: () => set((state) => ({ textFocusRequest: state.textFocusRequest + 1 })),
   notify: (kind, message) => {
     const id = createId()

@@ -6,7 +6,9 @@ management, undo/redo and local project persistence. Milestone 2 adds keyframe
 animation, image layers, copy/paste/duplicate and snapping. Milestone 3 adds
 optional accounts (Firebase Authentication) and cloud project sync (Cloud
 Firestore). Milestone 4 adds MP4, GIF and Lottie export and read-only share
-links. Milestone 5 adds a Windows desktop app built from the same code.
+links. Milestone 5 adds a Windows desktop app built from the same code. Milestone 6
+adds sounds, ready-made text styles, transitions and stickers, clip timing and 8K
+video export.
 
 > Note: the editor is 2D (Konva.js is a 2D canvas library). 3D would need a
 > different rendering engine (e.g. Three.js) and is not part of Milestone 1.
@@ -23,11 +25,14 @@ links. Milestone 5 adds a Windows desktop app built from the same code.
 - **Keyframe animation** (Milestone 2): click ◇ next to X, Y, W, H, rotation, opacity or fill to animate that property. Once a property is animated, editing it at the playhead (in the panel, by dragging, resizing or nudging on the canvas) adds or updates a keyframe at that frame. The timeline shows keyframes per layer (expand a layer for per-property tracks). Click a keyframe to select it and jump to it, Shift-click to add to the selection, drag to retime, press Delete to remove, and pick an easing (linear, ease in/out/in-out, hold). Removing a property's last keyframe keeps the value it had at the playhead.
 - **Image layers** (Milestone 2): import PNG, JPEG, WebP or GIF with the Image tool (`I`) or by dropping a file on the canvas. Images are decoded and re-encoded in the browser (at most 2048 px), so only clean bitmap data is stored. Images live in a project asset library shared by duplicated layers, and unused images are removed when their layers are deleted.
 - **Editing** (Milestone 2): copy, cut, paste and duplicate layers, including their animation and images.
-- **Export** (Milestone 4): **Export** in the top bar renders the scene to **MP4** (H.264, using the browser's WebCodecs encoder), **GIF** (10–30 fps, up to 1280 px) or **Lottie JSON** (vector, plays in lottie-web and the iOS/Android Lottie players). Video is rendered frame by frame in a Web Worker with a progress bar and Cancel, and nothing is uploaded.
+- **Sounds** (Milestone 6): the **Library** (`L`) has four music loops and fourteen sound effects, and imports MP3, WAV, OGG, M4A or FLAC files up to 10 MB (or drop one on the canvas). Sounds sit on the timeline with their waveform: drag to move, drag the ends to trim, and set volume, fades and mute in the properties panel. They play in time with the animation and are included in MP4 exports and share links.
+- **Text styles, transitions and stickers** (Milestone 6): eight text styles, seven full-canvas transitions placed at the playhead, and emoji stickers, all from the Library. Any layer can have an outline, a shadow or glow, and a scale.
+- **Clip timing** (Milestone 6): drag the ends of a layer's bar to choose when it appears and disappears, and press `S` to split the selected layers or sound at the playhead.
+- **Export** (Milestone 4): **Export** in the top bar renders the scene to **MP4** with sound (using the browser's WebCodecs encoder, up to **8K**, 7680 px on the longest side), **GIF** (10–30 fps, up to 1280 px) or **Lottie JSON** (vector, plays in lottie-web and the iOS/Android Lottie players). Video is rendered frame by frame in a Web Worker with a progress bar and Cancel, and nothing is uploaded.
 - **Share links** (Milestone 4): signed in, **Share** publishes a read-only snapshot of the open project and gives you a link (`/share/<id>`). Anyone with the link can watch it with play/pause and a scrubber, without an account and without seeing the editor or your other projects. **Update to current version** republishes your latest edits to the same link, and **Stop sharing** revokes it immediately.
 - **Start screen**: blank landscape, square and portrait canvases, five animated templates (title reveal, logo intro, lower third, bouncing dots, quote post) and recent projects. It opens on the first visit and from **New** or the logo.
 - **Selecting and grouping**: drag a box on empty canvas to select several objects; group them with `Ctrl+G` so a click selects them together (double-click picks one). Objects rotate around their centre, or their corner if you choose it in the properties panel.
-- **Animation tools**: colour keyframes, a custom easing curve editor, onion skin (ghosts of nearby frames), and presets that start at the playhead (fade in/out, slide in, rise up, pop in, bounce, spin).
+- **Animation tools**: colour keyframes, a custom easing curve editor, onion skin (ghosts of nearby frames), and 22 presets that start at the playhead, grouped into entrances (including a typewriter for text), exits and effects.
 - **Windows app** (Milestone 5): the same editor in its own window, with an installer. It opens and saves `.motionstudio` files directly, and `Ctrl+S` keeps writing the project's file once it has one.
 - **Phone layout**: below 700 px wide, the tools move under the canvas, the inspector becomes a bottom sheet, and New, Export and Share move into the Projects menu.
 - **Snapping** (Milestone 2): dragged objects snap to the canvas edges and centre and to other objects, with pink guides. Toggle it with the magnet button, or hold `Alt` while dragging to bypass it.
@@ -38,6 +43,8 @@ links. Milestone 5 adds a Windows desktop app built from the same code.
 | --- | --- |
 | Select / Rectangle / Circle / Text tool | `V` / `R` / `O` / `T` |
 | Import image | `I` |
+| Library (sounds, text styles, transitions, stickers) | `L` |
+| Split at the playhead | `S` |
 | Copy / Cut / Paste / Duplicate | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+D` |
 | Delete selected keyframes | `Delete` (when keyframes are selected) |
 | Delete selection | `Delete` / `Backspace` |
@@ -72,6 +79,7 @@ src/
   engine/         Framework-free core: types, Zod schema, serializer and migrations,
                   layer operations, keyframe editing operations, project factory,
                   keyframe interpolation
+  audio/          Sound decoding, built-in sound synthesis, playback, mixing for export
   render/         Konva attribute helpers shared by editor/export/viewer, imperative SceneRenderer
   export/         Video export (main thread renders, encoder.worker.ts encodes GIF/MP4), Lottie exporter
   stores/         Zustand stores: project (document, layers, history), selection, canvas (viewport), editor (UI)
@@ -102,11 +110,12 @@ Key decisions:
 - **Conflicts are detected, never overwritten silently.** `sync-base-store.ts` remembers which cloud version this browser last saw. A save runs in a Firestore transaction and is refused if the cloud copy is a different version; `conflict-resolution.ts` applies the user's choice. When only one side changed, the newer copy is used without asking.
 - **The cloud provider sits behind `CloudBackend`.** `firebase-backend.ts` implements it with Firebase Auth and the Firestore Lite client. The Firebase SDK is loaded on demand (auth about 76 KB, Firestore about 154 KB on first sync), so local-only use stays light. Unit tests use an in-memory fake backend. Another provider could be added by implementing the same interface.
 - **Cloud data layout.** `users/{uid}/projects/{projectId}` holds the project name, `updatedAt` and a chunk count. `users/{uid}/projects/{projectId}/chunks/{n}` holds the serialized project split into 700 KB pieces, because Firestore documents are limited to 1 MiB and projects with images can be larger. All pieces are written in one atomic batch.
-- **Data is versioned.** Every project has `schemaVersion`. `project-serializer.ts` runs migrations before validation. v1 → v2 added the image asset library; v2 → v3 added groups and the rotation centre (already-rotated layers keep their corner pivot so they look the same). Existing saved projects upgrade automatically.
+- **Data is versioned.** Every project has `schemaVersion`. `project-serializer.ts` runs migrations before validation. v1 → v2 added the image asset library; v2 → v3 added groups and the rotation centre (already-rotated layers keep their corner pivot so they look the same); v3 → v4 added sounds, layer timing, scale, outlines and shadows. Existing saved projects upgrade automatically.
 - **One renderer, three uses.** The editor canvas, video export and the share viewer all build Konva nodes from `render/layer-shapes.ts`, so exports and shared links look exactly like the editor. `SceneRenderer` draws any frame into an off-screen canvas.
-- **Export runs off the main thread where it can.** Frames are drawn on the main thread (Konva needs the DOM), transferred as `ImageBitmap`s to `export/encoder.worker.ts`, and encoded there: GIF with gifenc (per-frame 256-colour palette), MP4 with Mediabunny over WebCodecs (H.264, fast-start). One frame is in flight at a time, so memory stays flat for long animations.
+- **Export runs off the main thread where it can.** Frames are drawn on the main thread (Konva needs the DOM), transferred as `ImageBitmap`s to `export/encoder.worker.ts`, and encoded there: GIF with gifenc (per-frame 256-colour palette), MP4 with Mediabunny over WebCodecs (fast-start). H.264 is preferred; when it can't encode the chosen size (usually 8K) the worker tries H.265, VP9 and AV1, and the dialog names the codec before the export starts. One frame is in flight at a time, so memory stays flat for long animations.
 - **Lottie is a direct mapping**, not a rasterisation: rectangles and ellipses become shape layers, text becomes text layers, images are embedded, keyframes keep their easing as bezier handles (hold keys stay hold). When width and height keyframes don't line up they are baked per frame.
 - **Share links are snapshots.** `shares/{shareId}` (plus `chunks/{n}`) stores a copy of the project with its owner's uid. The id is 22 random base62 characters (about 131 bits), so links can't be guessed. The viewer validates the snapshot with the same Zod schema as any other project data.
+- **One schedule for sound.** `engine/audio-operations.ts` works out what plays when; `audio/mixer.ts` applies it both to live playback and to the offline mix that goes into the MP4, so they match. Built-in sounds are synthesised by `audio/sound-library.ts`, so there are no recordings to license.
 - **Undo/redo** keeps immutable project snapshots (up to 100). Rapid edits to one field are merged into a single step.
 
 ## Prerequisites
@@ -167,8 +176,8 @@ npm run desktop:dist   # build the installer: desktop/release/MotionStudio-Setup
 - The installer is **not code-signed**, so Windows SmartScreen warns about an unknown publisher (**More info → Run anyway**). Removing the warning needs a paid code-signing certificate.
 - It installs for the current user, without administrator rights, and links `.motionstudio` files to the app. Uninstalling keeps your projects.
 - The app has its own storage, separate from the browser's. Sign in, or use project files, to move projects between them.
-- There are no automatic updates: install a newer version over the old one. The version number is in `desktop/package.json`.
-- Published installers are on the [releases page](https://github.com/Jallah-lj/motionstudio/releases). To publish a new version: raise the version in `desktop/package.json`, run `npm run desktop:dist`, attach the installer to a GitHub release tagged `v<version>`, then update `RELEASED_VERSION` in `src/services/desktop.ts` so the site's download link points to it.
+- **Updates:** the installed app checks GitHub releases at startup and every four hours, downloads a new version in the background and then shows **Restart to update**. It installs only when the user agrees. **Help → Check for updates** checks on demand. Version 0.1.0 has no updater, so it has to be updated by hand once.
+- Published installers are on the [releases page](https://github.com/Jallah-lj/motionstudio/releases). To publish a new version: raise the version in `desktop/package.json`, run `npm run desktop:dist`, attach `MotionStudio-Setup-<version>.exe`, its `.blockmap` and `latest.yml` from `desktop/release` to a GitHub release tagged `v<version>` (the app finds updates through `latest.yml`), then update `RELEASED_VERSION` in `src/services/desktop.ts` so the site's download link points to it.
 - After changing the logo, run `node desktop/make-icon.mjs`.
 
 ## Deployment (Cloudflare Pages)
@@ -236,17 +245,19 @@ If someone signs in with Google using the address of an existing password accoun
 - Colours and font families are validated with strict patterns so they can't smuggle CSS or URLs.
 - Images are accepted only as PNG, JPEG, WebP or GIF (never SVG). They are decoded with `createImageBitmap` and re-encoded on a canvas. Stored images must be base64 PNG/JPEG/WebP `data:` URLs that match their declared type, and every image layer must reference an existing asset.
 
+- Sounds are recognised by their content, not their name, and stored as base64 audio `data:` URLs that must match an allowed type. They are decoded by the browser's audio decoder and never loaded from other sites.
 - Firestore security rules allow a signed-in user to read and write only documents under `users/{their uid}`, restrict each document to known fields with size limits, and deny everything else. Anonymous requests are refused.
 - Google sign-in opens Google's own window and loads one script from `apis.google.com` and one frame from the project's `firebaseapp.com` domain, only when someone uses it. Passwords go directly to Firebase Authentication; MotionStudio never stores them.
 - Cloud copies are validated with the same Zod schema as local and imported data. A damaged cloud copy is ignored in favour of the local one.
 - Share links: anyone can **get** a share by its exact id, but nobody can list shares except their owner, and only the owner can create, change or delete one (checked against the share's `ownerUid`, including for its chunks). The viewer route only accepts 20–40 character alphanumeric ids, and shared data is schema-validated before it is drawn.
 - The Windows app runs the page sandboxed, with no Node.js access. Only the app's own page can call the bridge, files are limited to ones the user picked, the window can't leave the app, and web links open in the default browser.
+- App updates come only from this repository's GitHub releases over HTTPS and must match the SHA-512 checksum in `latest.yml`; damaged downloads are discarded. Until the installer is code-signed, that trust rests on the GitHub account, so protect it with two-factor authentication.
 - Exports are produced entirely in the browser; no project data is sent anywhere to render video.
 
 ## Current limitations
 
 - One scene per project in the UI. The data model already supports several.
-- Text content can't be animated, and colour keyframes need a plain fill colour.
+- Text can be typed out but its wording can't change over time, and colour keyframes need a plain fill colour.
 - Snapping works when dragging a single object, not a multi-selection or while resizing.
 - The clipboard is in-app only, not shared with other apps. Groups can't be nested.
 - Signed out, projects live only on this device, and clearing the browser's site data deletes them. Use **Projects → Export project file** for backups.
@@ -258,7 +269,9 @@ If someone signs in with Google using the address of an existing password accoun
 - Cloud projects you open are also cached in the browser, and that copy stays after you sign out. On a shared computer, delete the projects from the Projects menu after signing out.
 - Deleting an account leaves the copies saved in this browser.
 - Firestore's free tier allows 1 GiB of stored data and 20,000 writes a day. Each autosave writes a few documents.
-- MP4 export needs a browser with WebCodecs H.264 encoding (current Chrome, Edge and Safari; Firefox on Windows may refuse). The dialog says so and suggests GIF instead. There is no audio and no WebM option.
+- MP4 export needs a browser with WebCodecs video encoding (current Chrome or Edge is best). The dialog says so when a size can't be encoded. There is no WebM option.
+- 8K depends on the computer's encoder and is slow: about 0.4 s per frame on the development PC. It normally uses VP9, H.265 or AV1, which some players can't open. Imported images are stored at up to 2048 px, so they look softer at 8K than shapes and text.
+- Sounds only: video clips can't be imported. GIF and Lottie have no sound, and Lottie leaves out shadows.
 - GIF uses a separate 256-colour palette per frame without dithering, so smooth gradients and photos band.
 - Lottie: text uses the font by name, so players need that font installed (the dialog warns). Corner radius on animated-size rectangles is fixed, and the Lottie file is not re-imported into MotionStudio.
 - A share link is a snapshot: later edits are not visible until you press **Update to current version**. Each project has one link at a time.
@@ -270,6 +283,7 @@ If someone signs in with Google using the address of an existing password accoun
 - **Milestone 3: Cloud** (done). Firebase email/password accounts, cloud project sync through Firestore, owner-only security rules.
 - **Milestone 3.5: Cloud polish** (done). Conflict detection, project and account deletion, email verification. Google sign-in.
 - **Milestone 4: Export and sharing** (done). MP4 (H.264) and GIF export in a worker, Lottie JSON export, read-only share links with owner revoke.
-- **Milestone 4.5: Export polish.** WebM, audio tracks, dithered GIFs, PNG sequence, share-link previews (thumbnails).
+- **Milestone 4.5: Export polish.** Audio tracks and 8K (done). Still open: WebM, dithered GIFs, PNG sequence, share-link previews (thumbnails).
 - **Milestone 5: Desktop** (done). An Electron app for Windows with an installer and direct access to project files.
-- **Milestone 5.5: Desktop polish.** Code signing, automatic updates, Google sign-in through the default browser.
+- **Milestone 5.5: Desktop polish.** Automatic updates (done). Still open: code signing, Google sign-in through the default browser.
+- **Milestone 6: Sound and ready-made effects** (done). Sound library and import, text styles, transitions, stickers, clip timing, splitting.

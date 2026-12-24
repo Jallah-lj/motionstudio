@@ -2,7 +2,7 @@ import { cubicBezier } from '../utils/bezier'
 import type { BezierCurve } from '../utils/bezier'
 import { colorToNumber, mixColors, numberToColor } from '../utils/color'
 import { createId } from '../utils/id'
-import { ANIMATABLE_PROPERTIES, DEFAULT_BEZIER } from './types'
+import { ANIMATABLE_PROPERTIES, DEFAULT_BEZIER, LIMITS } from './types'
 import type { AnimatableProperty, EasingName, Keyframe, Layer } from './types'
 
 /**
@@ -74,8 +74,14 @@ export function hasAnimation(layer: Layer): boolean {
   return ANIMATABLE_PROPERTIES.some((property) => (layer.animation.tracks[property]?.length ?? 0) > 0)
 }
 
-/** Returns the layer as it appears at `frame`. Unanimated layers are returned as-is (same reference). */
-export function resolveLayerAtFrame<T extends Layer>(layer: T, frame: number): T {
+/** Whether `frame` falls inside the layer's own start and end. */
+export function isOnScreen(layer: Pick<Layer, 'inFrame' | 'outFrame'>, frame: number): boolean {
+  return frame >= layer.inFrame && (layer.outFrame === null || frame < layer.outFrame)
+}
+
+/** Returns the layer as it appears at `frame`. Unanimated layers on screen are returned as-is (same reference). */
+export function resolveLayerAtFrame<T extends Layer>(source: T, frame: number): T {
+  const layer = source.visible && !isOnScreen(source, frame) ? { ...source, visible: false } : source
   if (!hasAnimation(layer)) return layer
   const resolved: T = { ...layer }
   for (const property of ANIMATABLE_PROPERTIES) {
@@ -89,6 +95,8 @@ export function resolveLayerAtFrame<T extends Layer>(layer: T, frame: number): T
     if (value !== undefined) resolved[property] = value
   }
   resolved.opacity = Math.min(1, Math.max(0, resolved.opacity))
+  resolved.scale = Math.min(LIMITS.maxScale, Math.max(LIMITS.minScale, resolved.scale))
+  resolved.reveal = Math.min(1, Math.max(0, resolved.reveal))
   resolved.width = Math.max(1, resolved.width)
   resolved.height = Math.max(1, resolved.height)
   return resolved

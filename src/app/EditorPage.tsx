@@ -2,6 +2,7 @@ import { BottomTimeline } from '../components/layout/BottomTimeline'
 import { LeftToolbar } from '../components/layout/LeftToolbar'
 import { AuthDialog } from '../components/layout/AuthDialog'
 import { ConflictDialog } from '../components/layout/ConflictDialog'
+import { LibraryDialog } from '../components/layout/LibraryDialog'
 import { Notifications } from '../components/layout/Notifications'
 import { RightPropertiesPanel } from '../components/layout/RightPropertiesPanel'
 import { TopBar } from '../components/layout/TopBar'
@@ -38,6 +39,7 @@ export function EditorPage() {
         <BottomTimeline />
       </div>
       <Notifications />
+      <LibraryDialog />
       <WelcomeDialog />
       <AuthDialog />
       <ConflictDialog />

@@ -11,6 +11,9 @@ const sameRef = (a: KeyframeRef, b: KeyframeRef) =>
 export interface SelectionStoreState {
   selectedIds: string[]
   selectedKeyframes: KeyframeRef[]
+  /** The selected sound clip. Selecting one clears the layers, and the other way round. */
+  selectedAudioId: string | null
+  selectAudio: (id: string | null) => void
   /** Replaces (or, with `additive`, toggles) the keyframe selection. */
   selectKeyframes: (refs: readonly KeyframeRef[], options?: { additive?: boolean }) => void
   clearKeyframeSelection: () => void
@@ -26,9 +29,11 @@ export interface SelectionStoreState {
 export const useSelectionStore = create<SelectionStoreState>()((set) => ({
   selectedIds: [],
   selectedKeyframes: [],
+  selectedAudioId: null,
+  selectAudio: (id) => set(id ? { selectedAudioId: id, selectedIds: [], selectedKeyframes: [] } : { selectedAudioId: null }),
   selectKeyframes: (refs, options = {}) =>
     set((state) => {
-      if (!options.additive) return { selectedKeyframes: [...refs] }
+      if (!options.additive) return { selectedKeyframes: [...refs], selectedAudioId: null }
       const allSelected = refs.every((ref) => state.selectedKeyframes.some((selected) => sameRef(selected, ref)))
       if (allSelected) {
         return { selectedKeyframes: state.selectedKeyframes.filter((selected) => !refs.some((ref) => sameRef(selected, ref))) }
@@ -45,14 +50,14 @@ export const useSelectionStore = create<SelectionStoreState>()((set) => ({
   select: (id, options = {}) =>
     set((state) => {
       if (!options.additive) {
-        return state.selectedIds.length === 1 && state.selectedIds[0] === id ? state : { selectedIds: [id] }
+        return state.selectedIds.length === 1 && state.selectedIds[0] === id ? state : { selectedIds: [id], selectedAudioId: null }
       }
       return state.selectedIds.includes(id)
         ? { selectedIds: state.selectedIds.filter((selected) => selected !== id) }
-        : { selectedIds: [...state.selectedIds, id] }
+        : { selectedIds: [...state.selectedIds, id], selectedAudioId: null }
     }),
-  setSelection: (ids) => set({ selectedIds: [...new Set(ids)] }),
-  clearSelection: () => set((state) => (state.selectedIds.length === 0 ? state : { selectedIds: [] })),
+  setSelection: (ids) => set({ selectedIds: [...new Set(ids)], selectedAudioId: null }),
+  clearSelection: () => set((state) => (state.selectedIds.length === 0 && !state.selectedAudioId ? state : { selectedIds: [], selectedAudioId: null })),
   pruneSelection: (existingIds) =>
     set((state) => {
       const kept = state.selectedIds.filter((id) => existingIds.has(id))

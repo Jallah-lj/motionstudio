@@ -2,6 +2,7 @@ import type { z } from 'zod'
 import { projectSchema } from './project-schema'
 import { CURRENT_SCHEMA_VERSION } from './types'
 import type { Project } from './types'
+import { DEFAULT_LAYER_EFFECTS } from './project-factory'
 import { normalizeZIndices } from './layer-operations'
 
 export type DeserializeResult = { ok: true; project: Project } | { ok: false; error: string }
@@ -37,6 +38,17 @@ const MIGRATIONS: Record<number, (data: Record<string, unknown>) => Record<strin
     scenes: mapRecords(data.scenes, (scene) => ({
       ...scene,
       layers: mapRecords(scene.layers, (layer) => ({ ...layer, groupId: null, pivot: rotatesInV2(layer) ? 'topLeft' : 'center' })),
+    })),
+  }),
+  /** v3 → v4: sounds, plus scale, typing, outline, shadow and on-screen time for layers. */
+  3: (data) => ({
+    ...data,
+    schemaVersion: 4,
+    audioAssets: [],
+    scenes: mapRecords(data.scenes, (scene) => ({
+      ...scene,
+      audio: [],
+      layers: mapRecords(scene.layers, (layer) => ({ ...layer, ...DEFAULT_LAYER_EFFECTS })),
     })),
   }),
 }

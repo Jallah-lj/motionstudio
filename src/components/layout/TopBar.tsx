@@ -4,6 +4,7 @@ import { Icons } from '../icons'
 import { IconButton } from '../ui/IconButton'
 import { getDesktop } from '../../services/desktop'
 import { openProjectFile, saveProject, saveProjectAs } from '../../services/project-files'
+import { useDesktopUpdate } from '../../hooks/useDesktopUpdate'
 import { importProjectFile } from '../../services/project-session'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectCanRedo, selectCanUndo, useProjectStore } from '../../stores/project-store'
@@ -13,6 +14,7 @@ import { AccountMenu } from './AccountMenu'
 import { ExportDialog } from './ExportDialog'
 import { ShareDialog } from './ShareDialog'
 import { ProjectMenu } from './ProjectMenu'
+import { UpdateDialog } from './UpdateDialog'
 import styles from './TopBar.module.css'
 
 const SAVE_LABELS: Record<SaveStatus, string> = {
@@ -39,9 +41,10 @@ export function TopBar() {
   const rightPanelOpen = useEditorStore((state) => state.rightPanelOpen)
   const notify = useEditorStore((state) => state.notify)
   const setWelcomeOpen = useEditorStore((state) => state.setWelcomeOpen)
+  const updateVersion = useDesktopUpdate()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [nameDraft, setNameDraft] = useState<string | null>(null)
-  const [dialog, setDialog] = useState<'export' | 'share' | null>(null)
+  const [dialog, setDialog] = useState<'export' | 'share' | 'update' | null>(null)
 
   const handleImport = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -97,6 +100,18 @@ export function TopBar() {
       </span>
 
       <div className={styles.spacer} />
+
+      {updateVersion && (
+        <button
+          type="button"
+          className={styles.updateButton}
+          onClick={() => setDialog('update')}
+          title={`MotionStudio ${updateVersion} is ready to install`}
+          data-testid="restart-to-update"
+        >
+          Restart to update
+        </button>
+      )}
 
       <div className={styles.group}>
         <IconButton label="Undo (Ctrl+Z)" icon={<Icons.Undo />} disabled={!canUndo} onClick={undo} data-testid="undo" />
@@ -168,6 +183,7 @@ export function TopBar() {
         onClick={toggleRightPanel}
         className={styles.panelToggle}
       />
+      {dialog === 'update' && updateVersion && <UpdateDialog version={updateVersion} onClose={() => setDialog(null)} />}
       {dialog === 'export' && <ExportDialog onClose={() => setDialog(null)} />}
       {dialog === 'share' && <ShareDialog onClose={() => setDialog(null)} />}
     </header>

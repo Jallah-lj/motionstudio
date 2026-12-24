@@ -17,8 +17,8 @@ export type SaveResult =
   | { status: 'none' }
   | { status: 'error'; error: string }
 
-/** `flush` asks the page to save everything before the window closes. */
-export type DesktopCommand = 'new' | 'open' | 'save' | 'saveAs' | 'openPending' | 'flush'
+/** `flush` asks the page to save everything before the window closes; `updateReady` that a new version can be installed. */
+export type DesktopCommand = 'new' | 'open' | 'save' | 'saveAs' | 'openPending' | 'flush' | 'updateReady'
 
 export interface DesktopBridge {
   /** Lets the user pick a project file. */
@@ -31,6 +31,10 @@ export interface DesktopBridge {
   saveFile: (projectId: string, suggestedName: string, text: string, saveAs: boolean) => Promise<SaveResult>
   /** Answers the `flush` command. */
   flushed: () => void
+  /** Version that is downloaded and waiting for a restart, if any. */
+  getReadyUpdate: () => Promise<string | null>
+  /** Saves, installs the waiting update and reopens the app. */
+  restartToUpdate: () => void
   /** Returns a function that stops listening. */
   onCommand: (listener: (command: DesktopCommand) => void) => () => void
 }

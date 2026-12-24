@@ -4,6 +4,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } f
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 import type { DesktopCommand, OpenResult, SaveResult } from './bridge.js'
 import { isProjectPath, PROJECT_EXTENSION, ProjectFiles } from './project-files.js'
+import { Updates } from './updates.js'
 import { createWebContentHandler } from './web-content.js'
 
 const ORIGIN = 'app://motionstudio'
@@ -18,7 +19,10 @@ const FILE_FILTERS = [
 // "standard" and "secure" give the page a real origin, so storage, workers and the CSP work as on the website.
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }])
 
+const updates = new Updates()
 let window: BrowserWindow | null = null
+/** Set once the page has saved (or can't), so closing no longer needs to wait. */
+let readyToClose = false
 let pendingPath: string | null = findProjectArgument(process.argv)
 
 function findProjectArgument(argv: string[]): string | null {
@@ -33,6 +37,52 @@ function send(command: DesktopCommand): void {
 function isTrusted(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
   const frame = event.senderFrame
   return window !== null && event.sender === window.webContents && frame === window.webContents.mainFrame && frame.url.startsWith(`${ORIGIN}/`)
+}
+
+/** Lets the page finish saving; gives up after a few seconds so a stuck page can't block closing. */
+function flushPage(): Promise<void> {
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer)
+      ipcMain.off('app:flushed', handleFlushed)
+      resolve()
+    }
+    const handleFlushed = (event: IpcMainEvent) => {
+      if (isTrusted(event)) finish()
+    }
+    const timer = setTimeout(finish, FLUSH_TIMEOUT_MS)
+    ipcMain.on('app:flushed', handleFlushed)
+    send('flush')
+  })
+}
+
+async function restartToUpdate(): Promise<void> {
+  if (!updates.readyVersion()) return
+  await flushPage()
+  readyToClose = true
+  updates.install()
+}
+
+/** Help > Check for updates: unlike the background check, always answers. */
+async function checkForUpdates(): Promise<void> {
+  const result = await updates.check()
+  if (!window) return
+  if (result.status === 'ready') {
+    const { response } = await dialog.showMessageBox(window, {
+      message: `MotionStudio ${result.version} is ready to install`,
+      detail: 'Your work is saved first. The app then closes and reopens by itself, which can take a minute. Please don’t open it yourself in the meantime.',
+      buttons: ['Restart now', 'Later'],
+      cancelId: 1,
+    })
+    if (response === 0) await restartToUpdate()
+    return
+  }
+  const messages = {
+    latest: { message: `You have the latest version (${app.getVersion()})`, detail: '' },
+    downloading: { message: 'A new version is downloading', detail: 'Keep working. A “Restart to update” button appears when it is ready.' },
+    unavailable: { message: 'Could not check for updates', detail: 'Check your internet connection and try again.' },
+  }
+  await dialog.showMessageBox(window, messages[result.status])
 }
 
 function registerIpc(files: ProjectFiles): void {
@@ -53,6 +103,10 @@ function registerIpc(files: ProjectFiles): void {
     return path ? files.open(path) : { status: 'none' }
   })
   handle('file:link', (token, projectId) => files.link(token, projectId))
+  handle('update:ready', async () => updates.readyVersion())
+  ipcMain.on('update:restart', (event) => {
+    if (isTrusted(event)) void restartToUpdate()
+  })
   handle('file:save', async (projectId, suggestedName, text, saveAs): Promise<SaveResult> => {
     if (!window) return { status: 'none' }
     let path = typeof projectId === 'string' ? await files.pathOf(projectId) : null
@@ -91,6 +145,7 @@ function buildMenu(): Menu {
       label: '&Help',
       submenu: [
         { label: 'MotionStudio &website', click: () => void shell.openExternal(WEBSITE) },
+        { label: '&Check for updates…', click: () => void checkForUpdates() },
         { role: 'about', label: '&About MotionStudio' },
       ],
     },
@@ -122,28 +177,18 @@ function createWindow(): BrowserWindow {
     return { action: 'deny' }
   })
 
-  // Let the page finish saving before the window goes away.
-  let readyToClose = false
-  const finish = () => {
-    if (readyToClose || created.isDestroyed()) return
-    readyToClose = true
-    created.close()
-  }
   created.webContents.on('render-process-gone', () => {
     readyToClose = true
   })
-  const handleFlushed = (event: IpcMainEvent) => {
-    if (isTrusted(event)) finish()
-  }
-  ipcMain.on('app:flushed', handleFlushed)
   created.on('close', (event) => {
     if (readyToClose) return
     event.preventDefault()
-    send('flush')
-    setTimeout(finish, FLUSH_TIMEOUT_MS)
+    void flushPage().then(() => {
+      readyToClose = true
+      if (!created.isDestroyed()) created.close()
+    })
   })
   created.on('closed', () => {
-    ipcMain.off('app:flushed', handleFlushed)
     window = null
   })
   return created
@@ -159,6 +204,7 @@ async function start(): Promise<void> {
   Menu.setApplicationMenu(buildMenu())
   window = createWindow()
   await window.loadURL(`${ORIGIN}/`)
+  updates.start(() => send('updateReady'))
 }
 
 if (!app.requestSingleInstanceLock()) {

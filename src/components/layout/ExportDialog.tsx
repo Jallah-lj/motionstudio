@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState } from 'react'
-import { GIF_FPS_OPTIONS, outputFrameCount, SCALE_OPTIONS } from '../../export/export-types'
-import type { VideoFormat } from '../../export/export-types'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { CODEC_LABELS, GIF_FPS_OPTIONS, outputFrameCount, SCALE_OPTIONS, VIDEO_SIZES } from '../../export/export-types'
+import type { VideoCodecName, VideoFormat } from '../../export/export-types'
 import { projectToLottie } from '../../export/lottie-export'
-import { effectiveScale, ExportCancelledError, exportVideo } from '../../export/video-export'
+import { effectiveScale, ExportCancelledError, exportVideo, outputSize, probeVideoCodec } from '../../export/video-export'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { downloadBlob } from '../../utils/download'
@@ -13,7 +13,7 @@ import styles from './Dialogs.module.css'
 type Format = VideoFormat | 'lottie'
 
 const FORMATS: { id: Format; label: string; hint: string }[] = [
-  { id: 'mp4', label: 'MP4', hint: 'Video, H.264' },
+  { id: 'mp4', label: 'MP4', hint: 'Video with sound' },
   { id: 'gif', label: 'GIF', hint: 'Looping image' },
   { id: 'lottie', label: 'Lottie', hint: 'JSON for apps & web' },
 ]
@@ -36,8 +36,24 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
 
   const fps = format === 'gif' ? gifFps : project.fps
   const outScale = format === 'lottie' ? 1 : effectiveScale(project, { format, fps, scale })
-  const outWidth = Math.max(2, Math.round((project.width * outScale) / 2) * 2)
-  const outHeight = Math.max(2, Math.round((project.height * outScale) / 2) * 2)
+  const { width: outWidth, height: outHeight } = outputSize(project, outScale)
+  const longest = Math.max(project.width, project.height)
+  const largerSizes = VIDEO_SIZES.filter((size) => size.pixels > longest)
+  const probeKey = `${outWidth}x${outHeight}`
+  const [probe, setProbe] = useState<{ key: string; codec: VideoCodecName | null } | null>(null)
+  const codec = format === 'mp4' && probe?.key === probeKey ? probe.codec : undefined
+
+  // Large sizes depend on the computer's encoder, so find out before the user waits for an export.
+  useEffect(() => {
+    if (format !== 'mp4') return
+    let active = true
+    void probeVideoCodec(outWidth, outHeight).then((found) => {
+      if (active) setProbe({ key: `${outWidth}x${outHeight}`, codec: found })
+    })
+    return () => {
+      active = false
+    }
+  }, [format, outWidth, outHeight])
   const frames = outputFrameCount(scene.durationFrames, project.fps, fps)
   const seconds = scene.durationFrames / project.fps
   const lottieWarnings = useMemo(() => (format === 'lottie' ? projectToLottie(project, sceneIndex).warnings : []), [format, project, sceneIndex])
@@ -56,11 +72,12 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     abortRef.current = controller
     setStatus({ kind: 'running', done: 0, total: frames })
     try {
-      const blob = await exportVideo(project, sceneIndex, { format, fps, scale }, (progress) => setStatus({ kind: 'running', ...progress }), controller.signal)
+      const { blob, warnings: notes } = await exportVideo(project, sceneIndex, { format, fps, scale }, (progress) => setStatus({ kind: 'running', ...progress }), controller.signal)
       downloadBlob(blob, toSafeFilename(project.name, format))
       notify('success', `${format.toUpperCase()} exported (${(blob.size / 1024 / 1024).toFixed(1)} MB).`)
       setStatus({ kind: 'idle' })
-      onClose()
+      if (notes.length === 0) onClose()
+      else setWarnings(notes)
     } catch (error) {
       if (error instanceof ExportCancelledError) setStatus({ kind: 'idle' })
       else setStatus({ kind: 'error', message: error instanceof Error ? error.message : 'Export failed.' })
@@ -79,7 +96,10 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             role="radio"
             aria-checked={format === option.id}
             className={styles.format}
-            onClick={() => setFormat(option.id)}
+            onClick={() => {
+              setFormat(option.id)
+              if (option.id !== 'mp4' && scale > 1) setScale(1)
+            }}
             disabled={running}
             data-testid={`export-format-${option.id}`}
           >
@@ -99,6 +119,15 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
                   {Math.round(option * 100)}% · {Math.round((project.width * option) / 2) * 2} × {Math.round((project.height * option) / 2) * 2}
                 </option>
               ))}
+              {format === 'mp4' &&
+                largerSizes.map((size) => {
+                  const out = outputSize(project, size.pixels / longest)
+                  return (
+                    <option key={size.label} value={size.pixels / longest}>
+                      {size.label} · {out.width} × {out.height}
+                    </option>
+                  )
+                })}
             </select>
           </label>
           {format === 'gif' && (
@@ -116,7 +145,20 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           <p className={styles.summary} data-testid="export-summary">
             {outWidth} × {outHeight} px · {fps} fps · {seconds.toFixed(2)} s · {frames} frames
             {format === 'gif' && outScale < scale ? ' · GIFs are limited to 1280 px' : ''}
+            {codec ? ` · ${CODEC_LABELS[codec]}` : ''}
           </p>
+          {codec === null && (
+            <div className={styles.error} role="alert" data-testid="export-unsupported">
+              This computer cannot encode video at {outWidth} × {outHeight}. Choose a smaller size, or try Chrome or Edge.
+            </div>
+          )}
+          {codec && codec !== 'avc' && (
+            <p className={styles.lead} data-testid="export-codec-note">
+              This size is too large for H.264 here, so the video uses {CODEC_LABELS[codec]}. It plays in Chrome, Edge and VLC, but some players and older devices can’t open it.
+            </p>
+          )}
+          {outWidth * outHeight > 9_000_000 && <p className={styles.lead}>Videos this large take a while and need plenty of free memory. Imported images are stored at up to 2048 px, so they look softer than shapes and text.</p>}
+          {format === 'gif' && scene.audio.length > 0 && <p className={styles.lead}>GIFs have no sound. Export an MP4 to keep it.</p>}
         </>
       )}
       {format === 'lottie' && (
@@ -161,7 +203,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             <button type="button" className={styles.secondary} onClick={onClose}>
               Close
             </button>
-            <button type="button" className={styles.primary} onClick={() => void start()} data-testid="export-start">
+            <button type="button" className={styles.primary} onClick={() => void start()} disabled={codec === null} data-testid="export-start">
               Export {FORMATS.find((option) => option.id === format)?.label}
             </button>
           </>

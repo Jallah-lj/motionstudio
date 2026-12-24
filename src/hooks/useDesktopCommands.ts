@@ -19,7 +19,7 @@ export function useDesktopCommands(): void {
       else if (command === 'save') saveProject().catch(report)
       else if (command === 'saveAs') saveProjectAs().catch(report)
       else if (command === 'openPending') openPendingFile().catch(report)
-      else void saveNow().finally(() => desktop.flushed())
+      else if (command === 'flush') void saveNow().finally(() => desktop.flushed())
     })
     openPendingFile().catch(report)
     return stop

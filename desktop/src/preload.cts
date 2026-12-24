@@ -11,6 +11,8 @@ const bridge: DesktopBridge = {
   linkFile: (token, projectId) => ipcRenderer.invoke('file:link', token, projectId),
   saveFile: (projectId, suggestedName, text, saveAs) => ipcRenderer.invoke('file:save', projectId, suggestedName, text, saveAs),
   flushed: () => ipcRenderer.send('app:flushed'),
+  getReadyUpdate: () => ipcRenderer.invoke('update:ready'),
+  restartToUpdate: () => ipcRenderer.send('update:restart'),
   onCommand: (listener) => {
     const handler = (_event: IpcRendererEvent, command: DesktopCommand) => listener(command)
     ipcRenderer.on('app:command', handler)

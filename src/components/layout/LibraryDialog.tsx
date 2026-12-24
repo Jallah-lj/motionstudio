@@ -1,0 +1,188 @@
+import { useEffect, useRef, useState } from 'react'
+import { decodeAsset } from '../../audio/audio-buffers'
+import { previewSound, stopSoundPreview } from '../../audio/audio-player'
+import { builtInSound, SOUND_LIBRARY } from '../../audio/sound-library'
+import type { SoundCategory } from '../../audio/sound-library'
+import { createStyledText, createSticker, STICKERS, TEXT_STYLES } from '../../engine/text-styles'
+import { TRANSITIONS } from '../../engine/transitions'
+import type { Layer } from '../../engine/types'
+import { AUDIO_ACCEPT_ATTRIBUTE, importAndPlaceSound, placeSound } from '../../services/audio-import'
+import { useEditorStore } from '../../stores/editor-store'
+import { useProjectStore } from '../../stores/project-store'
+import { useSelectionStore } from '../../stores/selection-store'
+import { Icons } from '../icons'
+import { Modal } from '../ui/Modal'
+import styles from './LibraryDialog.module.css'
+
+const TABS = [
+  { id: 'music', label: 'Music' },
+  { id: 'effects', label: 'Sound effects' },
+  { id: 'text', label: 'Text' },
+  { id: 'transitions', label: 'Transitions' },
+  { id: 'stickers', label: 'Stickers' },
+] as const
+type TabId = (typeof TABS)[number]['id']
+
+/** Ready-made things to add at the playhead. */
+export function LibraryDialog() {
+  const open = useEditorStore((state) => state.libraryOpen)
+  return open ? <Library /> : null
+}
+
+function Library() {
+  const setOpen = useEditorStore((state) => state.setLibraryOpen)
+  const notify = useEditorStore((state) => state.notify)
+  const [tab, setTab] = useState<TabId>('music')
+  const close = () => setOpen(false)
+  useEffect(() => stopSoundPreview, [])
+
+  /** Runs an action that adds something, closing the library only if it worked. */
+  const add = (action: () => string[]) => {
+    try {
+      useSelectionStore.getState().setSelection(action())
+      useEditorStore.getState().setTool('select')
+      close()
+    } catch (error) {
+      notify('error', error instanceof Error ? error.message : 'Could not add that.')
+    }
+  }
+  const addLayer = (make: (canvas: { width: number; height: number }) => Layer) =>
+    add(() => {
+      const store = useProjectStore.getState()
+      return [store.addPreparedLayer({ ...make(store.project), inFrame: 0 }).id]
+    })
+
+  return (
+    <Modal title="Library" onClose={close} testId="library-dialog" size="wide">
+      <div className={styles.tabs} role="tablist" aria-label="Library sections">
+        {TABS.map(({ id, label }) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} className={styles.tab} onClick={() => setTab(id)} data-testid={`library-tab-${id}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" className={styles.panel}>
+        {(tab === 'music' || tab === 'effects') && <Sounds category={tab} onAdded={close} />}
+        {tab === 'text' && (
+          <div className={styles.grid}>
+            {TEXT_STYLES.map((style) => (
+              <button key={style.id} type="button" className={styles.textStyle} onClick={() => addLayer((canvas) => createStyledText(style, canvas))} data-testid={`text-style-${style.id}`}>
+                <span
+                  style={{
+                    color: style.patch.fill,
+                    fontWeight: style.patch.fontStyle === 'bold' ? 700 : 400,
+                    WebkitTextStroke: style.patch.strokeWidth > 0 ? `${style.patch.strokeWidth}px ${style.patch.strokeColor}` : undefined,
+                    paintOrder: 'stroke fill',
+                    textShadow: style.patch.shadow
+                      ? `${style.patch.shadow.offsetX / 2}px ${style.patch.shadow.offsetY / 2}px ${style.patch.shadow.blur / 2}px ${style.patch.shadow.color}`
+                      : undefined,
+                  }}
+                >
+                  Aa
+                </span>
+                {style.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {tab === 'transitions' && (
+          <>
+            <p className={styles.lead}>A transition covers the whole canvas at the playhead. End one group of layers and start the next at that point: select them and press S to split.</p>
+            <div className={styles.grid}>
+              {TRANSITIONS.map((transition) => (
+                <button
+                  key={transition.id}
+                  type="button"
+                  className={styles.card}
+                  onClick={() => add(() => useProjectStore.getState().addTransition(transition.id, useEditorStore.getState().currentFrame))}
+                  data-testid={`transition-${transition.id}`}
+                >
+                  {transition.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {tab === 'stickers' && (
+          <>
+            <div className={styles.stickers}>
+              {STICKERS.map((emoji) => (
+                <button key={emoji} type="button" onClick={() => addLayer((canvas) => createSticker(emoji, canvas))} aria-label={`Add ${emoji}`}>
+                  {emoji}
+                </button>
+              ))}
+            </div>
+            <p className={styles.lead}>Stickers use the emoji font of the device showing them, so they can look different elsewhere. In an exported GIF or MP4 they stay as you see them.</p>
+          </>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+function Sounds({ category, onAdded }: { category: SoundCategory; onAdded: () => void }) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const notify = useEditorStore((state) => state.notify)
+  const [playing, setPlaying] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
+
+  const togglePreview = async (id: string) => {
+    if (playing === id) {
+      stopSoundPreview()
+      setPlaying(null)
+      return
+    }
+    setPlaying(id)
+    try {
+      await previewSound(await decodeAsset(builtInSound(id)), () => setPlaying((current) => (current === id ? null : current)))
+    } catch {
+      setPlaying(null)
+      notify('error', 'This browser could not play the sound.')
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className={styles.import} disabled={importing} onClick={() => inputRef.current?.click()} data-testid="import-sound">
+        <Icons.Plus /> {importing ? 'Reading the sound…' : 'Import your own sound'} <span>MP3, WAV, OGG, M4A or FLAC, up to 10 MB</span>
+      </button>
+      <input
+        ref={inputRef}
+        type="file"
+        accept={AUDIO_ACCEPT_ATTRIBUTE}
+        hidden
+        data-testid="sound-input"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (!file) return
+          setImporting(true)
+          void importAndPlaceSound(file).then((added) => {
+            setImporting(false)
+            if (added) onAdded()
+          })
+        }}
+      />
+      <div className={styles.grid}>
+        {SOUND_LIBRARY.filter((sound) => sound.category === category).map((sound) => (
+          <div key={sound.id} className={styles.sound}>
+            <button type="button" className={styles.preview} onClick={() => void togglePreview(sound.id)} aria-label={playing === sound.id ? `Stop ${sound.label}` : `Listen to ${sound.label}`} data-testid={`preview-${sound.id}`}>
+              {playing === sound.id ? <Icons.Stop /> : <Icons.Play />}
+            </button>
+            <span>{sound.label}</span>
+            <button
+              type="button"
+              className={styles.add}
+              onClick={() => {
+                if (placeSound(builtInSound(sound.id))) onAdded()
+              }}
+              data-testid={`add-sound-${sound.id}`}
+            >
+              Add
+            </button>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}

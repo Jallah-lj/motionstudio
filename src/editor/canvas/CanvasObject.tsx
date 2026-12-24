@@ -48,12 +48,14 @@ function CanvasObjectComponent({
   )
 
   // Text boxes grow/shrink vertically to fit their content (Konva computes the wrapped height).
+  const typing = layer.reveal < 1
   const textKey = layer.type === 'text' ? `${layer.text}|${layer.fontSize}|${layer.fontFamily}|${layer.fontStyle}|${layer.width}` : ''
   useLayoutEffect(() => {
-    if (layer.type !== 'text' || !nodeRef.current) return
+    // Half-typed text is shorter than the box it will fill.
+    if (layer.type !== 'text' || !nodeRef.current || typing) return
     const measured = Math.max(1, Math.ceil(nodeRef.current.height()))
     if (Math.abs(measured - layer.height) >= 1) onTextMeasured(layer.id, measured)
-  }, [textKey, layer.type, layer.id, layer.height, onTextMeasured])
+  }, [textKey, layer.type, layer.id, layer.height, typing, onTextMeasured])
 
   const common = {
     ref,
@@ -62,7 +64,6 @@ function CanvasObjectComponent({
     ...baseAttrs(layer),
     listening: interactive,
     draggable: interactive,
-    perfectDrawEnabled: false,
     onMouseDown: (event: Konva.KonvaEventObject<MouseEvent>) => onPointerDown(layer.id, event),
     onTouchStart: (event: Konva.KonvaEventObject<TouchEvent>) => onPointerDown(layer.id, event),
     onDragEnd: () => onDragEnd(layer.id),

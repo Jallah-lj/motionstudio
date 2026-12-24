@@ -9,14 +9,14 @@ import type { BezierCurve } from '../utils/bezier'
  */
 
 /** Bump when the persisted shape changes; add a migration in project-serializer.ts. */
-export const CURRENT_SCHEMA_VERSION = 3
+export const CURRENT_SCHEMA_VERSION = 4
 
 export type LayerType = 'rectangle' | 'circle' | 'text' | 'image'
 /** Layer types that the drawing tools create directly. */
 export type ShapeLayerType = Exclude<LayerType, 'image'>
 
 /** Layer properties that the animation engine can interpolate. `fill` keys hold colours as numbers (utils/color.ts). */
-export const ANIMATABLE_PROPERTIES = ['x', 'y', 'width', 'height', 'rotation', 'opacity', 'fill'] as const
+export const ANIMATABLE_PROPERTIES = ['x', 'y', 'width', 'height', 'rotation', 'opacity', 'fill', 'scale', 'reveal'] as const
 export type AnimatableProperty = (typeof ANIMATABLE_PROPERTIES)[number]
 
 export const EASINGS = ['linear', 'easeIn', 'easeOut', 'easeInOut', 'hold', 'custom'] as const
@@ -39,6 +39,15 @@ export const DEFAULT_BEZIER: BezierCurve = [0.42, 0, 0.58, 1]
 
 /** Point that rotation turns around. */
 export type Pivot = 'center' | 'topLeft'
+
+/** Soft copy of the object drawn behind it. With no offset it reads as a glow. */
+export interface LayerShadow {
+  /** #RRGGBB */
+  color: string
+  blur: number
+  offsetX: number
+  offsetY: number
+}
 
 export interface LayerAnimation {
   tracks: KeyframeTracks
@@ -69,6 +78,18 @@ export interface BaseLayer {
   locked: boolean
   /** Stacking order within the scene. 0 is the bottom-most layer. */
   zIndex: number
+  /** Size multiplier around `pivot`, on top of width/height. Lets text zoom too. */
+  scale: number
+  /** 0..1: how much of a text layer's content is typed out. Other layers ignore it. */
+  reveal: number
+  /** Outline colour (#RRGGBB) and width; 0 means no outline. */
+  strokeColor: string
+  strokeWidth: number
+  shadow: LayerShadow | null
+  /** First frame the layer is on screen. */
+  inFrame: number
+  /** Frame at which the layer leaves the screen (exclusive); null = until the scene ends. */
+  outFrame: number | null
   animation: LayerAnimation
 }
 
@@ -116,6 +137,37 @@ export interface ImageAsset {
   dataUrl: string
 }
 
+export const AUDIO_MIME_TYPES = ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/mp4', 'audio/flac', 'audio/webm'] as const
+export type AudioMimeType = (typeof AUDIO_MIME_TYPES)[number]
+
+/** A sound file, stored as a base64 data URL. Only ever handed to the browser's audio decoder. */
+export interface AudioAsset {
+  id: string
+  name: string
+  mimeType: AudioMimeType
+  durationSeconds: number
+  dataUrl: string
+}
+
+/** A piece of an audio asset placed on the scene's timeline. */
+export interface AudioClip {
+  id: string
+  name: string
+  assetId: string
+  startFrame: number
+  /** Seconds skipped at the start of the asset. */
+  offset: number
+  /** Seconds played. */
+  duration: number
+  /** Loudness multiplier, 0..2. */
+  volume: number
+  /** Seconds. */
+  fadeIn: number
+  fadeOut: number
+  muted: boolean
+}
+export type AudioClipPatch = Partial<Omit<AudioClip, 'id' | 'assetId'>>
+
 /** Identifies one keyframe within a project scene. */
 export interface KeyframeRef {
   layerId: string
@@ -136,6 +188,7 @@ export interface Scene {
   /** Canvas background colour, #RRGGBB */
   background: string
   layers: Layer[]
+  audio: AudioClip[]
 }
 
 export interface Project {
@@ -152,6 +205,8 @@ export interface Project {
   scenes: Scene[]
   /** Shared media referenced by layers (images). */
   assets: ImageAsset[]
+  /** Sounds referenced by audio clips. */
+  audioAssets: AudioAsset[]
 }
 
 export interface ProjectSummary {
@@ -181,4 +236,16 @@ export const LIMITS = {
   maxAssetDataUrlLength: 2_100_000,
   maxImageDimension: 2048,
   maxImportImageBytes: 15 * 1024 * 1024,
+  minScale: 0.01,
+  maxScale: 50,
+  maxStrokeWidth: 200,
+  maxShadowBlur: 300,
+  maxShadowOffset: 1000,
+  audioClipsPerScene: 200,
+  audioAssetsPerProject: 100,
+  maxImportAudioBytes: 10 * 1024 * 1024,
+  maxAudioDataUrlLength: 14_000_000,
+  maxAudioSeconds: 1800,
+  minClipSeconds: 0.05,
+  maxVolume: 2,
 } as const

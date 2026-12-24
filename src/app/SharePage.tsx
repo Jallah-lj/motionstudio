@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AudioPlayer } from '../audio/audio-player'
 import type { Project } from '../engine/types'
 import { loadProjectImages, SceneRenderer } from '../render/scene-renderer'
 import { loadSharedProject } from '../services/cloud/cloud-session'
@@ -75,6 +76,9 @@ function Player({ project }: { project: Project }) {
   const [fit, setFit] = useState(1)
   const [ready, setReady] = useState(false)
   const duration = scene.durationFrames
+  const hasSound = scene.audio.length > 0
+  // Browsers only allow sound after a click, so it starts off when the page opens.
+  const [soundOn, setSoundOn] = useState(false)
 
   // Build the renderer once images are decoded.
   useEffect(() => {
@@ -116,17 +120,28 @@ function Player({ project }: { project: Project }) {
     let raf = 0
     let last = performance.now()
     let position = frame
+    const audio = new AudioPlayer()
+    const playSound = () => {
+      if (!soundOn) return
+      void audio.play(project, scene, () => ((position + ((performance.now() - last) / 1000) * project.fps) % duration) / project.fps)
+    }
+    playSound()
     const tick = (now: number) => {
-      position = (position + ((now - last) / 1000) * project.fps) % duration
+      const next = position + ((now - last) / 1000) * project.fps
+      position = next % duration
       last = now
+      if (next >= duration) playSound()
       setFrame(Math.floor(position))
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
+    return () => {
+      cancelAnimationFrame(raf)
+      audio.dispose()
+    }
     // `frame` is only the starting point; restarting on every frame would stall playback.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, ready, project.fps, duration])
+  }, [playing, ready, project, scene, duration, soundOn])
 
   const scrub = useCallback(
     (value: number) => {
@@ -157,6 +172,19 @@ function Player({ project }: { project: Project }) {
         >
           {playing ? <Icons.Pause /> : <Icons.Play />}
         </button>
+        {hasSound && (
+          <button
+            type="button"
+            className={styles.play}
+            onClick={() => setSoundOn((value) => !value)}
+            aria-label={soundOn ? 'Turn sound off' : 'Turn sound on'}
+            title={soundOn ? 'Turn sound off' : 'Turn sound on'}
+            aria-pressed={soundOn}
+            data-testid="share-sound"
+          >
+            {soundOn ? <Icons.Sound /> : <Icons.SoundOff />}
+          </button>
+        )}
         <input
           type="range"
           className={styles.scrubber}

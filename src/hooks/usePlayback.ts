@@ -1,11 +1,15 @@
 import { useEffect } from 'react'
+import { AudioPlayer } from '../audio/audio-player'
 import { useEditorStore } from '../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../stores/project-store'
+
+const audio = new AudioPlayer()
 
 /**
  * Advances the playhead in real time while playing, looping at the end of the
  * scene. Time-based (not frame-counting) so playback speed is independent of
- * the display refresh rate.
+ * the display refresh rate. Sound restarts with each loop and whenever the
+ * playhead or the sounds change, so it never drifts from the picture.
  */
 export function usePlayback(): void {
   const isPlaying = useEditorStore((state) => state.isPlaying)
@@ -13,18 +17,53 @@ export function usePlayback(): void {
   useEffect(() => {
     if (!isPlaying) return
     let rafId = 0
-    const startTime = performance.now()
-    const startFrame = useEditorStore.getState().currentFrame
+    let startTime = performance.now()
+    let startFrame = useEditorStore.getState().currentFrame
+    let shownFrame = startFrame
+    let loop = 0
 
-    const tick = (now: number) => {
+    const position = () => {
       const { project } = useProjectStore.getState()
-      const duration = selectActiveScene(useProjectStore.getState()).durationFrames
-      const elapsedFrames = Math.floor(((now - startTime) / 1000) * project.fps)
-      const frame = (startFrame + elapsedFrames) % Math.max(1, duration)
-      if (frame !== useEditorStore.getState().currentFrame) useEditorStore.setState({ currentFrame: frame })
+      const duration = Math.max(1, selectActiveScene(useProjectStore.getState()).durationFrames)
+      const frames = startFrame + ((performance.now() - startTime) / 1000) * project.fps
+      return { frame: frames % duration, loop: Math.floor(frames / duration), fps: project.fps }
+    }
+    const playAudio = () => {
+      const state = useProjectStore.getState()
+      void audio.play(state.project, selectActiveScene(state), () => {
+        const { frame, fps } = position()
+        return frame / fps
+      })
+    }
+
+    const tick = () => {
+      const current = useEditorStore.getState().currentFrame
+      if (current !== shownFrame) {
+        // The playhead was moved by hand: carry on from there.
+        startFrame = current
+        startTime = performance.now()
+        loop = 0
+        playAudio()
+      }
+      const now = position()
+      if (now.loop !== loop) {
+        loop = now.loop
+        playAudio()
+      }
+      shownFrame = Math.floor(now.frame)
+      if (shownFrame !== current) useEditorStore.setState({ currentFrame: shownFrame })
       rafId = requestAnimationFrame(tick)
     }
+    playAudio()
     rafId = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(rafId)
+    const unsubscribe = useProjectStore.subscribe((state, previous) => {
+      const [scene, before] = [selectActiveScene(state), selectActiveScene(previous)]
+      if (scene.audio !== before.audio || scene.durationFrames !== before.durationFrames || state.project.fps !== previous.project.fps) playAudio()
+    })
+    return () => {
+      cancelAnimationFrame(rafId)
+      unsubscribe()
+      audio.stop()
+    }
   }, [isPlaying])
 }

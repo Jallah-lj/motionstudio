@@ -13,6 +13,7 @@ import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import { selectWithGroup } from '../../services/grouping'
 import { boxAttrs } from '../../render/layer-shapes'
+import { importAndPlaceSound } from '../../services/audio-import'
 import { importAndPlaceImage } from '../../services/image-placement'
 import { roundTo } from '../../utils/math'
 import { computeSnap } from '../../utils/snapping'
@@ -201,9 +202,13 @@ export function AnimationCanvas() {
 
   const handleFileDrop = useCallback(
     (event: ReactDragEvent<HTMLDivElement>) => {
-      const file = [...event.dataTransfer.files].find((candidate) => candidate.type.startsWith('image/'))
+      const file = [...event.dataTransfer.files].find((candidate) => /^(image|audio)\//.test(candidate.type))
       if (!file || !editing) return
       event.preventDefault()
+      if (file.type.startsWith('audio/')) {
+        void importAndPlaceSound(file)
+        return
+      }
       const rect = event.currentTarget.getBoundingClientRect()
       const point = screenToLogical({ x: event.clientX - rect.left, y: event.clientY - rect.top }, origin, scale)
       void importAndPlaceImage(file, point)
@@ -217,10 +222,10 @@ export function AnimationCanvas() {
       for (const node of nodes) {
         const layer = layersById.get(node.id())
         if (!layer) continue
-        const scaleX = Math.abs(node.scaleX())
-        const scaleY = Math.abs(node.scaleY())
+        const scaleX = Math.abs(node.scaleX()) / layer.scale
+        const scaleY = Math.abs(node.scaleY()) / layer.scale
         // Bake scale into width/height so strokes and text never render stretched.
-        node.scale({ x: 1, y: 1 })
+        node.scale({ x: layer.scale, y: layer.scale })
         const width = Math.max(1, layer.width * scaleX)
         const height = Math.max(1, layer.height * scaleY)
         // The node sits on the pivot; convert back to the box's top-left at its new size.

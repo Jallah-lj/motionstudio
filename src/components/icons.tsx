@@ -231,4 +231,26 @@ export const Icons = {
       <path d="m4 4 8 8M12 4l-8 8" />
     </Icon>
   ),
+  Library: (p: IconProps) => (
+    <Icon {...p}>
+      <path d="M8 2.5 9.4 6.6 13.5 8 9.4 9.4 8 13.5 6.6 9.4 2.5 8l4.1-1.4z" />
+    </Icon>
+  ),
+  Sound: (p: IconProps) => (
+    <Icon {...p}>
+      <path d="M2.5 6.2v3.6H5L8.5 13V3L5 6.2zM11 5.8a3 3 0 0 1 0 4.4M12.8 4a5.6 5.6 0 0 1 0 8" />
+    </Icon>
+  ),
+  SoundOff: (p: IconProps) => (
+    <Icon {...p}>
+      <path d="M2.5 6.2v3.6H5L8.5 13V3L5 6.2zM11 6.2l3 3.6M14 6.2l-3 3.6" />
+    </Icon>
+  ),
+  Scissors: (p: IconProps) => (
+    <Icon {...p}>
+      <circle cx="4.5" cy="4.5" r="1.8" />
+      <circle cx="4.5" cy="11.5" r="1.8" />
+      <path d="M6 5.6 13.5 11M6 10.4 13.5 5" />
+    </Icon>
+  ),
 }

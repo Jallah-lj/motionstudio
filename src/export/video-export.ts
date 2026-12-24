@@ -1,6 +1,7 @@
+import { mixScene } from '../audio/mixer'
 import type { Project } from '../engine/types'
 import { loadProjectImages, SceneRenderer } from '../render/scene-renderer'
-import type { EncoderRequest, EncoderResponse, VideoExportSettings } from './export-types'
+import type { EncoderRequest, EncoderResponse, VideoCodecName, VideoExportSettings } from './export-types'
 import { GIF_MAX_DIMENSION, outputFrameCount, timelineFrameAt } from './export-types'
 
 export interface ExportProgress {
@@ -13,6 +14,30 @@ export class ExportCancelledError extends Error {
     super('Export cancelled.')
     this.name = 'ExportCancelledError'
   }
+}
+
+export interface VideoExportResult {
+  blob: Blob
+  codec: VideoCodecName | null
+  /** Things that are missing from the file, in words for the user. */
+  warnings: string[]
+}
+
+/** The codec this computer would use for a video of this size, or null when it can't make one. */
+export function probeVideoCodec(width: number, height: number): Promise<VideoCodecName | null> {
+  if (typeof Worker === 'undefined') return Promise.resolve(null)
+  const worker = new Worker(new URL('./encoder.worker.ts', import.meta.url), { type: 'module' })
+  return new Promise<VideoCodecName | null>((resolve) => {
+    worker.onmessage = (event: MessageEvent<EncoderResponse>) => resolve(event.data.type === 'probed' ? event.data.codec : null)
+    worker.onerror = () => resolve(null)
+    worker.postMessage({ type: 'probe', width, height } satisfies EncoderRequest)
+  }).finally(() => worker.terminate())
+}
+
+/** Output size in pixels. Video encoders need even numbers. */
+export function outputSize(project: Pick<Project, 'width' | 'height'>, scale: number): { width: number; height: number } {
+  const even = (value: number) => Math.max(2, Math.round((value * scale) / 2) * 2)
+  return { width: even(project.width), height: even(project.height) }
 }
 
 /** Effective scale after format limits (GIFs are capped so files stay reasonable). */
@@ -33,13 +58,17 @@ export async function exportVideo(
   settings: VideoExportSettings,
   onProgress: (progress: ExportProgress) => void,
   signal: AbortSignal,
-): Promise<Blob> {
+): Promise<VideoExportResult> {
   const scene = project.scenes[sceneIndex]
   if (!scene) throw new Error('Scene not found.')
   if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') {
     throw new Error('This browser does not support background encoding. Use a recent Chrome, Edge or Firefox.')
   }
   const total = outputFrameCount(scene.durationFrames, project.fps, settings.fps)
+  const warnings: string[] = []
+  const { audio, failed } = settings.format === 'mp4' ? await mixScene(project, scene) : { audio: null, failed: [] }
+  if (failed.length > 0) warnings.push(`These sounds could not be read and are missing: ${failed.join(', ')}.`)
+  if (signal.aborted) throw new ExportCancelledError()
   const images = await loadProjectImages(project)
   const renderer = new SceneRenderer(project, scene, { scale: effectiveScale(project, settings), images })
   const worker = new Worker(new URL('./encoder.worker.ts', import.meta.url), { type: 'module' })
@@ -68,7 +97,12 @@ export async function exportVideo(
   signal.addEventListener('abort', onAbort)
 
   try {
-    await send({ type: 'start', format: settings.format, width: renderer.width, height: renderer.height, fps: settings.fps })
+    const ready = await send(
+      { type: 'start', format: settings.format, width: renderer.width, height: renderer.height, fps: settings.fps, audio },
+      audio ? audio.channels.map((channel) => channel.buffer) : [],
+    )
+    if (ready.type !== 'ready') throw new Error('Unexpected encoder response.')
+    if (audio && !ready.hasAudio) warnings.push('This browser cannot encode sound, so the video is silent. Try Chrome or Edge.')
     for (let index = 0; index < total; index += 1) {
       const canvas = renderer.renderFrame(timelineFrameAt(index, project.fps, settings.fps))
       const bitmap = await createImageBitmap(canvas)
@@ -77,7 +111,7 @@ export async function exportVideo(
     }
     const result = await send({ type: 'finish' })
     if (result.type !== 'done') throw new Error('Unexpected encoder response.')
-    return new Blob([result.bytes], { type: result.mimeType })
+    return { blob: new Blob([result.bytes], { type: result.mimeType }), codec: ready.codec, warnings }
   } finally {
     signal.removeEventListener('abort', onAbort)
     worker.terminate()

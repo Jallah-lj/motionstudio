@@ -1,7 +1,7 @@
 import { clamp } from '../utils/math'
 import { dissolveSingletons } from './group-operations'
 import { LIMITS } from './types'
-import type { Layer, LayerPatch, LayerType } from './types'
+import type { Layer, LayerPatch, LayerShadow, LayerType } from './types'
 
 /**
  * Pure, immutable operations on a scene's layer list. Every function returns a
@@ -58,6 +58,18 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
   if (patch.groupId !== undefined) next.groupId = patch.groupId
   if (patch.visible !== undefined) next.visible = patch.visible
   if (patch.locked !== undefined) next.locked = patch.locked
+  if (patch.scale !== undefined) next.scale = clamp(finite(patch.scale, layer.scale), LIMITS.minScale, LIMITS.maxScale)
+  if (patch.reveal !== undefined) next.reveal = clamp(finite(patch.reveal, layer.reveal), 0, 1)
+  if (patch.strokeColor !== undefined && /^#[0-9a-fA-F]{6}$/.test(patch.strokeColor)) next.strokeColor = patch.strokeColor.toLowerCase()
+  if (patch.strokeWidth !== undefined) next.strokeWidth = clamp(finite(patch.strokeWidth, layer.strokeWidth), 0, LIMITS.maxStrokeWidth)
+  if (patch.shadow !== undefined) next.shadow = patch.shadow && sanitizeShadow(patch.shadow)
+  if (patch.inFrame !== undefined || patch.outFrame !== undefined) {
+    const start = Math.round(clamp(finite(patch.inFrame, layer.inFrame), 0, LIMITS.maxDurationFrames - 1))
+    const end = patch.outFrame === undefined ? layer.outFrame : patch.outFrame
+    next.inFrame = start
+    // A layer always stays on screen for at least one frame.
+    next.outFrame = end === null ? null : Math.round(clamp(end, start + 1, LIMITS.maxDurationFrames))
+  }
   if (patch.zIndex !== undefined) next.zIndex = Math.max(0, Math.round(finite(patch.zIndex, layer.zIndex)))
 
   if (layer.type === 'text') {
@@ -77,6 +89,16 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
   const keys = Object.keys(next) as (keyof T)[]
   const changed = keys.some((key) => next[key as string] !== layer[key])
   return changed ? (next as T) : layer
+}
+
+function sanitizeShadow(shadow: LayerShadow): LayerShadow {
+  const offset = (value: number) => clamp(finite(value, 0), -LIMITS.maxShadowOffset, LIMITS.maxShadowOffset)
+  return {
+    color: /^#[0-9a-fA-F]{6}$/.test(shadow.color) ? shadow.color.toLowerCase() : '#000000',
+    blur: clamp(finite(shadow.blur, 0), 0, LIMITS.maxShadowBlur),
+    offsetX: offset(shadow.offsetX),
+    offsetY: offset(shadow.offsetY),
+  }
 }
 
 /** Keeps rotation in (-180, 180] so values stay readable after repeated spins. */

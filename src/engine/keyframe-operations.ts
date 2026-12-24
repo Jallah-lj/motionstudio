@@ -39,7 +39,10 @@ export function sanitizeAnimatedValue(property: AnimatableProperty, value: numbe
       return clamp(value, LIMITS.minLayerSize, LIMITS.maxCoordinate)
     case 'rotation':
       return clamp(value, -36_000, 36_000)
+    case 'scale':
+      return clamp(value, LIMITS.minScale, LIMITS.maxScale)
     case 'opacity':
+    case 'reveal':
       return clamp(value, 0, 1)
     case 'fill':
       return clamp(Math.round(value), 0, 0xffffffff)
