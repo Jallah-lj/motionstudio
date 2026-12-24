@@ -133,6 +133,32 @@
   font-variant-numeric: tabular-nums;
 }
 
+.download {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.download a {
+  flex-shrink: 0;
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.download a:hover {
+  color: var(--color-accent-hover);
+}
+
+.download p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 @media (max-width: 640px) {
   .blanks {
     gap: 8px;

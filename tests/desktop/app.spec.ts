@@ -108,6 +108,7 @@ test('exports an MP4 with the built-in encoder', async ({ launch }, testInfo) =>
 
 test('keeps the page isolated from the computer', async ({ launch }) => {
   const { app, page } = await launch()
+  await expect(page.getByTestId('download-windows')).toHaveCount(0)
   await page.getByTestId('template-blank').click()
   await createObject(page, 'rectangle', 640, 360)
   await expect(page.getByTestId('layer-count')).toHaveText('1')

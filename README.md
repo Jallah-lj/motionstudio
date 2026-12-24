@@ -168,6 +168,7 @@ npm run desktop:dist   # build the installer: desktop/release/MotionStudio-Setup
 - It installs for the current user, without administrator rights, and links `.motionstudio` files to the app. Uninstalling keeps your projects.
 - The app has its own storage, separate from the browser's. Sign in, or use project files, to move projects between them.
 - There are no automatic updates: install a newer version over the old one. The version number is in `desktop/package.json`.
+- Published installers are on the [releases page](https://github.com/Jallah-lj/motionstudio/releases). To publish a new version: raise the version in `desktop/package.json`, run `npm run desktop:dist`, attach the installer to a GitHub release tagged `v<version>`, then update `RELEASED_VERSION` in `src/services/desktop.ts` so the site's download link points to it.
 - After changing the logo, run `node desktop/make-icon.mjs`.
 
 ## Deployment (Cloudflare Pages)

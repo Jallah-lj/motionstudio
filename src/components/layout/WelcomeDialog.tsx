@@ -10,6 +10,7 @@ import { useProjectStore } from '../../stores/project-store'
 import { Icons } from '../icons'
 import { Modal } from '../ui/Modal'
 import { TemplatePreview } from './TemplatePreview'
+import { canInstallDesktopApp, WINDOWS_INSTALLER } from '../../services/desktop'
 import styles from './WelcomeDialog.module.css'
 
 const RECENT_LIMIT = 5
@@ -119,6 +120,17 @@ function Welcome() {
             ))}
           </ul>
         </>
+      )}
+
+      {canInstallDesktopApp() && (
+        <aside className={styles.download}>
+          <a href={WINDOWS_INSTALLER.url} rel="noopener" data-testid="download-windows">
+            Download for Windows
+          </a>
+          <p>
+            The same editor as an app, version {WINDOWS_INSTALLER.version} (122 MB). Windows warns about an unknown publisher because the installer isn’t signed yet: choose <b>More info</b>, then <b>Run anyway</b>.
+          </p>
+        </aside>
       )}
     </Modal>
   )

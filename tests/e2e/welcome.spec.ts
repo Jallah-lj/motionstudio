@@ -29,6 +29,27 @@ test.describe('start screen', () => {
   })
 })
 
+test.describe('Windows download', () => {
+  test('links to the installer from the start screen and the Projects menu', async ({ page }) => {
+    const installer = /^https:\/\/github\.com\/Jallah-lj\/motionstudio\/releases\/download\/v([\d.]+)\/MotionStudio-Setup-\1\.exe$/
+    await page.goto('/')
+    await expect(page.getByTestId('download-windows')).toHaveAttribute('href', installer)
+    await page.getByTestId('template-blank').click()
+    await page.getByTestId('project-menu').click()
+    await expect(page.getByTestId('menu-download-windows')).toHaveAttribute('href', installer)
+  })
+
+  test.describe('on other systems', () => {
+    test.use({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/150.0 Safari/537.36' })
+    test('is not offered', async ({ page }) => {
+      await openEditor(page)
+      await page.getByTestId('project-menu').click()
+      await expect(page.getByTestId('export-project')).toBeVisible()
+      await expect(page.getByTestId('menu-download-windows')).toHaveCount(0)
+    })
+  })
+})
+
 test.describe('phone layout', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
