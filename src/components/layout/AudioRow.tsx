@@ -1,15 +1,15 @@
 import { memo, useEffect, useRef } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { PEAKS_PER_SECOND, waveformPeaks } from '../../audio/audio-buffers'
-import { applyClipPatch, trimClipStart } from '../../engine/audio-operations'
+import { applyClipPatch, clipEndFrame, trimClipStart } from '../../engine/audio-operations'
 import type { AudioClip, AudioClipPatch } from '../../engine/types'
 import { useAudioBuffer } from '../../hooks/useAudioBuffer'
+import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import { useThemeStore } from '../../stores/theme-store'
 import { Icons } from '../icons'
 import styles from './BottomTimeline.module.css'
-import { PX_PER_FRAME } from './timeline-scale'
 import { useTimelineDrag } from './useTimelineDrag'
 
 interface AudioRowProps {
@@ -27,6 +27,7 @@ export function AudioRow({ clip, fps, durationFrames, onScrubStart, onScrubMove 
   const selected = useSelectionStore((state) => state.selectedAudioId === clip.id)
   const selectAudio = useSelectionStore((state) => state.selectAudio)
   const buffer = useAudioBuffer(asset)
+  const scale = useEditorStore((state) => state.timelineScale)
 
   const patchFor = (mode: 'move' | 'start' | 'end', delta: number): AudioClipPatch => {
     if (mode === 'move') return { startFrame: Math.min(clip.startFrame + delta, durationFrames - 1) }
@@ -35,9 +36,10 @@ export function AudioRow({ clip, fps, durationFrames, onScrubStart, onScrubMove 
   const { mode, delta, handlers } = useTimelineDrag<'move' | 'start' | 'end'>(
     () => selectAudio(clip.id),
     (dropped, frames) => updateAudioClip(clip.id, patchFor(dropped, frames)),
+    (dragged) => (dragged === 'end' ? [Math.round(clipEndFrame(clip, fps))] : [clip.startFrame]),
   )
   const shown = mode && asset ? applyClipPatch(clip, patchFor(mode, delta), asset.durationSeconds) : clip
-  const width = Math.max(4, shown.duration * fps * PX_PER_FRAME)
+  const width = Math.max(4, shown.duration * fps * scale)
 
   return (
     <div className={styles.rowContents} data-selected={selected || undefined}>
@@ -56,10 +58,10 @@ export function AudioRow({ clip, fps, durationFrames, onScrubStart, onScrubMove 
           {clip.name}
         </button>
       </div>
-      <div className={`${styles.track} ${styles.audioTrack}`} style={{ width: durationFrames * PX_PER_FRAME }} onPointerDown={onScrubStart} onPointerMove={onScrubMove}>
+      <div className={`${styles.track} ${styles.audioTrack}`} style={{ width: durationFrames * scale }} onPointerDown={onScrubStart} onPointerMove={onScrubMove}>
         <div
           className={styles.clip}
-          style={{ left: shown.startFrame * PX_PER_FRAME, width }}
+          style={{ left: shown.startFrame * scale, width }}
           data-muted={clip.muted || undefined}
           data-testid="audio-clip"
           data-start={shown.startFrame}

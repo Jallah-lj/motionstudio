@@ -1,27 +1,45 @@
 import { projectIndexSchema } from '../../engine/project-schema'
-import { deserializeProject, MAX_SERIALIZED_BYTES, serializeProject } from '../../engine/project-serializer'
+import { attachAssets, detachAssets, referencedParts } from '../../engine/detached-assets'
+import { parseProjectData } from '../../engine/project-serializer'
+import type { DeserializeResult } from '../../engine/project-serializer'
+import { ensureMedia, mediaBlob } from '../../media/media-library'
+import type { MediaStore } from '../../media/media-library'
+import { adoptEmbeddedMedia } from '../portable-project'
 import type { Project, ProjectSummary } from '../../engine/types'
 import type { LocalStorageProjectRepository } from './local-storage'
 import { PersistenceError } from './project-repository'
 import type { LoadResult, ProjectRepository } from './project-repository'
 
 const DEFAULT_NAME = 'motionstudio'
-const VERSION = 1
+const VERSION = 2
 /** Project JSON by id, apart from the summaries so listing never reads the (large) projects. */
 const PROJECTS = 'projects'
 const SUMMARIES = 'summaries'
 /** Raw text of projects that failed validation, by id. */
 const RECOVERY = 'recovery'
+/** Videos, pictures and sounds: { data, addedAt } by key, shared between projects. */
+const MEDIA = 'media'
+/** Media keys each project uses, by project id. */
+const MEDIA_USE = 'media-use'
 /** Holds the id of the last opened project under LAST. */
 const META = 'meta'
 const LAST = 'last'
 
-type StoreName = typeof PROJECTS | typeof SUMMARIES | typeof RECOVERY | typeof META
+const STORES = [PROJECTS, SUMMARIES, RECOVERY, META, MEDIA, MEDIA_USE] as const
+type StoreName = (typeof STORES)[number]
+
+interface StoredMedia {
+  data: Blob | string
+  addedAt: number
+}
+
+/** Unused media is kept this long: another tab may have added it and not saved its project yet. */
+const MEDIA_GRACE_MS = 24 * 60 * 60 * 1000
 
 function toPersistenceError(error: unknown): PersistenceError {
   if (error instanceof PersistenceError) return error
   if (error instanceof DOMException && error.name === 'QuotaExceededError') {
-    return new PersistenceError('This device is out of storage space. Export your project to keep a copy.', 'quota', { cause: error })
+    return new PersistenceError('This device is out of storage space. Free some space, or delete projects you no longer need.', 'quota', { cause: error })
   }
   return new PersistenceError('Could not access browser storage.', 'unknown', { cause: error })
 }
@@ -33,6 +51,10 @@ function requestResult<T>(request: IDBRequest<T>): Promise<T> {
   })
 }
 
+async function putIfMissing(store: IDBObjectStore, key: string, data: Blob | string): Promise<void> {
+  if ((await requestResult(store.getKey(key))) === undefined) store.put({ data, addedAt: Date.now() } satisfies StoredMedia, key)
+}
+
 /**
  * Persists projects in IndexedDB, which allows far more than the ~5 MB of
  * localStorage. Malformed data never throws out of this class; it is reported
@@ -42,7 +64,7 @@ function requestResult<T>(request: IDBRequest<T>): Promise<T> {
  * jobs: its projects are moved here by `importLegacy`, and it takes a last
  * copy in `saveOnExit`, because IndexedDB can't write synchronously.
  */
-export class IndexedDbProjectRepository implements ProjectRepository {
+export class IndexedDbProjectRepository implements ProjectRepository, MediaStore {
   private database: Promise<IDBDatabase> | null = null
   private readonly factory: IDBFactory
   private readonly legacy: LocalStorageProjectRepository | null
@@ -69,7 +91,7 @@ export class IndexedDbProjectRepository implements ProjectRepository {
     const opening = new Promise<IDBDatabase>((resolve, reject) => {
       const request = this.factory.open(this.name, VERSION)
       request.onupgradeneeded = () => {
-        for (const store of [PROJECTS, SUMMARIES, RECOVERY, META]) request.result.createObjectStore(store)
+        for (const store of STORES) if (!request.result.objectStoreNames.contains(store)) request.result.createObjectStore(store)
       }
       request.onsuccess = () => {
         const database = request.result
@@ -97,7 +119,7 @@ export class IndexedDbProjectRepository implements ProjectRepository {
   private async transact<T>(mode: IDBTransactionMode, work: (store: (name: StoreName) => IDBObjectStore) => Promise<T>): Promise<T> {
     const database = await this.connect()
     try {
-      const transaction = database.transaction([PROJECTS, SUMMARIES, RECOVERY, META], mode, { durability: mode === 'readwrite' ? 'strict' : 'default' })
+      const transaction = database.transaction([...STORES], mode, { durability: mode === 'readwrite' ? 'strict' : 'default' })
       const committed = new Promise<void>((resolve, reject) => {
         transaction.oncomplete = () => resolve()
         transaction.onabort = () => reject(transaction.error ?? new Error('Transaction aborted'))
@@ -151,8 +173,10 @@ export class IndexedDbProjectRepository implements ProjectRepository {
   async load(id: string): Promise<LoadResult> {
     const raw: unknown = await this.transact('readonly', (store) => requestResult(store(PROJECTS).get(id)))
     if (raw === undefined) return { status: 'not-found' }
-    const result = typeof raw === 'string' ? deserializeProject(raw) : ({ ok: false, error: 'Project data is not text.' } as const)
+    const result = await this.parse(raw)
     if (result.ok) {
+      await adoptEmbeddedMedia(result, true)
+      await ensureMedia(result.project)
       await this.transact('readwrite', async (store) => store(META).put(id, LAST))
       return { status: 'ok', project: result.project }
     }
@@ -163,6 +187,49 @@ export class IndexedDbProjectRepository implements ProjectRepository {
       store(SUMMARIES).delete(id)
     })
     return { status: 'invalid', error: result.error, recoveryKey: `${RECOVERY}/${id}` }
+  }
+
+  /** Reads a stored document and puts its pictures and sounds back. */
+  private async parse(raw: unknown): Promise<DeserializeResult> {
+    if (typeof raw !== 'string') return { ok: false, error: 'Project data is not text.' }
+    let data: unknown
+    try {
+      data = JSON.parse(raw)
+    } catch {
+      return { ok: false, error: 'Project data is not valid JSON.' }
+    }
+    const keys = referencedParts(data)
+    if (keys.length === 0) return parseProjectData(data)
+    const parts = await this.transact('readonly', async (store) => {
+      const found = await Promise.all(keys.map((key) => requestResult(store(MEDIA).get(key)) as Promise<StoredMedia | undefined>))
+      return new Map(found.flatMap((media, index) => (typeof media?.data === 'string' ? [[keys[index], media.data] as const] : [])))
+    })
+    return parseProjectData(attachAssets(data, parts))
+  }
+
+  async putMedia(id: string, data: Blob): Promise<void> {
+    await this.transact('readwrite', (store) => putIfMissing(store(MEDIA), id, data))
+  }
+
+  async getMedia(id: string): Promise<Blob | null> {
+    const media = (await this.transact('readonly', (store) => requestResult(store(MEDIA).get(id)))) as StoredMedia | undefined
+    return media && typeof media.data !== 'string' ? media.data : null
+  }
+
+  /** Frees the space of media that no saved project uses any more. */
+  async removeUnusedMedia(now = Date.now()): Promise<number> {
+    return this.transact('readwrite', async (store) => {
+      const used = new Set(((await requestResult(store(MEDIA_USE).getAll())) as string[][]).flat())
+      let removed = 0
+      for (const key of await requestResult(store(MEDIA).getAllKeys())) {
+        if (used.has(String(key))) continue
+        const media = (await requestResult(store(MEDIA).get(key))) as StoredMedia
+        if (now - media.addedAt < MEDIA_GRACE_MS) continue
+        store(MEDIA).delete(key)
+        removed += 1
+      }
+      return removed
+    })
   }
 
   async loadLast(): Promise<LoadResult> {
@@ -176,14 +243,17 @@ export class IndexedDbProjectRepository implements ProjectRepository {
   }
 
   async save(project: Project): Promise<void> {
-    const serialized = serializeProject(project)
-    // Refuse what could not be read back later.
-    if (serialized.length > MAX_SERIALIZED_BYTES) {
-      throw new PersistenceError(`This project is over the ${MAX_SERIALIZED_BYTES / 1024 / 1024} MB limit. Remove some images to save it.`, 'quota')
-    }
+    const { json, parts } = detachAssets(project)
     const summary: ProjectSummary = { id: project.id, name: project.name, updatedAt: project.updatedAt }
     await this.transact('readwrite', async (store) => {
-      store(PROJECTS).put(serialized, project.id)
+      for (const [key, data] of parts) await putIfMissing(store(MEDIA), key, data)
+      // Normally stored on import already; this covers videos pasted from a project that was deleted since.
+      for (const { id } of project.videoAssets) {
+        const blob = mediaBlob(id)
+        if (blob) await putIfMissing(store(MEDIA), id, blob)
+      }
+      store(PROJECTS).put(json, project.id)
+      store(MEDIA_USE).put([...parts.keys(), ...project.videoAssets.map((asset) => asset.id)], project.id)
       store(SUMMARIES).put(summary, project.id)
       store(META).put(project.id, LAST)
     })
@@ -206,6 +276,11 @@ export class IndexedDbProjectRepository implements ProjectRepository {
     await this.transact('readwrite', async (store) => {
       store(PROJECTS).delete(id)
       store(SUMMARIES).delete(id)
+      // Give the space back straight away, except for what copies of the project still use.
+      const own = ((await requestResult(store(MEDIA_USE).get(id))) as string[] | undefined) ?? []
+      store(MEDIA_USE).delete(id)
+      const used = new Set(((await requestResult(store(MEDIA_USE).getAll())) as string[][]).flat())
+      for (const key of own) if (!used.has(key)) store(MEDIA).delete(key)
       if ((await requestResult(store(META).get(LAST))) === id) store(META).delete(LAST)
     })
   }

@@ -6,8 +6,8 @@ import { SyncedProjectRepository } from '../persistence/synced-repository'
 import type { SyncBaseStore } from '../persistence/sync-base-store'
 import type { ProjectRepository } from '../persistence/project-repository'
 import type { CloudBackend, ShareInfo } from './cloud-backend'
-import { CloudError, SHARE_ID_PATTERN } from './cloud-backend'
-import { deserializeProject, serializeProject } from '../../engine/project-serializer'
+import { CloudError, MAX_CLOUD_LENGTH, SHARE_ID_PATTERN } from './cloud-backend'
+import { loadPortable, serializePortable } from '../portable-project'
 import type { Project } from '../../engine/types'
 import { readFirebaseConfig } from './firebase-config'
 
@@ -231,8 +231,9 @@ export async function publishCurrentShare(existingShareId?: string): Promise<Sha
   const target = requireSignedIn()
   if (typeof target === 'string') return { ok: false, error: target }
   const { project } = useProjectStore.getState()
-  const serialized = serializeProject(project)
   return attempt(async () => {
+    const serialized = await serializePortable(project, MAX_CLOUD_LENGTH)
+    if (serialized === null) throw new CloudError('This project is too large to share (9 MB limit). Export an MP4 instead.', 'too-large')
     if (existingShareId) {
       await target.backend.updateShare(target.uid, existingShareId, project.id, project.name, serialized)
       return existingShareId
@@ -267,6 +268,6 @@ export async function loadSharedProject(
   const result = await attempt(() => active.loadShare(shareId), 'Could not load the shared animation.')
   if (!result.ok) return result
   if (!result.value) return { ok: false, error: 'This share link does not exist or was revoked by its owner.' }
-  const parsed = deserializeProject(result.value.serialized)
+  const parsed = await loadPortable(result.value.serialized, false)
   return parsed.ok ? { ok: true, value: parsed.project } : { ok: false, error: 'This shared animation is damaged and cannot be played.' }
 }

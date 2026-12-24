@@ -1,4 +1,7 @@
-import type { AudioAsset, Project, Scene } from '../engine/types'
+import { planClip } from '../engine/audio-operations'
+import type { SoundClip } from '../engine/audio-operations'
+import type { AudioAsset, Project, VideoAsset } from '../engine/types'
+import { mediaBlob } from '../media/media-library'
 import { dataUrlToBytes } from './audio-data'
 
 export const MIX_SAMPLE_RATE = 48_000
@@ -20,23 +23,76 @@ export function decodeAsset(asset: AudioAsset): Promise<AudioBuffer> {
   return buffer
 }
 
-/** Decodes every sound a scene uses. Sounds that can't be decoded are left out and reported by name. */
-export async function loadSceneAudio(project: Project, scene: Scene): Promise<{ buffers: Map<string, AudioBuffer>; failed: string[] }> {
-  const used = new Set(scene.audio.map((clip) => clip.assetId))
-  const buffers = new Map<string, AudioBuffer>()
-  const failed: string[] = []
+/** Decoded sound, or a piece of it beginning `start` seconds into the file. */
+export interface LoadedSound {
+  buffer: AudioBuffer
+  start: number
+}
+
+/** Recently used pieces of video sound. A whole film's sound would not fit in memory. */
+const pieces = new Map<string, Promise<LoadedSound>>()
+const MAX_PIECES = 16
+
+async function decodeVideoPiece(asset: VideoAsset, from: number, to: number): Promise<LoadedSound> {
+  const blob = mediaBlob(asset.id)
+  if (!blob) throw new Error('The video file is missing.')
+  const { ALL_FORMATS, AudioBufferSink, BlobSource, Input } = await import('mediabunny')
+  const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS })
+  try {
+    const track = await input.getPrimaryAudioTrack()
+    if (!track || !(await track.canDecode())) throw new Error('No decodable sound.')
+    let result: AudioBuffer | null = null
+    for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers(from, to)) {
+      const { sampleRate, numberOfChannels } = buffer
+      result ??= new AudioBuffer({ length: Math.max(1, Math.ceil((to - from) * sampleRate)), sampleRate, numberOfChannels })
+      const position = Math.round((timestamp - from) * sampleRate)
+      const skip = Math.max(0, -position)
+      for (let channel = 0; channel < Math.min(numberOfChannels, result.numberOfChannels); channel += 1) {
+        const samples = buffer.getChannelData(channel).subarray(skip)
+        if (position + skip < result.length) result.copyToChannel(samples.subarray(0, result.length - position - skip), channel, position + skip)
+      }
+    }
+    // The sound can end before the picture does.
+    return { buffer: result ?? new AudioBuffer({ length: 1, sampleRate: MIX_SAMPLE_RATE, numberOfChannels: 1 }), start: from }
+  } finally {
+    input.dispose()
+  }
+}
+
+function videoPiece(asset: VideoAsset, from: number, to: number): Promise<LoadedSound> {
+  // Whole seconds, so playing the same part again finds the same piece.
+  const start = Math.floor(from)
+  const end = Math.ceil(to)
+  const key = `${asset.id}:${start}:${end}`
+  const piece = pieces.get(key) ?? decodeVideoPiece(asset, start, end)
+  pieces.delete(key)
+  pieces.set(key, piece)
+  piece.catch(() => pieces.delete(key))
+  if (pieces.size > MAX_PIECES) pieces.delete(pieces.keys().next().value!)
+  return piece
+}
+
+/** Decodes what is heard between two moments of a scene, by clip id. Sounds that can't be decoded are left out and reported by name. */
+export async function loadSounds(project: Project, clips: readonly SoundClip[], from: number, to: number): Promise<{ sounds: Map<string, LoadedSound>; failed: string[] }> {
+  const sounds = new Map<string, LoadedSound>()
+  const failed = new Set<string>()
+  const assets = new Map(project.audioAssets.map((asset) => [asset.id, asset]))
+  const videos = new Map(project.videoAssets.map((asset) => [asset.id, asset]))
   await Promise.all(
-    project.audioAssets
-      .filter((asset) => used.has(asset.id))
-      .map(async (asset) => {
-        try {
-          buffers.set(asset.id, await decodeAsset(asset))
-        } catch {
-          failed.push(asset.name)
-        }
-      }),
+    clips.map(async (clip) => {
+      const plan = planClip(clip, project.fps, from, to)
+      if (!plan) return
+      const asset = assets.get(clip.assetId)
+      const video = videos.get(clip.assetId)
+      try {
+        if (asset) sounds.set(clip.id, { buffer: await decodeAsset(asset), start: 0 })
+        else if (video) sounds.set(clip.id, await videoPiece(video, plan.offset, plan.offset + plan.length * plan.speed))
+      } catch {
+        failed.add(asset?.name ?? video?.name ?? clip.name)
+      }
+    }),
   )
-  return { buffers, failed }
+  return { sounds, failed: [...failed] }
 }
 
 export const PEAKS_PER_SECOND = 50

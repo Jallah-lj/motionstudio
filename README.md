@@ -20,12 +20,19 @@ video export.
 - **Layers**: rename (double-click), delete, hide/show, lock/unlock, reorder (buttons or drag-and-drop), select from the list or the timeline.
 - **Properties**: X/Y, width/height, rotation, opacity, fill colour, visibility, lock, corner radius, and text content/size/style/alignment. With nothing selected you get the project settings: resolution, background, fps and duration.
 - **Accounts and cloud sync** (Milestone 3): sign up or sign in with Google, or with email and password (with password reset). The sign-in screen pairs an animated preview of the editor with the form: Sign in / Create account tabs, a show/hide password toggle, a Caps Lock warning, a password strength meter, email checks before anything is sent, and a "Continue without an account" option. When signed in, every autosave also goes to your account, so projects open on any device. The account menu shows sync status, asks you to verify your email, and has **Sync now**, **Sign out** and **Delete account**. If a project was also changed on another device, syncing pauses and you choose: keep both, keep this version, or use the other one. Projects can be deleted from the Projects menu. The project list marks cloud projects with a cloud icon. Signing in is optional: signed out, MotionStudio works exactly as before and saves on this device.
-- **Persistence**: debounced autosave to IndexedDB (projects up to 50 MB), a manual save (Ctrl+S), restore after refresh, recent projects, and JSON import/export. All stored and imported data is validated with Zod.
+- **Persistence**: debounced autosave to IndexedDB (projects of any size; pictures, sounds and videos are stored apart from the project, so saving stays quick), a manual save (Ctrl+S), restore after refresh, recent projects, and JSON import/export. All stored and imported data is validated with Zod.
 - **Preview**: plays the timeline at the project fps with the editing overlays hidden and the canvas clipped to its bounds.
 - **Keyframe animation** (Milestone 2): click ◇ next to X, Y, W, H, rotation, opacity or fill to animate that property. Once a property is animated, editing it at the playhead (in the panel, by dragging, resizing or nudging on the canvas) adds or updates a keyframe at that frame. The timeline shows keyframes per layer (expand a layer for per-property tracks). Click a keyframe to select it and jump to it, Shift-click to add to the selection, drag to retime, press Delete to remove, and pick an easing (linear, ease in/out/in-out, hold). Removing a property's last keyframe keeps the value it had at the playhead.
 - **Image layers** (Milestone 2): import PNG, JPEG, WebP or GIF with the Image tool (`I`) or by dropping a file on the canvas. Images are decoded and re-encoded in the browser (at most 2048 px), so only clean bitmap data is stored. Images live in a project asset library shared by duplicated layers, and unused images are removed when their layers are deleted.
+- **Video clips**: import MP4, MOV or WebM (any size, several at once) with the same tool or by dropping files on the canvas. Trim, split, move in time, animate and layer them like anything else; their sound has a volume and mute. MP4 export decodes the exact picture for every frame.
+- **Speed** (Milestone 7): play a video at 0.25× to 4×, with its sound. The clip gets longer or shorter so the same part is shown.
+- **Colour and crop** (Milestone 7): six filters, plus brightness, contrast, saturation, warmth and vignette, for photos and videos, with one button to use the same colours on all of them. Crop by side or to a shape, with rounded corners.
+- **Gradients** (Milestone 7): straight or round gradients with transparency for shapes and text.
+- **Beat markers** (Milestone 7): **Mark the beats** finds the beat of a sound and puts markers on the ruler; `M` adds one by hand. Clips, keyframes and the playhead snap to them (hold `Alt` to ignore them).
+- **Automatic captions** (Milestone 7): Library → Text turns speech into captions you can edit, in 19 languages. Speech recognition runs on the user's computer; the 77 MB model is downloaded from Hugging Face the first time.
+- **Timeline zoom** (Milestone 7): buttons or `Ctrl` + scroll, one button to see everything, and pictures along video and photo bars.
 - **Editing** (Milestone 2): copy, cut, paste and duplicate layers, including their animation and images.
-- **Sounds** (Milestone 6): the **Library** (`L`) has four music loops and fourteen sound effects, and imports MP3, WAV, OGG, M4A or FLAC files up to 10 MB (or drop one on the canvas). Sounds sit on the timeline with their waveform: drag to move, drag the ends to trim, and set volume, fades and mute in the properties panel. They play in time with the animation and are included in MP4 exports and share links.
+- **Sounds** (Milestone 6): the **Library** (`L`) has four music loops and fourteen sound effects, and imports MP3, WAV, OGG, M4A or FLAC files up to 100 MB (or drop one on the canvas). Sounds sit on the timeline with their waveform: drag to move, drag the ends to trim, and set volume, fades and mute in the properties panel. They play in time with the animation and are included in MP4 exports and share links.
 - **Music search**: the Library's **Music** tab searches openly licensed songs from around the world in the Internet Archive (label, Jamendo and Free Music Archive collections). Play a song, then add it at the playhead. Only CC BY and CC0 music is shown unless you include CC BY-NC (non-commercial). The artist and licence are saved with the project and shown in the properties panel, the export dialog and share links, with a button to copy the credit.
 - **Light and dark mode**: a black, white and gold design with a Light / Dark / System switch in the top bar (in the **Projects** menu on phones). The choice is remembered on the device.
 - **Text styles, transitions and stickers** (Milestone 6): eight text styles, seven full-canvas transitions placed at the playhead, and emoji stickers, all from the Library. Any layer can have an outline, a shadow or glow, and a scale.
@@ -44,7 +51,9 @@ video export.
 | Action | Shortcut |
 | --- | --- |
 | Select / Rectangle / Circle / Text tool | `V` / `R` / `O` / `T` |
-| Import image | `I` |
+| Import photos or videos | `I` |
+| Add or remove a marker | `M` |
+| Zoom the timeline | `Ctrl` + scroll |
 | Library (music, sounds, text styles, transitions, stickers) | `L` |
 | Split at the playhead | `S` |
 | Copy / Cut / Paste / Duplicate | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+D` |
@@ -112,7 +121,7 @@ Key decisions:
 - **Conflicts are detected, never overwritten silently.** `sync-base-store.ts` remembers which cloud version this browser last saw. A save runs in a Firestore transaction and is refused if the cloud copy is a different version; `conflict-resolution.ts` applies the user's choice. When only one side changed, the newer copy is used without asking.
 - **The cloud provider sits behind `CloudBackend`.** `firebase-backend.ts` implements it with Firebase Auth and the Firestore Lite client. The Firebase SDK is loaded on demand (auth about 76 KB, Firestore about 154 KB on first sync), so local-only use stays light. Unit tests use an in-memory fake backend. Another provider could be added by implementing the same interface.
 - **Cloud data layout.** `users/{uid}/projects/{projectId}` holds the project name, `updatedAt` and a chunk count. `users/{uid}/projects/{projectId}/chunks/{n}` holds the serialized project split into 700 KB pieces, because Firestore documents are limited to 1 MiB and projects with images can be larger. All pieces are written in one atomic batch.
-- **Data is versioned.** Every project has `schemaVersion`. `project-serializer.ts` runs migrations before validation. v1 → v2 added the image asset library; v2 → v3 added groups and the rotation centre (already-rotated layers keep their corner pivot so they look the same); v3 → v4 added sounds, layer timing, scale, outlines and shadows. Existing saved projects upgrade automatically.
+- **Data is versioned.** Every project has `schemaVersion`. `project-serializer.ts` runs migrations before validation. v1 → v2 added the image asset library; v2 → v3 added groups and the rotation centre (already-rotated layers keep their corner pivot so they look the same); v3 → v4 added sounds, layer timing, scale, outlines and shadows; v4 → v5 added video clips. Existing saved projects upgrade automatically.
 - **One renderer, three uses.** The editor canvas, video export and the share viewer all build Konva nodes from `render/layer-shapes.ts`, so exports and shared links look exactly like the editor. `SceneRenderer` draws any frame into an off-screen canvas.
 - **Export runs off the main thread where it can.** Frames are drawn on the main thread (Konva needs the DOM), transferred as `ImageBitmap`s to `export/encoder.worker.ts`, and encoded there: GIF with gifenc (per-frame 256-colour palette), MP4 with Mediabunny over WebCodecs (fast-start). H.264 is preferred; when it can't encode the chosen size (usually 8K) the worker tries H.265, VP9 and AV1, and the dialog names the codec before the export starts. One frame is in flight at a time, so memory stays flat for long animations.
 - **Lottie is a direct mapping**, not a rasterisation: rectangles and ellipses become shape layers, text becomes text layers, images are embedded, keyframes keep their easing as bezier handles (hold keys stay hold). When width and height keyframes don't line up they are baked per frame.
@@ -244,7 +253,7 @@ If someone signs in with Google using the address of an existing password accoun
 
 ## Security notes
 
-- Imported and stored projects are parsed with `JSON.parse` and schema-validated. They are never evaluated, and unknown keys are stripped. Projects are limited to 50 MB.
+- Imported and stored projects are parsed with `JSON.parse` and schema-validated. They are never evaluated, and unknown keys are stripped. Project files with videos keep the videos outside the JSON; every length in the file is checked before it is used.
 - Malformed stored data never crashes startup. It is moved to the `recovery` store in IndexedDB and the user is told.
 - All user text (layer names, text content, notifications) is rendered as React text or drawn on the canvas. The app has no `dangerouslySetInnerHTML`.
 - Colours and font families are validated with strict patterns so they can't smuggle CSS or URLs.
@@ -253,6 +262,7 @@ If someone signs in with Google using the address of an existing password accoun
 - Sounds are recognised by their content, not their name, and stored as base64 audio `data:` URLs that must match an allowed type. They are decoded by the browser's audio decoder and never loaded from other sites.
 - Firestore security rules allow a signed-in user to read and write only documents under `users/{their uid}`, restrict each document to known fields with size limits, and deny everything else. Anonymous requests are refused.
 - Google sign-in opens Google's own window and loads one script from `apis.google.com` and one frame from the project's `firebaseapp.com` domain, only when someone uses it. Passwords go directly to Firebase Authentication; MotionStudio never stores them.
+- Videos are accepted only as MP4/MOV or WebM, recognised from their bytes, and must play in the browser before they are kept. They are only ever handed to the browser's media decoders.
 - Cloud copies are validated with the same Zod schema as local and imported data. A damaged cloud copy is ignored in favour of the local one.
 - Share links: anyone can **get** a share by its exact id, but nobody can list shares except their owner, and only the owner can create, change or delete one (checked against the share's `ownerUid`, including for its chunks). The viewer route only accepts 20–40 character alphanumeric ids, and shared data is schema-validated before it is drawn.
 - The Windows app runs the page sandboxed, with no Node.js access. Only the app's own page can call the bridge, files are limited to ones the user picked, the window can't leave the app, and web links open in the default browser.
@@ -276,7 +286,8 @@ If someone signs in with Google using the address of an existing password accoun
 - Firestore's free tier allows 1 GiB of stored data and 20,000 writes a day. Each autosave writes a few documents.
 - MP4 export needs a browser with WebCodecs video encoding (current Chrome or Edge is best). The dialog says so when a size can't be encoded. There is no WebM option.
 - 8K depends on the computer's encoder and is slow: about 0.4 s per frame on the development PC. It normally uses VP9, H.265 or AV1, which some players can't open. Imported images are stored at up to 2048 px, so they look softer at 8K than shapes and text.
-- Sounds only: video clips can't be imported. GIF and Lottie have no sound, and Lottie leaves out shadows.
+- Projects over about 9 MB don't sync or share. How much a browser stores for the website depends on free disk space; the Windows app also saves projects as files. GIF and Lottie have no sound, and Lottie leaves out videos and shadows.
+- Automatic captions can mishear words, especially over loud music, and need one download. Changing the speed of a video changes the pitch of its sound. Lottie files leave out gradients, colour changes and cropping.
 - Music search has no commercial chart music, which needs paid licences. Licences come from the people who uploaded the songs and are not checked by MotionStudio. Search words are sent to archive.org, and downloads from there can be slow.
 - GIF uses a separate 256-colour palette per frame without dithering, so smooth gradients and photos band.
 - Lottie: text uses the font by name, so players need that font installed (the dialog warns). Corner radius on animated-size rectangles is fixed, and the Lottie file is not re-imported into MotionStudio.
@@ -293,3 +304,4 @@ If someone signs in with Google using the address of an existing password accoun
 - **Milestone 5: Desktop** (done). An Electron app for Windows with an installer and direct access to project files.
 - **Milestone 5.5: Desktop polish.** Automatic updates (done). Still open: code signing, Google sign-in through the default browser.
 - **Milestone 6: Sound and ready-made effects** (done). Sound library and import, text styles, transitions, stickers, clip timing, splitting.
+- **Milestone 7: Video editing** (done). Projects of any size, speed, colour, cropping, gradients, timeline zoom with thumbnails, beat markers, automatic captions.

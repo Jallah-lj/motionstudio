@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { appendFile, readFile, rm, stat, truncate, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { _electron, expect, test as base } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
@@ -40,6 +40,9 @@ test('saves to a chosen file, keeps writing it, and reopens it without duplicate
   const file = testInfo.outputPath('My film.motionstudio')
   const { app, page } = await launch()
   await page.getByTestId('template-title-reveal').click()
+  // Shortcuts are off while the start screen is open.
+  await expect(page.getByTestId('project-name')).toHaveValue('Title reveal')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await choose(app, file)
   await page.keyboard.press('Control+Shift+S')
   await expect(page.getByText('Saved to My film.motionstudio.')).toBeVisible()
@@ -68,6 +71,8 @@ test('opens the file it is started with and reports damaged files', async ({ lau
   const file = testInfo.outputPath('film.motionstudio')
   const first = await launch()
   await first.page.getByTestId('template-logo-intro').click()
+  await expect(first.page.getByTestId('project-name')).toHaveValue('Logo intro')
+  await expect(first.page.getByRole('dialog')).toHaveCount(0)
   await choose(first.app, file)
   await first.page.keyboard.press('Control+Shift+S')
   await expect.poll(() => nameIn(file).catch(() => '')).toBe('Logo intro')
@@ -147,4 +152,69 @@ test('keeps the page isolated from the computer', async ({ launch }) => {
   await page.getByTestId('sign-in').click()
   await expect(page.getByTestId('auth-google')).toHaveCount(0)
   await expect(page.getByTestId('auth-dialog')).toContainText('Signed up with Google?')
+})
+
+/** Megabytes. Above 512, the project no longer fits in one JavaScript string, which used to be the limit. */
+const HUGE_MB = Number(process.env.HUGE_MB ?? 600)
+
+test('saves, closes and reopens a project far larger than the cloud allows', async ({ launch }, testInfo) => {
+  test.setTimeout(240_000)
+  const first = await launch()
+  await first.page.getByTestId('template-blank').click()
+  await expect(first.page.getByRole('dialog')).toHaveCount(0)
+  // A real, playable clip, made huge with an empty block at the end, which players skip.
+  const record = () => first.page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 320
+    canvas.height = 180
+    const context = canvas.getContext('2d')!
+    const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/mp4' })
+    const parts: Blob[] = []
+    recorder.ondataavailable = (event) => parts.push(event.data)
+    const stopped = new Promise((done) => (recorder.onstop = done))
+    recorder.start()
+    const begin = performance.now()
+    while (performance.now() - begin < 1500) {
+      context.fillStyle = `hsl(${performance.now() / 5}, 90%, 50%)`
+      context.fillRect(0, 0, 320, 180)
+      await new Promise(requestAnimationFrame)
+    }
+    recorder.stop()
+    await stopped
+    return [...new Uint8Array(await new Blob(parts).arrayBuffer())]
+  })
+  // A window hidden behind another one may record nothing.
+  let clip: number[] = []
+  await expect.poll(async () => (clip = await record()).length, { timeout: 30_000 }).toBeGreaterThan(1000)
+  const source = testInfo.outputPath('huge.mp4')
+  await writeFile(source, Buffer.from(clip))
+  const padding = Buffer.alloc(16)
+  const free = HUGE_MB * 1024 * 1024
+  padding.writeUInt32BE(1, 0)
+  padding.write('free', 4)
+  padding.writeBigUInt64BE(BigInt(free), 8)
+  await appendFile(source, padding)
+  await truncate(source, clip.length + free)
+
+  const file = testInfo.outputPath('Huge film.motionstudio')
+  await first.page.getByTestId('image-input').setInputFiles(source)
+  await expect(first.page.getByTestId('prop-video-info')).toContainText('320 × 180', { timeout: 90_000 })
+  await expect(first.page.getByTestId('save-status')).toHaveText('Saved', { timeout: 30_000 })
+  await choose(first.app, file)
+  await first.page.keyboard.press('Control+Shift+S')
+  await expect(first.page.getByText('Saved to Huge film.motionstudio.')).toBeVisible({ timeout: 90_000 })
+  expect((await stat(file)).size).toBeGreaterThan(free)
+  // Never read into memory as a whole.
+  const memory = await first.app.evaluate(({ app }) => Math.max(...app.getAppMetrics().map((process: { memory: { workingSetSize: number } }) => process.memory.workingSetSize)))
+  expect(memory / 1024).toBeLessThan(1500)
+  await first.app.close()
+
+  // As on another computer: nothing but the file.
+  await rm(testInfo.outputPath('profile'), { recursive: true, maxRetries: 10, retryDelay: 300 })
+  const second = await launch(file)
+  await expect(second.page.getByTestId('layer-bar')).toHaveCount(1, { timeout: 90_000 })
+  const middle = `(() => { const c = document.querySelector('[data-testid=canvas-container] canvas'); const x = c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data; return Math.max(x[0], x[1], x[2]) - Math.min(x[0], x[1], x[2]) })()`
+  await expect.poll(() => second.page.evaluate(middle), { timeout: 20_000 }).toBeGreaterThan(80)
+  await second.app.close()
+  await Promise.all([rm(source), rm(file), rm(testInfo.outputPath('profile'), { recursive: true, maxRetries: 10, retryDelay: 300 })])
 })

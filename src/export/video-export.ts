@@ -1,6 +1,7 @@
-import { mixScene } from '../audio/mixer'
+import { openSceneMix } from '../audio/mixer'
 import type { Project } from '../engine/types'
 import { loadProjectImages, SceneRenderer } from '../render/scene-renderer'
+import { openVideoFrames } from '../render/video-frames'
 import type { EncoderRequest, EncoderResponse, VideoCodecName, VideoExportSettings } from './export-types'
 import { GIF_MAX_DIMENSION, outputFrameCount, timelineFrameAt } from './export-types'
 
@@ -34,6 +35,9 @@ export function probeVideoCodec(width: number, height: number): Promise<VideoCod
   }).finally(() => worker.terminate())
 }
 
+/** Sound is mixed this far ahead of the pictures. Whole seconds, so the pieces join up exactly. */
+const AUDIO_PIECE_SECONDS = 20
+
 /** Output size in pixels. Video encoders need even numbers. */
 export function outputSize(project: Pick<Project, 'width' | 'height'>, scale: number): { width: number; height: number } {
   const even = (value: number) => Math.max(2, Math.round((value * scale) / 2) * 2)
@@ -66,11 +70,13 @@ export async function exportVideo(
   }
   const total = outputFrameCount(scene.durationFrames, project.fps, settings.fps)
   const warnings: string[] = []
-  const { audio, failed } = settings.format === 'mp4' ? await mixScene(project, scene) : { audio: null, failed: [] }
-  if (failed.length > 0) warnings.push(`These sounds could not be read and are missing: ${failed.join(', ')}.`)
+  const mix = settings.format === 'mp4' ? openSceneMix(project, scene) : null
   if (signal.aborted) throw new ExportCancelledError()
   const images = await loadProjectImages(project)
-  const renderer = new SceneRenderer(project, scene, { scale: effectiveScale(project, settings), images })
+  const timeline = Array.from({ length: total }, (_, index) => timelineFrameAt(index, project.fps, settings.fps))
+  const videos = await openVideoFrames(project, scene, timeline)
+  if (videos.failed.length > 0) warnings.push(`These videos could not be read and are missing: ${videos.failed.join(', ')}.`)
+  const renderer = new SceneRenderer(project, scene, { scale: effectiveScale(project, settings), images, videos: videos.pictures })
   const worker = new Worker(new URL('./encoder.worker.ts', import.meta.url), { type: 'module' })
 
   let pending: { resolve: (message: EncoderResponse) => void; reject: (error: Error) => void } | null = null
@@ -98,23 +104,32 @@ export async function exportVideo(
 
   try {
     const ready = await send(
-      { type: 'start', format: settings.format, width: renderer.width, height: renderer.height, fps: settings.fps, audio },
-      audio ? audio.channels.map((channel) => channel.buffer) : [],
+      { type: 'start', format: settings.format, width: renderer.width, height: renderer.height, fps: settings.fps, frames: total, audio: mix && { sampleRate: mix.sampleRate, channelCount: mix.channelCount } },
     )
     if (ready.type !== 'ready') throw new Error('Unexpected encoder response.')
-    if (audio && !ready.hasAudio) warnings.push('This browser cannot encode sound, so the video is silent. Try Chrome or Edge.')
+    if (mix && !ready.hasAudio) warnings.push('This browser cannot encode sound, so the video is silent. Try Chrome or Edge.')
+    let mixed = 0
     for (let index = 0; index < total; index += 1) {
-      const canvas = renderer.renderFrame(timelineFrameAt(index, project.fps, settings.fps))
+      if (mix && ready.hasAudio && index / settings.fps >= mixed && mixed < mix.duration) {
+        const end = Math.min(mix.duration, mixed + AUDIO_PIECE_SECONDS)
+        const channels = await mix.render(mixed, end)
+        await send({ type: 'audio', channels }, channels.map((channel) => channel.buffer))
+        mixed = end
+      }
+      await videos.advance(index)
+      const canvas = renderer.renderFrame(timeline[index])
       const bitmap = await createImageBitmap(canvas)
       await send({ type: 'frame', bitmap, index }, [bitmap])
       onProgress({ done: index + 1, total })
     }
     const result = await send({ type: 'finish' })
     if (result.type !== 'done') throw new Error('Unexpected encoder response.')
-    return { blob: new Blob([result.bytes], { type: result.mimeType }), codec: ready.codec, warnings }
+    if (mix && mix.failed.size > 0) warnings.push(`These sounds could not be read and are missing: ${[...mix.failed].join(', ')}.`)
+    return { blob: result.file, codec: ready.codec, warnings }
   } finally {
     signal.removeEventListener('abort', onAbort)
     worker.terminate()
+    videos.close()
     renderer.destroy()
   }
 }

@@ -9,6 +9,7 @@ import { downloadBlob } from '../../utils/download'
 import { toSafeFilename } from '../../utils/format'
 import { Modal } from '../ui/Modal'
 import { musicCredits } from '../../engine/credits'
+import { soundClips } from '../../engine/video-operations'
 import { Icons } from '../icons'
 import { MusicCredits } from '../ui/MusicCredits'
 import styles from './Dialogs.module.css'
@@ -166,7 +167,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             </p>
           )}
           {outWidth * outHeight > 9_000_000 && <p className={styles.lead}>Videos this large take a while and need plenty of free memory. Imported images are stored at up to 2048 px, so they look softer than shapes and text.</p>}
-          {format === 'gif' && scene.audio.length > 0 && <p className={styles.lead}>GIFs have no sound. Export an MP4 to keep it.</p>}
+          {format === 'gif' && soundClips(project, scene).length > 0 && <p className={styles.lead}>GIFs have no sound. Export an MP4 to keep it.</p>}
         </>
       )}
       {format === 'lottie' && (

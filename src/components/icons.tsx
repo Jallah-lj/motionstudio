@@ -1,4 +1,7 @@
 import {
+  AudioWaveform,
+  Bookmark,
+  Captions,
   ArrowLeft, AudioLines, Blend, Braces, Check, ChevronDown, ChevronRight, ChevronUp, Circle, CircleAlert, Cloud, CloudUpload, Copy, Diamond, Download, Eye, EyeOff, FilePlus,
   FileDown, Film, FolderOpen, Group, Image, ImagePlay, Layers2, LibraryBig, Link, Lock, LockOpen, LogOut, Magnet, Mail, Maximize, Minus, Monitor, MonitorDown, Moon, MousePointer2, Music, PanelRight,
   Pause, Play, Plus, Redo2, RefreshCw, Save, Scissors, Search, SkipBack, Spline, Square, Sticker, Sun, Trash2, Type, Undo2, Upload, User, Volume2, VolumeX, X,
@@ -55,6 +58,9 @@ export const Icons = {
   Diamond: icon(Diamond),
   DiamondFilled: icon(Diamond, { solid: true }),
   Curve: icon(Spline),
+  Marker: icon(Bookmark),
+  Captions: icon(Captions),
+  Beats: icon(AudioWaveform),
   Onion: icon(Layers2),
 
   // View

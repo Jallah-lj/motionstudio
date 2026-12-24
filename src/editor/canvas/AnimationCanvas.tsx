@@ -14,7 +14,7 @@ import { useSelectionStore } from '../../stores/selection-store'
 import { selectWithGroup } from '../../services/grouping'
 import { boxAttrs } from '../../render/layer-shapes'
 import { importAndPlaceSound } from '../../services/audio-import'
-import { importAndPlaceImage } from '../../services/image-placement'
+import { importAndPlaceMedia } from '../../services/media-import'
 import { roundTo } from '../../utils/math'
 import { computeSnap } from '../../utils/snapping'
 import type { Box, SnapGuide } from '../../utils/snapping'
@@ -202,16 +202,14 @@ export function AnimationCanvas() {
 
   const handleFileDrop = useCallback(
     (event: ReactDragEvent<HTMLDivElement>) => {
-      const file = [...event.dataTransfer.files].find((candidate) => /^(image|audio)\//.test(candidate.type))
-      if (!file || !editing) return
+      const files = [...event.dataTransfer.files].filter((candidate) => /^(image|audio|video)\//.test(candidate.type))
+      if (files.length === 0 || !editing) return
       event.preventDefault()
-      if (file.type.startsWith('audio/')) {
-        void importAndPlaceSound(file)
-        return
-      }
+      const sound = files.find((file) => file.type.startsWith('audio/'))
+      if (sound) void importAndPlaceSound(sound)
       const rect = event.currentTarget.getBoundingClientRect()
       const point = screenToLogical({ x: event.clientX - rect.left, y: event.clientY - rect.top }, origin, scale)
-      void importAndPlaceImage(file, point)
+      void importAndPlaceMedia(files.filter((file) => !file.type.startsWith('audio/')), point)
     },
     [editing, origin, scale],
   )

@@ -1,49 +1,73 @@
 import { planClip } from '../engine/audio-operations'
+import type { SoundClip } from '../engine/audio-operations'
 import type { Project, Scene } from '../engine/types'
-import { loadSceneAudio, MIX_SAMPLE_RATE } from './audio-buffers'
+import { soundClips } from '../engine/video-operations'
+import { loadSounds, MIX_SAMPLE_RATE } from './audio-buffers'
+import type { LoadedSound } from './audio-buffers'
 
 /**
- * Schedules a scene's clips on any audio context, starting `from` seconds into
- * the scene. Playback and export share this, so they sound the same.
+ * Schedules the sounds between two moments of a scene on any audio context, so
+ * that `from` is heard at context time `at`. Playback and export share this, so
+ * they sound the same.
  */
-export function scheduleScene(
+export function scheduleSounds(
   context: BaseAudioContext,
-  scene: Scene,
+  clips: readonly SoundClip[],
   fps: number,
-  buffers: ReadonlyMap<string, AudioBuffer>,
+  sounds: ReadonlyMap<string, LoadedSound>,
   from: number,
+  to: number,
+  at: number,
 ): AudioScheduledSourceNode[] {
-  const now = context.currentTime
-  return scene.audio.flatMap((clip) => {
-    const buffer = buffers.get(clip.assetId)
-    const plan = buffer && planClip(clip, fps, from, scene.durationFrames / fps)
+  // Too late for the beginning: join in where the scene has got to by now.
+  const late = Math.max(0, context.currentTime - at)
+  return clips.flatMap((clip) => {
+    const sound = sounds.get(clip.id)
+    const plan = sound && planClip(clip, fps, from + late, to)
     if (!plan) return []
     const source = context.createBufferSource()
-    source.buffer = buffer
+    source.buffer = sound.buffer
+    source.playbackRate.value = plan.speed
     const gain = context.createGain()
-    plan.gain.forEach(({ at, value }, index) => {
-      if (index === 0) gain.gain.setValueAtTime(value, now + at)
-      else gain.gain.linearRampToValueAtTime(value, now + at)
+    plan.gain.forEach((point, index) => {
+      if (index === 0) gain.gain.setValueAtTime(point.value, at + late + point.at)
+      else gain.gain.linearRampToValueAtTime(point.value, at + late + point.at)
     })
     source.connect(gain).connect(context.destination)
-    source.start(now + plan.delay, plan.offset, plan.length)
+    source.start(at + late + plan.delay, Math.max(0, plan.offset - sound.start), plan.length * plan.speed)
     source.onended = () => gain.disconnect()
     return [source]
   })
 }
 
-export interface MixedAudio {
+/** A scene's whole sound, rendered in pieces so its length doesn't matter. */
+export interface SceneMix {
   sampleRate: number
-  channels: Float32Array<ArrayBuffer>[]
+  channelCount: number
+  /** Seconds. */
+  duration: number
+  render(from: number, to: number): Promise<Float32Array<ArrayBuffer>[]>
+  /** Names of sounds that could not be read so far. */
+  failed: ReadonlySet<string>
 }
 
-/** Renders the whole scene's sound to stereo samples, or null when there is nothing to hear. */
-export async function mixScene(project: Project, scene: Scene): Promise<{ audio: MixedAudio | null; failed: string[] }> {
-  if (!scene.audio.some((clip) => planClip(clip, project.fps, 0, scene.durationFrames / project.fps))) return { audio: null, failed: [] }
-  const { buffers, failed } = await loadSceneAudio(project, scene)
-  const length = Math.ceil((scene.durationFrames / project.fps) * MIX_SAMPLE_RATE)
-  const context = new OfflineAudioContext(2, length, MIX_SAMPLE_RATE)
-  if (scheduleScene(context, scene, project.fps, buffers, 0).length === 0) return { audio: null, failed }
-  const mix = await context.startRendering()
-  return { audio: { sampleRate: MIX_SAMPLE_RATE, channels: [mix.getChannelData(0), mix.getChannelData(1)] }, failed }
+/** Null when there is nothing to hear. `clips` defaults to every sound in the scene. */
+export function openSceneMix(project: Project, scene: Scene, clips: readonly SoundClip[] = soundClips(project, scene), sampleRate = MIX_SAMPLE_RATE, channelCount = 2): SceneMix | null {
+  const duration = scene.durationFrames / project.fps
+  if (!clips.some((clip) => planClip(clip, project.fps, 0, duration))) return null
+  const failed = new Set<string>()
+  return {
+    sampleRate,
+    channelCount,
+    duration,
+    failed,
+    async render(from, to) {
+      const loaded = await loadSounds(project, clips, from, to)
+      for (const name of loaded.failed) failed.add(name)
+      const context = new OfflineAudioContext(channelCount, Math.max(1, Math.round((to - from) * sampleRate)), sampleRate)
+      scheduleSounds(context, clips, project.fps, loaded.sounds, from, to, 0)
+      const mix = await context.startRendering()
+      return Array.from({ length: channelCount }, (_, channel) => mix.getChannelData(channel))
+    },
+  }
 }

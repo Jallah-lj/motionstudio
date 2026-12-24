@@ -1,6 +1,6 @@
 import { createId } from '../utils/id'
 import { CURRENT_SCHEMA_VERSION } from './types'
-import type { CircleLayer, ImageAsset, ImageLayer, Layer, Project, RectangleLayer, Scene, ShapeLayerType, TextLayer } from './types'
+import type { CircleLayer, ImageAsset, ImageLayer, Layer, Project, RectangleLayer, Scene, ShapeLayerType, TextLayer, VideoAsset, VideoLayer } from './types'
 
 export const DEFAULT_PROJECT_SETTINGS = {
   name: 'Untitled Project',
@@ -30,6 +30,9 @@ export const DEFAULT_LAYER_EFFECTS = {
   strokeColor: '#000000',
   strokeWidth: 0,
   shadow: null,
+  adjust: null,
+  crop: null,
+  gradient: null,
   inFrame: 0,
   outFrame: null,
 } as const
@@ -45,7 +48,7 @@ export interface CreateProjectOptions {
 }
 
 export function createScene(name = 'Scene 1', durationFrames: number = DEFAULT_PROJECT_SETTINGS.durationFrames, background: string = DEFAULT_PROJECT_SETTINGS.background): Scene {
-  return { id: createId(), name, durationFrames, background, layers: [], audio: [] }
+  return { id: createId(), name, durationFrames, background, layers: [], audio: [], markers: [] }
 }
 
 export function createProject(options: CreateProjectOptions = {}): Project {
@@ -64,6 +67,7 @@ export function createProject(options: CreateProjectOptions = {}): Project {
     ],
     assets: [],
     audioAssets: [],
+    videoAssets: [],
   }
 }
 
@@ -99,6 +103,7 @@ export function createLayer(type: ShapeLayerType, options: CreateLayerOptions): 
         fontFamily: 'Inter, Segoe UI, sans-serif',
         fontStyle: 'normal',
         align: 'left',
+        captions: null,
       } satisfies TextLayer
   }
 }
@@ -130,5 +135,26 @@ export function createImageLayer(asset: ImageAsset, options: CreateLayerOptions)
     fill: '#808080',
     width: Math.max(1, options.width ?? asset.width),
     height: Math.max(1, options.height ?? asset.height),
+  }
+}
+
+/** Builds a video layer that fills the canvas and starts at `startFrame`. */
+export function createVideoLayer(asset: VideoAsset, name: string, startFrame: number, canvas: Pick<Project, 'width' | 'height' | 'fps'>): VideoLayer {
+  const cover = Math.max(canvas.width / asset.width, canvas.height / asset.height)
+  const width = Math.round(asset.width * cover)
+  const height = Math.round(asset.height * cover)
+  return {
+    ...baseLayerFields({ name, x: Math.round((canvas.width - width) / 2), y: Math.round((canvas.height - height) / 2) }),
+    type: 'video',
+    assetId: asset.id,
+    fill: '#808080',
+    width,
+    height,
+    startFrame,
+    speed: 1,
+    inFrame: startFrame,
+    outFrame: startFrame + Math.max(1, Math.round(asset.durationSeconds * canvas.fps)),
+    volume: 1,
+    muted: false,
   }
 }

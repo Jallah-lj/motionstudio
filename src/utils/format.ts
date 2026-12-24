@@ -26,3 +26,11 @@ export function toSafeFilename(name: string, extension: string): string {
     .slice(0, 60)
   return `${base || 'project'}.${extension}`
 }
+
+/** 0:05, 12:30 or 1:02:03. */
+export function formatClock(seconds: number): string {
+  const whole = Math.max(0, Math.round(seconds))
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const minutes = Math.floor(whole / 60)
+  return minutes >= 60 ? `${Math.floor(minutes / 60)}:${pad(minutes % 60)}:${pad(whole % 60)}` : `${minutes}:${pad(whole % 60)}`
+}

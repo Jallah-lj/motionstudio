@@ -1,30 +1,46 @@
 import type { Layer } from '../../engine/types'
+import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import { clamp } from '../../utils/math'
 import styles from './BottomTimeline.module.css'
-import { PX_PER_FRAME } from './timeline-scale'
+import { ClipThumbnails } from './ClipThumbnails'
+import type { TimelineView } from './timeline-scale'
 import { useTimelineDrag } from './useTimelineDrag'
 
-/** The time a layer is on screen. Drag either end to change it. */
-export function LayerBar({ layer, durationFrames }: { layer: Layer; durationFrames: number }) {
+/** The time a layer is on screen. Drag it to move the layer in time, or drag either end to trim it. */
+export function LayerBar({ layer, durationFrames, view }: { layer: Layer; durationFrames: number; view: TimelineView }) {
+  const scale = useEditorStore((state) => state.timelineScale)
+  const fps = useProjectStore((state) => state.project.fps)
+  const video = useProjectStore((state) => (layer.type === 'video' ? state.project.videoAssets.find((asset) => asset.id === layer.assetId) : undefined))
+  const image = useProjectStore((state) => (layer.type === 'image' ? state.project.assets.find((asset) => asset.id === layer.assetId) : undefined))
   const updateLayer = useProjectStore((state) => state.updateLayer)
+  const shiftLayer = useProjectStore((state) => state.shiftLayer)
   const select = useSelectionStore((state) => state.select)
 
-  const range = (mode: 'start' | 'end' | null, delta: number) => {
+  const range = (mode: 'start' | 'end' | 'move' | null, delta: number) => {
     const end = Math.min(layer.outFrame ?? durationFrames, durationFrames)
     const start = Math.min(layer.inFrame, end - 1)
+    if (mode === 'move') {
+      const moved = clamp(delta, -start, durationFrames - 1 - start)
+      return { start: start + moved, end: layer.outFrame === null && moved > 0 ? end : Math.min(end + moved, durationFrames) }
+    }
     return {
       start: mode === 'start' ? clamp(start + delta, 0, end - 1) : start,
       end: mode === 'end' ? clamp(end + delta, start + 1, durationFrames) : end,
     }
   }
-  const { mode, delta, handlers } = useTimelineDrag<'start' | 'end'>(
+  const { mode, delta, handlers } = useTimelineDrag<'start' | 'end' | 'move'>(
     () => select(layer.id),
     (dropped, frames) => {
+      if (dropped === 'move') return shiftLayer(layer.id, frames)
       const next = range(dropped, frames)
       // Reaching the end means "until the scene ends", even if the scene gets longer later.
       updateLayer(layer.id, dropped === 'start' ? { inFrame: next.start } : { outFrame: next.end >= durationFrames ? null : next.end })
+    },
+    (dragged) => {
+      const { start, end } = range(null, 0)
+      return dragged === 'start' ? [start] : dragged === 'end' ? [end] : [start, end]
     },
   )
   const { start, end } = range(mode, delta)
@@ -33,15 +49,22 @@ export function LayerBar({ layer, durationFrames }: { layer: Layer; durationFram
     <>
       <div
         className={styles.trackBar}
-        style={{ left: start * PX_PER_FRAME, width: (end - start) * PX_PER_FRAME }}
+        style={{ left: start * scale, width: (end - start) * scale, backgroundImage: image && `url(${image.dataUrl})` }}
+        data-media={video || image ? '' : undefined}
+        title={layer.locked ? undefined : 'Drag to move this layer in time'}
         data-testid="layer-bar"
         data-in={start}
         data-out={end}
-      />
+        {...(layer.locked ? {} : handlers('move'))}
+      >
+        {layer.type === 'video' && video && (
+          <ClipThumbnails layer={mode === 'move' ? { ...layer, inFrame: layer.inFrame + start - range(null, 0).start, startFrame: layer.startFrame + start - range(null, 0).start } : { ...layer, inFrame: Math.min(layer.inFrame, start) }} asset={video} fps={fps} scale={scale} start={start} end={end} view={view} />
+        )}
+      </div>
       {!layer.locked && (
         <>
-          <div className={styles.trimHandle} style={{ left: start * PX_PER_FRAME }} title="Drag to change when this layer appears" data-testid="layer-trim-start" {...handlers('start')} />
-          <div className={styles.trimHandle} style={{ left: end * PX_PER_FRAME - 6 }} title="Drag to change when this layer disappears" data-testid="layer-trim-end" {...handlers('end')} />
+          <div className={styles.trimHandle} style={{ left: start * scale }} title="Drag to change when this layer appears" data-testid="layer-trim-start" {...handlers('start')} />
+          <div className={styles.trimHandle} style={{ left: end * scale - 6 }} title="Drag to change when this layer disappears" data-testid="layer-trim-end" {...handlers('end')} />
         </>
       )}
     </>

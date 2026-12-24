@@ -1,5 +1,7 @@
 import { pivotOffset } from '../engine/geometry'
 import type { Layer, TextLayer } from '../engine/types'
+import { withOpacity } from '../utils/color'
+import { pictureAttrs } from './picture-paint'
 
 /**
  * Konva geometry for a layer, shared by the editor canvas and the offline
@@ -21,6 +23,7 @@ export function shapeKind(layer: Layer, imageReady: boolean): ShapeKind {
     case 'text':
       return 'Text'
     case 'image':
+    case 'video':
       return imageReady ? 'Image' : 'Rect'
   }
 }
@@ -38,8 +41,34 @@ export function baseAttrs(layer: Layer) {
     scaleY: layer.scale,
     opacity: layer.opacity,
     visible: layer.visible,
-    fill: layer.type === 'image' ? undefined : layer.fill,
+    fill: layer.type === 'image' || layer.type === 'video' ? undefined : layer.fill,
     ...effectAttrs(layer),
+    ...(layer.type === 'image' || layer.type === 'video' ? {} : gradientAttrs(layer)),
+  }
+}
+
+/** Every key is always present so removing a gradient clears it. */
+function gradientAttrs(layer: Layer) {
+  const { gradient, width, height } = layer
+  // Konva draws ellipses around their centre, everything else from the corner.
+  const cx = layer.type === 'circle' ? 0 : width / 2
+  const cy = layer.type === 'circle' ? 0 : height / 2
+  const stops = gradient ? [0, withOpacity(layer.fill, gradient.startOpacity), 1, withOpacity(gradient.color, gradient.endOpacity)] : undefined
+  const turn = ((gradient?.angle ?? 0) * Math.PI) / 180
+  // Long enough for the end colours to reach the corners in every direction.
+  const reach = (Math.abs(Math.cos(turn)) * width + Math.abs(Math.sin(turn)) * height) / 2
+  const dx = Math.cos(turn) * reach
+  const dy = Math.sin(turn) * reach
+  return {
+    fillPriority: gradient ? `${gradient.type}-gradient` : 'color',
+    fillLinearGradientStartPoint: { x: cx - dx, y: cy - dy },
+    fillLinearGradientEndPoint: { x: cx + dx, y: cy + dy },
+    fillLinearGradientColorStops: gradient?.type === 'linear' ? stops : undefined,
+    fillRadialGradientStartPoint: { x: cx, y: cy },
+    fillRadialGradientEndPoint: { x: cx, y: cy },
+    fillRadialGradientStartRadius: 0,
+    fillRadialGradientEndRadius: Math.max(width, height) / 2,
+    fillRadialGradientColorStops: gradient?.type === 'radial' ? stops : undefined,
   }
 }
 
@@ -108,11 +137,15 @@ export function geometryAttrs(layer: Layer, imageReady: boolean): Record<string,
         fontStyle: layer.fontStyle,
         align: layer.align,
         wrap: 'word',
+        // Captions stand on the bottom of a fixed box; other text sets the height itself.
+        height: layer.captions ? layer.height : undefined,
+        verticalAlign: layer.captions ? 'bottom' : 'top',
         lineHeight: TEXT_LINE_HEIGHT,
       }
     case 'image':
+    case 'video':
       return imageReady
-        ? { width: layer.width, height: layer.height }
+        ? { width: layer.width, height: layer.height, ...pictureAttrs(layer) }
         : { width: layer.width, height: layer.height, ...IMAGE_PLACEHOLDER }
   }
 }

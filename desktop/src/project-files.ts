@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import type { FileHandle } from 'node:fs/promises'
 import { basename, extname, resolve } from 'node:path'
-import type { OpenResult, SaveResult } from './bridge.js'
+import type { OpenResult, SaveResult, StartSaveResult } from './bridge.js'
 
 export const PROJECT_EXTENSION = 'motionstudio'
-/** Same limit as the editor (MAX_SERIALIZED_BYTES), allowing for multi-byte text. */
-const MAX_FILE_BYTES = 60 * 1024 * 1024
 const MAX_LINKS = 500
 const PROJECT_ID = /^[A-Za-z0-9_-]{1,64}$/
 
@@ -41,22 +40,25 @@ function describe(error: unknown): string {
 export class ProjectFiles {
   private readonly opened = new Map<string, string>()
   private links: Map<string, string> | null = null
+  private readonly saves = new Map<string, { projectId: string; path: string; temporary: string; file: FileHandle }>()
   private readonly linksPath: string
+  private readonly baseUrl: string
 
-  constructor(linksPath: string) {
+  /** Opened files are served to the page under `baseUrl` followed by their token. */
+  constructor(linksPath: string, baseUrl: string) {
     this.linksPath = linksPath
+    this.baseUrl = baseUrl
   }
 
   async open(path: string): Promise<OpenResult> {
     try {
       if (!isProjectPath(path)) return { status: 'error', error: `Choose a .${PROJECT_EXTENSION} or .json project file.` }
-      if ((await stat(path)).size > MAX_FILE_BYTES) return { status: 'error', error: 'The file is too large to be a MotionStudio project.' }
-      const text = await readFile(path, 'utf8')
+      const { size } = await stat(path)
       const token = randomUUID()
       const fullPath = resolve(path)
       this.opened.set(token, fullPath)
       const projectId = [...(await this.readLinks())].find(([, linked]) => linked.toLowerCase() === fullPath.toLowerCase())?.[0] ?? null
-      return { status: 'opened', file: { token, name: basename(path), text, projectId } }
+      return { status: 'opened', file: { token, name: basename(path), url: this.baseUrl + token, size, projectId } }
     } catch (error) {
       return { status: 'error', error: describe(error) }
     }
@@ -73,17 +75,65 @@ export class ProjectFiles {
     return (await this.readLinks()).get(projectId) ?? null
   }
 
-  async save(projectId: unknown, path: string, text: unknown): Promise<SaveResult> {
-    if (typeof projectId !== 'string' || !PROJECT_ID.test(projectId) || typeof text !== 'string' || Buffer.byteLength(text) > MAX_FILE_BYTES) {
-      return { status: 'error', error: 'The project could not be saved to a file.' }
-    }
+  /** Streams a file the user opened. */
+  async serve(token: string): Promise<Response> {
+    const path = this.opened.get(token)
+    if (!path) return new Response('Not found', { status: 404 })
     try {
-      await writeAtomically(path, text)
-      await this.remember(projectId, resolve(path))
-      return { status: 'saved', name: basename(path) }
+      const file = await open(path)
+      return new Response(file.readableWebStream({ autoClose: true }) as ReadableStream, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } })
+    } catch {
+      return new Response('Not found', { status: 404 })
+    }
+  }
+
+  /** The new contents go to a temporary file first, so a crash or full disk can't leave half a project. */
+  async startSave(projectId: unknown, path: string): Promise<StartSaveResult> {
+    if (typeof projectId !== 'string' || !PROJECT_ID.test(projectId)) return { status: 'error', error: 'The project could not be saved to a file.' }
+    const token = randomUUID()
+    const temporary = `${path}.${token}.tmp`
+    try {
+      this.saves.set(token, { projectId, path, temporary, file: await open(temporary, 'wx') })
+      return { status: 'ready', token }
     } catch (error) {
       return { status: 'error', error: describe(error) }
     }
+  }
+
+  async writeChunk(token: unknown, data: unknown): Promise<string | null> {
+    const save = this.saves.get(token as string)
+    if (!save || !(data instanceof Uint8Array)) return 'The project could not be saved to a file.'
+    try {
+      await save.file.writeFile(data)
+      return null
+    } catch (error) {
+      await this.cancelSave(token)
+      return describe(error)
+    }
+  }
+
+  async finishSave(token: unknown): Promise<SaveResult> {
+    const save = this.saves.get(token as string)
+    if (!save) return { status: 'error', error: 'The project could not be saved to a file.' }
+    try {
+      await save.file.sync()
+      await save.file.close()
+      await rename(save.temporary, save.path)
+      this.saves.delete(token as string)
+      await this.remember(save.projectId, resolve(save.path))
+      return { status: 'saved', name: basename(save.path) }
+    } catch (error) {
+      await this.cancelSave(token)
+      return { status: 'error', error: describe(error) }
+    }
+  }
+
+  async cancelSave(token: unknown): Promise<void> {
+    const save = this.saves.get(token as string)
+    if (!save) return
+    this.saves.delete(token as string)
+    await save.file.close().catch(() => undefined)
+    await rm(save.temporary, { force: true })
   }
 
   private async readLinks(): Promise<Map<string, string>> {

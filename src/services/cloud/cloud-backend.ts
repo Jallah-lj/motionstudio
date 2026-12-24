@@ -107,3 +107,6 @@ export class SyncConflictError extends CloudError {
     this.remote = remote
   }
 }
+
+/** Longest project text the cloud takes: Firestore rejects a single commit over 10 MiB, and this leaves room for JSON escaping. */
+export const MAX_CLOUD_LENGTH = 9_000_000

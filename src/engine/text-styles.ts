@@ -44,3 +44,15 @@ export function createSticker(emoji: string, canvas: { width: number; height: nu
   const layer = createLayer('text', { name: `Sticker ${emoji}`, x: Math.round((canvas.width - width) / 2), y: Math.round((canvas.height - height) / 2), width, height })
   return { ...layer, text: emoji, fontSize, align: 'center', fontFamily: 'Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, sans-serif' } as TextLayer
 }
+
+/** Fonts most computers have, each with a close relative to fall back on. */
+export const FONTS = [
+  { label: 'Inter', family: 'Inter, Segoe UI, sans-serif' },
+  { label: 'Georgia', family: 'Georgia, Times New Roman, serif' },
+  { label: 'Garamond', family: 'Garamond, EB Garamond, Georgia, serif' },
+  { label: 'Arial Black', family: 'Arial Black, Arial, sans-serif' },
+  { label: 'Impact', family: 'Impact, Haettenschweiler, sans-serif' },
+  { label: 'Trebuchet', family: 'Trebuchet MS, Verdana, sans-serif' },
+  { label: 'Handwriting', family: 'Segoe Script, Bradley Hand, Snell Roundhand, cursive' },
+  { label: 'Typewriter', family: 'Courier New, Courier, monospace' },
+] as const

@@ -120,6 +120,10 @@ export function useKeyboardShortcuts(): void {
         splitSelection()
         return
       }
+      if (key === 'm' && !event.shiftKey) {
+        project.toggleMarker(editor.currentFrame)
+        return
+      }
       if (key === 'l' && !event.shiftKey) {
         editor.setLibraryOpen(!editor.libraryOpen)
         return

@@ -66,7 +66,7 @@ describe('image layers and assets', () => {
     const v1 = { ...createProject(), schemaVersion: 1 } as Record<string, unknown>
     delete v1.assets
     const result = deserializeProject(JSON.stringify(v1))
-    expect(result.ok && result.project).toMatchObject({ schemaVersion: 4, assets: [], audioAssets: [] })
+    expect(result.ok && result.project).toMatchObject({ schemaVersion: 6, assets: [], audioAssets: [], videoAssets: [] })
   })
 })
 

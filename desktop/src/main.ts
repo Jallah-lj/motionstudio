@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { join, normalize } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, session, shell } from 'electron'
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
-import type { DesktopCommand, OpenResult, SaveResult } from './bridge.js'
+import type { DesktopCommand, OpenResult, StartSaveResult } from './bridge.js'
 import { isProjectPath, PROJECT_EXTENSION, ProjectFiles } from './project-files.js'
 import { Updates } from './updates.js'
 import { createWebContentHandler } from './web-content.js'
@@ -11,6 +11,8 @@ const ORIGIN = 'app://motionstudio'
 const WEBSITE = 'https://motionstudio-9dz.pages.dev'
 const FLUSH_TIMEOUT_MS = 4000
 const WEB_ROOT = normalize(join(import.meta.dirname, app.isPackaged ? '../web' : '../../dist'))
+/** Files the user opened are readable by the page under this path, by token. */
+const OPENED_FILES = '/opened-files/'
 const FILE_FILTERS = [
   { name: 'MotionStudio project', extensions: [PROJECT_EXTENSION] },
   { name: 'Exported project (JSON)', extensions: ['json'] },
@@ -107,7 +109,10 @@ function registerIpc(files: ProjectFiles): void {
   ipcMain.on('update:restart', (event) => {
     if (isTrusted(event)) void restartToUpdate()
   })
-  handle('file:save', async (projectId, suggestedName, text, saveAs): Promise<SaveResult> => {
+  handle('file:write-chunk', (token, data) => files.writeChunk(token, data))
+  handle('file:finish-save', (token) => files.finishSave(token))
+  handle('file:cancel-save', (token) => files.cancelSave(token))
+  handle('file:start-save', async (projectId, suggestedName, saveAs): Promise<StartSaveResult> => {
     if (!window) return { status: 'none' }
     let path = typeof projectId === 'string' ? await files.pathOf(projectId) : null
     if (saveAs === true) {
@@ -120,7 +125,7 @@ function registerIpc(files: ProjectFiles): void {
       if (result.canceled || !result.filePath) return { status: 'none' }
       path = isProjectPath(result.filePath) ? result.filePath : `${result.filePath}.${PROJECT_EXTENSION}`
     }
-    return path ? files.save(projectId, path, text) : { status: 'none' }
+    return path ? files.startSave(projectId, path) : { status: 'none' }
   })
 }
 
@@ -196,11 +201,16 @@ function createWindow(): BrowserWindow {
 
 async function start(): Promise<void> {
   await app.whenReady()
-  protocol.handle('app', createWebContentHandler(WEB_ROOT))
+  const files = new ProjectFiles(join(app.getPath('userData'), 'project-files.json'), `${ORIGIN}${OPENED_FILES}`)
+  const serveWebContent = createWebContentHandler(WEB_ROOT)
+  protocol.handle('app', (request) => {
+    const { pathname } = new URL(request.url)
+    return pathname.startsWith(OPENED_FILES) ? files.serve(pathname.slice(OPENED_FILES.length)) : serveWebContent(request)
+  })
   const allowed = new Set(['clipboard-sanitized-write'])
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => callback(allowed.has(permission)))
   session.defaultSession.setPermissionCheckHandler((_contents, permission) => allowed.has(permission))
-  registerIpc(new ProjectFiles(join(app.getPath('userData'), 'project-files.json')))
+  registerIpc(files)
   Menu.setApplicationMenu(buildMenu())
   window = createWindow()
   await window.loadURL(`${ORIGIN}/`)

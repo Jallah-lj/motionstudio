@@ -1,7 +1,6 @@
 import { useRef } from 'react'
 import { TOOLS } from '../../editor/tools'
-import { IMAGE_ACCEPT_ATTRIBUTE } from '../../services/image-import'
-import { importAndPlaceImage } from '../../services/image-placement'
+import { importAndPlaceMedia, MEDIA_ACCEPT_ATTRIBUTE } from '../../services/media-import'
 import { useEditorStore } from '../../stores/editor-store'
 import { Icons } from '../icons'
 import styles from './LeftToolbar.module.css'
@@ -40,8 +39,8 @@ export function LeftToolbar() {
         type="button"
         className={styles.tool}
         disabled={isPreviewing}
-        aria-label="Image"
-        title="Image (I) — import a PNG, JPEG, WebP or GIF; you can also drop files on the canvas"
+        aria-label="Photo or video"
+        title="Photo or video (I) — import pictures, MP4, MOV or WebM; you can also drop files on the canvas"
         data-testid="tool-image"
         onClick={() => imageInputRef.current?.click()}
       >
@@ -64,13 +63,14 @@ export function LeftToolbar() {
         ref={imageInputRef}
         id="image-import-input"
         type="file"
-        accept={IMAGE_ACCEPT_ATTRIBUTE}
+        accept={MEDIA_ACCEPT_ATTRIBUTE}
+        multiple
         hidden
         data-testid="image-input"
         onChange={(event) => {
-          const file = event.target.files?.[0]
+          const files = [...(event.target.files ?? [])]
           event.target.value = ''
-          if (file) void importAndPlaceImage(file)
+          void importAndPlaceMedia(files)
         }}
       />
     </nav>

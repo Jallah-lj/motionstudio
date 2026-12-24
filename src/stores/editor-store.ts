@@ -23,6 +23,8 @@ export interface EditorStoreState {
   /** Sounds, text styles, stickers and transitions to add. */
   libraryOpen: boolean
   notifications: EditorNotification[]
+  /** Zoom of the timeline: pixels per frame. */
+  timelineScale: number
   /** Incremented to ask the properties panel to focus the text field. */
   textFocusRequest: number
 
@@ -36,6 +38,7 @@ export interface EditorStoreState {
   setWelcomeOpen: (open: boolean) => void
   setLibraryOpen: (open: boolean) => void
   requestTextFocus: () => void
+  setTimelineScale: (scale: number) => void
   notify: (kind: NotificationKind, message: string) => string
   dismissNotification: (id: string) => void
 }
@@ -51,6 +54,7 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   libraryOpen: false,
   notifications: [],
   textFocusRequest: 0,
+  timelineScale: 8,
 
   setTool: (tool) => set({ activeTool: tool }),
   setFrame: (frame, durationFrames) =>
@@ -62,6 +66,7 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   toggleRightPanel: () => set((state) => ({ rightPanelOpen: !state.rightPanelOpen })),
   setWelcomeOpen: (welcomeOpen) => set({ welcomeOpen }),
   setLibraryOpen: (libraryOpen) => set({ libraryOpen }),
+  setTimelineScale: (timelineScale) => set({ timelineScale }),
   requestTextFocus: () => set((state) => ({ textFocusRequest: state.textFocusRequest + 1 })),
   notify: (kind, message) => {
     const id = createId()

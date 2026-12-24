@@ -18,7 +18,7 @@ export type AudioImportResult = { ok: true; asset: AudioAsset } | { ok: false; e
  */
 export async function importAudioFile(file: File): Promise<AudioImportResult> {
   if (file.size === 0) return { ok: false, error: 'The sound file is empty.' }
-  if (file.size > LIMITS.maxImportAudioBytes) return { ok: false, error: 'The sound is too large (max 10 MB). An MP3 is much smaller than a WAV.' }
+  if (file.size > LIMITS.maxImportAudioBytes) return { ok: false, error: 'The sound is too large (max 100 MB). An MP3 is much smaller than a WAV.' }
   const bytes = new Uint8Array(await file.arrayBuffer())
   const mimeType = sniffAudioType(bytes)
   if (!mimeType) return { ok: false, error: 'Unsupported sound type. Use MP3, WAV, OGG, M4A or FLAC.' }

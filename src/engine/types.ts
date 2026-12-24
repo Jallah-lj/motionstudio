@@ -9,11 +9,11 @@ import type { BezierCurve } from '../utils/bezier'
  */
 
 /** Bump when the persisted shape changes; add a migration in project-serializer.ts. */
-export const CURRENT_SCHEMA_VERSION = 4
+export const CURRENT_SCHEMA_VERSION = 6
 
-export type LayerType = 'rectangle' | 'circle' | 'text' | 'image'
+export type LayerType = 'rectangle' | 'circle' | 'text' | 'image' | 'video'
 /** Layer types that the drawing tools create directly. */
-export type ShapeLayerType = Exclude<LayerType, 'image'>
+export type ShapeLayerType = Exclude<LayerType, 'image' | 'video'>
 
 /** Layer properties that the animation engine can interpolate. `fill` keys hold colours as numbers (utils/color.ts). */
 export const ANIMATABLE_PROPERTIES = ['x', 'y', 'width', 'height', 'rotation', 'opacity', 'fill', 'scale', 'reveal'] as const
@@ -47,6 +47,43 @@ export interface LayerShadow {
   blur: number
   offsetX: number
   offsetY: number
+}
+
+/** Colour changes to a photo or video, each -100..100 with 0 as it was filmed; vignette is 0..100. */
+export interface PictureAdjust {
+  brightness: number
+  contrast: number
+  saturation: number
+  /** Below 0 is cooler, above 0 warmer. */
+  warmth: number
+  vignette: number
+}
+
+/** How much of each side is hidden, as fractions of the layer's box; radius 1 rounds the corners fully. */
+export interface PictureCrop {
+  left: number
+  top: number
+  right: number
+  bottom: number
+  radius: number
+}
+
+/** Runs from the layer's fill colour to `color`. */
+export interface Gradient {
+  type: 'linear' | 'radial'
+  /** Direction in degrees for linear gradients: 0 is left to right, 90 top to bottom. */
+  angle: number
+  /** #RRGGBB */
+  color: string
+  startOpacity: number
+  endOpacity: number
+}
+
+/** One caption, on screen from `start` until before `end` (scene frames). */
+export interface CaptionCue {
+  start: number
+  end: number
+  text: string
 }
 
 export interface LayerAnimation {
@@ -86,6 +123,11 @@ export interface BaseLayer {
   strokeColor: string
   strokeWidth: number
   shadow: LayerShadow | null
+  /** Photos and videos only. */
+  adjust: PictureAdjust | null
+  crop: PictureCrop | null
+  /** Shapes and text only. */
+  gradient: Gradient | null
   /** First frame the layer is on screen. */
   inFrame: number
   /** Frame at which the layer leaves the screen (exclusive); null = until the scene ends. */
@@ -111,6 +153,8 @@ export interface TextLayer extends BaseLayer {
   fontFamily: string
   fontStyle: 'normal' | 'bold' | 'italic' | 'italic bold'
   align: TextAlign
+  /** Set for captions: what is shown then comes from here instead of `text`. */
+  captions: CaptionCue[] | null
 }
 
 /** A bitmap placed on the canvas. Pixels live in `Project.assets`, referenced by id. */
@@ -119,7 +163,24 @@ export interface ImageLayer extends BaseLayer {
   assetId: string
 }
 
-export type Layer = RectangleLayer | CircleLayer | TextLayer | ImageLayer
+/** A video clip on the canvas. The file lives in `Project.videoAssets`; its sound plays with the scene. */
+export interface VideoLayer extends BaseLayer {
+  type: 'video'
+  assetId: string
+  /**
+   * Scene frame at which the video's first moment falls; may be negative. Trimming
+   * and splitting only change inFrame/outFrame, so what is left never shifts.
+   * Can be a fraction when the speed isn't 1.
+   */
+  startFrame: number
+  /** 1 is normal, 0.5 half as fast. */
+  speed: number
+  /** Loudness multiplier, 0..2. */
+  volume: number
+  muted: boolean
+}
+
+export type Layer = RectangleLayer | CircleLayer | TextLayer | ImageLayer | VideoLayer
 
 export const IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
 export type ImageMimeType = (typeof IMAGE_MIME_TYPES)[number]
@@ -140,7 +201,6 @@ export interface ImageAsset {
 export const AUDIO_MIME_TYPES = ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/mp4', 'audio/flac', 'audio/webm'] as const
 export type AudioMimeType = (typeof AUDIO_MIME_TYPES)[number]
 
-/** A sound file, stored as a base64 data URL. Only ever handed to the browser's audio decoder. */
 /** Who made a song and on what terms it may be used. */
 export interface AudioCredit {
   title: string
@@ -150,6 +210,23 @@ export interface AudioCredit {
   sourceUrl: string
 }
 
+export const VIDEO_MIME_TYPES = ['video/mp4', 'video/webm'] as const
+export type VideoMimeType = (typeof VIDEO_MIME_TYPES)[number]
+
+/** Describes a video file. The file itself is in the media library (media/media-library.ts) under the same id. */
+export interface VideoAsset {
+  id: string
+  name: string
+  mimeType: VideoMimeType
+  width: number
+  height: number
+  durationSeconds: number
+  hasSound: boolean
+  /** Bytes. */
+  size: number
+}
+
+/** A sound file, stored as a base64 data URL. Only ever handed to the browser's audio decoder. */
 export interface AudioAsset {
   id: string
   name: string
@@ -188,9 +265,10 @@ export interface KeyframeRef {
 
 /** Editable fields common to all layers. */
 export type BaseLayerPatch = Partial<Omit<BaseLayer, 'id' | 'type' | 'animation'>>
-export type TextLayerPatch = Partial<Pick<TextLayer, 'text' | 'fontSize' | 'fontFamily' | 'fontStyle' | 'align'>>
+export type TextLayerPatch = Partial<Pick<TextLayer, 'text' | 'fontSize' | 'fontFamily' | 'fontStyle' | 'align' | 'captions'>>
 export type RectangleLayerPatch = Partial<Pick<RectangleLayer, 'cornerRadius'>>
-export type LayerPatch = BaseLayerPatch & TextLayerPatch & RectangleLayerPatch
+export type VideoLayerPatch = Partial<Pick<VideoLayer, 'volume' | 'muted' | 'speed'>>
+export type LayerPatch = BaseLayerPatch & TextLayerPatch & RectangleLayerPatch & VideoLayerPatch
 
 export interface Scene {
   id: string
@@ -200,6 +278,8 @@ export interface Scene {
   background: string
   layers: Layer[]
   audio: AudioClip[]
+  /** Frames marked on the ruler, usually the beats of the music. In order, without repeats. */
+  markers: number[]
 }
 
 export interface Project {
@@ -218,6 +298,8 @@ export interface Project {
   assets: ImageAsset[]
   /** Sounds referenced by audio clips. */
   audioAssets: AudioAsset[]
+  /** Videos referenced by video layers. */
+  videoAssets: VideoAsset[]
 }
 
 export interface ProjectSummary {
@@ -237,12 +319,12 @@ export const LIMITS = {
   maxCanvasSize: 8192,
   minFps: 1,
   maxFps: 120,
-  maxDurationFrames: 100_000,
+  maxDurationFrames: 1_000_000,
   minLayerSize: 1,
   maxCoordinate: 1_000_000,
   minFontSize: 1,
   maxFontSize: 1000,
-  assetsPerProject: 200,
+  assetsPerProject: 2000,
   /** Max length of an encoded image data URL (~1.5 MB of image data). */
   maxAssetDataUrlLength: 2_100_000,
   maxImageDimension: 2048,
@@ -252,11 +334,21 @@ export const LIMITS = {
   maxStrokeWidth: 200,
   maxShadowBlur: 300,
   maxShadowOffset: 1000,
-  audioClipsPerScene: 200,
-  audioAssetsPerProject: 100,
-  maxImportAudioBytes: 10 * 1024 * 1024,
-  maxAudioDataUrlLength: 14_000_000,
-  maxAudioSeconds: 1800,
+  audioClipsPerScene: 1000,
+  audioAssetsPerProject: 1000,
+  maxImportAudioBytes: 100 * 1024 * 1024,
+  maxAudioDataUrlLength: 140_000_000,
+  maxAudioSeconds: 4 * 3600,
+  videoAssetsPerProject: 2000,
+  maxVideoSeconds: 24 * 3600,
+  maxVideoDimension: 8192,
   minClipSeconds: 0.05,
   maxVolume: 2,
+  minSpeed: 0.25,
+  maxSpeed: 4,
+  /** Most that cropping can hide of the width or height. */
+  maxCrop: 0.95,
+  captionLength: 500,
+  captionsPerLayer: 20_000,
+  markersPerScene: 20_000,
 } as const

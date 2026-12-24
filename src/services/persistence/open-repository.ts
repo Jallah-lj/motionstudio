@@ -1,3 +1,4 @@
+import { setMediaStore } from '../../media/media-library'
 import { IndexedDbProjectRepository } from './indexed-db'
 import { LocalStorageProjectRepository } from './local-storage'
 import type { ProjectRepository } from './project-repository'
@@ -37,6 +38,8 @@ export async function openLocalRepository(
     console.warn('IndexedDB is unavailable', error)
     return fallback
   }
+  setMediaStore(repository)
+  void repository.removeUnusedMedia().catch((error: unknown) => console.warn('Could not tidy up unused media', error))
   try {
     await repository.importLegacy()
   } catch (error) {

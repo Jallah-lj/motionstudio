@@ -1,11 +1,11 @@
 import { createId } from '../utils/id'
 import { clamp } from '../utils/math'
 import { LIMITS } from './types'
-import type { AudioAsset, AudioClip, AudioClipPatch } from './types'
+import type { AudioAsset, AudioClip, AudioClipPatch, VideoAsset } from './types'
 
 /** Pure editing and timing rules for sounds on the timeline. Nothing here touches Web Audio. */
 
-export function createAudioClip(asset: AudioAsset, startFrame: number): AudioClip {
+export function createAudioClip(asset: AudioAsset | VideoAsset, startFrame: number): AudioClip {
   return {
     id: createId(),
     name: asset.name,
@@ -67,18 +67,23 @@ export function splitClip(clip: AudioClip, frame: number, fps: number): [AudioCl
   ]
 }
 
+/** A sound as it is played. The sound of a video follows the video's speed. */
+export type SoundClip = AudioClip & { speed?: number }
+
 export interface ClipPlan {
   /** Seconds from now until the sound starts. */
   delay: number
-  /** Position inside the asset, and how long to play it. */
+  /** Position inside the asset. */
   offset: number
+  /** How long it is heard. At other speeds, more or less of the asset is used up. */
   length: number
+  speed: number
   /** Volume envelope: straight lines between these points, timed like `delay`. */
   gain: { at: number; value: number }[]
 }
 
-/** Works out what to play for a clip when playback starts at `from` seconds, or null for nothing. */
-export function planClip(clip: AudioClip, fps: number, from: number, sceneSeconds: number): ClipPlan | null {
+/** Works out what to play for a clip between `from` and `sceneSeconds`, or null for nothing. */
+export function planClip(clip: SoundClip, fps: number, from: number, sceneSeconds: number): ClipPlan | null {
   if (clip.muted || clip.volume === 0) return null
   const start = clip.startFrame / fps
   const end = Math.min(start + clip.duration, sceneSeconds)
@@ -94,10 +99,12 @@ export function planClip(clip: AudioClip, fps: number, from: number, sceneSecond
   const corners = [clip.fadeIn, clip.duration - clip.fadeOut].filter((t) => t > first && t < last)
   const times = [...new Set([first, ...corners, last])].sort((a, b) => a - b)
   const delay = begin - from
+  const speed = clip.speed ?? 1
   return {
     delay,
-    offset: clip.offset + first,
+    offset: clip.offset + first * speed,
     length: last - first,
+    speed,
     gain: times.map((t) => ({ at: delay + t - first, value: envelope(t) })),
   }
 }

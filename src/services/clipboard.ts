@@ -1,4 +1,4 @@
-import type { ImageAsset, Layer } from '../engine/types'
+import type { ImageAsset, Layer, VideoAsset } from '../engine/types'
 import { useEditorStore } from '../stores/editor-store'
 import { selectLayers, useProjectStore } from '../stores/project-store'
 import { useSelectionStore } from '../stores/selection-store'
@@ -10,7 +10,7 @@ import { useSelectionStore } from '../stores/selection-store'
  */
 interface ClipboardContents {
   layers: Layer[]
-  assets: ImageAsset[]
+  assets: (ImageAsset | VideoAsset)[]
 }
 
 const PASTE_OFFSET = 20
@@ -22,9 +22,10 @@ function selectedLayers(): Layer[] {
   return selectLayers(useProjectStore.getState()).filter((layer) => ids.has(layer.id))
 }
 
-function assetsFor(layers: readonly Layer[]): ImageAsset[] {
-  const ids = new Set(layers.flatMap((layer) => (layer.type === 'image' ? [layer.assetId] : [])))
-  return useProjectStore.getState().project.assets.filter((asset) => ids.has(asset.id))
+function assetsFor(layers: readonly Layer[]): (ImageAsset | VideoAsset)[] {
+  const ids = new Set(layers.flatMap((layer) => ('assetId' in layer ? [layer.assetId] : [])))
+  const { assets, videoAssets } = useProjectStore.getState().project
+  return [...assets, ...videoAssets].filter((asset) => ids.has(asset.id))
 }
 
 export function copySelection(): number {
@@ -45,7 +46,7 @@ export function hasClipboardContents(): boolean {
   return contents !== null && contents.layers.length > 0
 }
 
-function insert(layers: Layer[], assets: ImageAsset[], offset: number): string[] {
+function insert(layers: Layer[], assets: (ImageAsset | VideoAsset)[], offset: number): string[] {
   try {
     const ids = useProjectStore.getState().insertLayerCopies(layers, assets, offset)
     useSelectionStore.getState().setSelection(ids)

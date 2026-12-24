@@ -23,7 +23,7 @@ import type { User } from 'firebase/auth'
 import type { CollectionReference, DocumentReference, Firestore } from 'firebase/firestore/lite'
 import type * as FirestoreLiteModule from 'firebase/firestore/lite'
 import type { ProjectSummary } from '../../engine/types'
-import { CloudError, createShareId, isConflict, SHARE_ID_PATTERN, SyncConflictError } from './cloud-backend'
+import { CloudError, createShareId, isConflict, MAX_CLOUD_LENGTH, SHARE_ID_PATTERN, SyncConflictError } from './cloud-backend'
 import type { CloudBackend, CloudProjectRecord, CloudUser } from './cloud-backend'
 import type { FirebaseWebConfig } from './firebase-config'
 
@@ -49,8 +49,6 @@ import type { FirebaseWebConfig } from './firebase-config'
 export const CHUNK_SIZE = 700_000
 /** Firestore batches are capped at 500 writes; keep well under. */
 export const MAX_CHUNKS = 400
-/** Firestore rejects a single commit over 10 MiB; this leaves room for JSON escaping. */
-export const MAX_CLOUD_LENGTH = 9_000_000
 
 export function splitIntoChunks(serialized: string, size = CHUNK_SIZE): string[] {
   const chunks: string[] = []

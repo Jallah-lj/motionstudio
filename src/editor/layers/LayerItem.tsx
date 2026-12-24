@@ -10,6 +10,7 @@ const TYPE_ICONS = {
   circle: <Icons.Circle />,
   text: <Icons.Text />,
   image: <Icons.Image />,
+  video: <Icons.Video />,
 }
 
 export interface LayerItemProps {

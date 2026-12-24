@@ -1,6 +1,6 @@
-import { deserializeProject, serializeProject } from '../../engine/project-serializer'
 import type { Project, ProjectSummary } from '../../engine/types'
-import { CloudError, SyncConflictError } from '../cloud/cloud-backend'
+import { loadPortable, serializePortable } from '../portable-project'
+import { CloudError, MAX_CLOUD_LENGTH, SyncConflictError } from '../cloud/cloud-backend'
 import type { CloudBackend } from '../cloud/cloud-backend'
 import type { LoadResult, ProjectRepository } from './project-repository'
 import { SyncBaseStore } from './sync-base-store'
@@ -69,10 +69,12 @@ export class SyncedProjectRepository implements ProjectRepository {
       const attempted = this.attempted.get(project.id) ?? new Set<string>()
       const base = this.bases.get(cloud.uid, project.id)
       try {
+        const serialized = await serializePortable(project, MAX_CLOUD_LENGTH)
+        if (serialized === null) throw new CloudError('This project is too large for the cloud (9 MB limit). It is saved on this device.', 'too-large')
         const summary = { id: project.id, name: project.name, updatedAt: project.updatedAt }
         const expected = base === null ? null : [base, ...attempted]
         this.attempted.set(project.id, attempted.add(project.updatedAt))
-        await cloud.backend.saveProject(cloud.uid, summary, serializeProject(project), expected)
+        await cloud.backend.saveProject(cloud.uid, summary, serialized, expected)
         this.markSynced(cloud.uid, project.id, project.updatedAt)
         this.listener.onSyncSuccess()
         return true
@@ -115,7 +117,7 @@ export class SyncedProjectRepository implements ProjectRepository {
       // Never synced from here before: fall back to the newer copy.
       if (base === null && localVersion > remoteVersion) return localResult
     }
-    const parsed = deserializeProject(record.serialized)
+    const parsed = await loadPortable(record.serialized, true)
     if (!parsed.ok) {
       this.listener.onSyncError('The cloud copy of this project is damaged; using the local copy.')
       return localResult.status === 'not-found' ? { status: 'invalid', error: parsed.error } : localResult
@@ -151,7 +153,7 @@ export class SyncedProjectRepository implements ProjectRepository {
     if (!cloud) throw new CloudError('Sign in to load the cloud version.', 'signed-out')
     const record = await cloud.backend.loadProject(cloud.uid, id)
     if (!record) throw new CloudError('The cloud version no longer exists.', 'not-found')
-    const parsed = deserializeProject(record.serialized)
+    const parsed = await loadPortable(record.serialized, true)
     if (!parsed.ok) throw new CloudError('The cloud version is damaged and cannot be opened.', 'invalid-data')
     await this.local.save(parsed.project)
     this.conflicts.delete(id)

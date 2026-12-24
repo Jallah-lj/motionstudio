@@ -12,7 +12,7 @@ import { PRESET_STAGE, PREVIEW_FPS, presetPreviewLayer } from '../../engine/pres
 import { PRESET_GROUPS, PRESETS, presetSupports } from '../../engine/presets'
 import type { PresetId } from '../../engine/presets'
 import { layerTypeLabel } from '../../engine/layer-operations'
-import { TEXT_STYLES } from '../../engine/text-styles'
+import { FONTS, TEXT_STYLES } from '../../engine/text-styles'
 import { LIMITS } from '../../engine/types'
 import { AudioProperties } from './AudioProperties'
 import type { AnimatableProperty, Layer, LayerPatch, TextLayer } from '../../engine/types'
@@ -21,6 +21,7 @@ import { groupSelection, ungroupSelection } from '../../services/grouping'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, selectLayers, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
+import { CaptionList, GradientProperties, PictureProperties, SpeedProperties } from './LookProperties'
 import styles from './PropertiesPanel.module.css'
 
 /** Shows editable properties of the selection, or project/scene settings when nothing is selected. */
@@ -71,6 +72,7 @@ function LayerProperties({ layer }: { layer: Layer }) {
     state: keyframeAtFrame(layer, property, frame) ? ('key' as const) : isPropertyAnimated(layer, property) ? ('animated' as const) : ('none' as const),
     onToggle: () => toggleKeyframe(layer.id, property, frame),
   })
+  const video = useProjectStore((state) => (layer.type === 'video' ? state.project.videoAssets.find((candidate) => candidate.id === layer.assetId) : undefined))
   const max = LIMITS.maxCoordinate
   const asset = layer.type === 'image' ? assets.find((candidate) => candidate.id === layer.assetId) : undefined
 
@@ -173,7 +175,13 @@ function LayerProperties({ layer }: { layer: Layer }) {
             keyframe={keyframe('opacity')}
           />
         </Row>
-        {layer.type === 'image' ? (
+        {layer.type === 'video' ? (
+          <Row label="Video">
+            <span className={styles.hint} data-testid="prop-video-info">
+              {video ? `${video.width} × ${video.height} px, ${video.durationSeconds.toFixed(1)} s` : 'Missing video'}
+            </span>
+          </Row>
+        ) : layer.type === 'image' ? (
           <Row label="Image">
             <span className={styles.hint} data-testid="prop-image-info">
               {asset ? `${asset.width} × ${asset.height} px` : 'Missing image'}
@@ -191,7 +199,34 @@ function LayerProperties({ layer }: { layer: Layer }) {
             />
           </Row>
         )}
+        {layer.type !== 'video' && layer.type !== 'image' && <GradientProperties layer={layer} onUpdate={update} />}
       </Section>
+
+      {layer.type === 'video' && <SpeedProperties layer={layer} />}
+      {(layer.type === 'video' || layer.type === 'image') && <PictureProperties layer={layer} onUpdate={update} />}
+
+      {layer.type === 'video' && video?.hasSound && (
+        <Section id="sound" title="Sound">
+          <Row label="Volume">
+            <input
+              type="range"
+              className={styles.slider}
+              min={0}
+              max={LIMITS.maxVolume * 100}
+              value={Math.round(layer.volume * 100)}
+              aria-label="Volume slider"
+              onChange={(event) => update({ volume: Number(event.target.value) / 100 }, `volume-${layer.id}`)}
+            />
+            <NumberField label="%" value={Math.round(layer.volume * 100)} min={0} max={LIMITS.maxVolume * 100} decimals={0} onCommit={(value) => update({ volume: value / 100 })} testId="video-volume" />
+          </Row>
+          <Row label="Sound">
+            <label className={styles.toggle}>
+              <input type="checkbox" checked={layer.muted} onChange={(event) => update({ muted: event.target.checked })} data-testid="video-muted" />
+              Muted
+            </label>
+          </Row>
+        </Section>
+      )}
 
       {layer.type === 'text' && <TextProperties layer={layer} onUpdate={update} />}
 
@@ -311,8 +346,8 @@ function TextProperties({ layer, onUpdate }: { layer: TextLayer; onUpdate: (patc
   }, [focusRequest])
 
   return (
-    <Section id="text" title="Text">
-      <Row label="Text">
+    <Section id="text" title={layer.captions ? 'Captions' : 'Text'}>
+      {layer.captions ? <CaptionList layer={layer} captions={layer.captions} onUpdate={onUpdate} /> : <Row label="Text">
         <textarea
           ref={textRef}
           className={styles.textarea}
@@ -323,7 +358,7 @@ function TextProperties({ layer, onUpdate }: { layer: TextLayer; onUpdate: (patc
           data-testid="prop-text"
           onChange={(event) => onUpdate({ text: event.target.value }, `text-${layer.id}`)}
         />
-      </Row>
+      </Row>}
       <Row label="Font">
         <NumberField
           label="Aa"
@@ -362,6 +397,16 @@ function TextProperties({ layer, onUpdate }: { layer: TextLayer; onUpdate: (patc
           {TEXT_STYLES.map((style) => (
             <option key={style.id} value={style.id}>
               {style.label}
+            </option>
+          ))}
+        </select>
+      </Row>
+      <Row label="Font">
+        <select className={styles.select} value={layer.fontFamily} aria-label="Font" data-testid="text-font" onChange={(event) => onUpdate({ fontFamily: event.target.value })}>
+          {!FONTS.some((font) => font.family === layer.fontFamily) && <option value={layer.fontFamily}>{layer.fontFamily.split(',')[0]}</option>}
+          {FONTS.map((font) => (
+            <option key={font.label} value={font.family}>
+              {font.label}
             </option>
           ))}
         </select>

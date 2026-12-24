@@ -1,14 +1,15 @@
 import type { z } from 'zod'
-import { projectSchema } from './project-schema'
+import { isMediaDataUrl, projectSchema } from './project-schema'
 import { CURRENT_SCHEMA_VERSION } from './types'
 import type { Project } from './types'
 import { DEFAULT_LAYER_EFFECTS } from './project-factory'
 import { normalizeZIndices } from './layer-operations'
 
-export type DeserializeResult = { ok: true; project: Project } | { ok: false; error: string }
+/** `media`: videos that were embedded in the text, as checked data URLs by asset id. */
+export type DeserializeResult = { ok: true; project: Project; media?: Record<string, string> } | { ok: false; error: string }
 
-/** Hard cap on serialized size, for saving and loading alike, to avoid absurd payloads. */
-export const MAX_SERIALIZED_BYTES = 50 * 1024 * 1024
+/** Longest text that is parsed. Browsers can't hold strings much longer; stored projects keep their media apart and never get near it. */
+export const MAX_SERIALIZED_BYTES = 400 * 1024 * 1024
 
 /** Maps the records of an untrusted array; anything else passes through for validation to reject. */
 function mapRecords(value: unknown, map: (record: Record<string, unknown>) => Record<string, unknown>): unknown {
@@ -51,6 +52,30 @@ const MIGRATIONS: Record<number, (data: Record<string, unknown>) => Record<strin
       layers: mapRecords(scene.layers, (layer) => ({ ...layer, ...DEFAULT_LAYER_EFFECTS })),
     })),
   }),
+  /** v4 → v5: video clips. */
+  4: (data) => ({ ...data, schemaVersion: 5, videoAssets: [] }),
+  /** v5 → v6: videos move out of the document (v5 had them inline); speed, colour, cropping, gradients, captions and markers. */
+  5: (data) => {
+    const media: Record<string, unknown> = {}
+    const videoAssets = mapRecords(data.videoAssets, ({ dataUrl, ...asset }) => {
+      media[String(asset.id)] = dataUrl
+      const payload = typeof dataUrl === 'string' ? dataUrl.length - dataUrl.indexOf(',') - 1 : 0
+      return { ...asset, size: Math.floor((payload * 3) / 4) }
+    })
+    const scenes = mapRecords(data.scenes, (scene) => ({
+      ...scene,
+      markers: [],
+      layers: mapRecords(scene.layers, (layer) => ({
+        ...layer,
+        adjust: null,
+        crop: null,
+        gradient: null,
+        ...(layer.type === 'text' ? { captions: null } : {}),
+        ...(layer.type === 'video' ? { speed: 1 } : {}),
+      })),
+    }))
+    return { ...data, schemaVersion: 6, scenes, videoAssets, media }
+  },
 }
 
 export function serializeProject(project: Project): string {
@@ -99,8 +124,17 @@ export function parseProjectData(data: unknown): DeserializeResult {
   const result = projectSchema.safeParse(migrated.data)
   if (!result.success) return { ok: false, error: formatZodError(result.error) }
   const project = result.data
+  const embedded = isRecord(migrated.data) && isRecord(migrated.data.media) ? migrated.data.media : {}
+  const media: Record<string, string> = {}
+  for (const { id, mimeType, name } of project.videoAssets) {
+    const url = Object.hasOwn(embedded, id) ? embedded[id] : undefined
+    if (url === undefined) continue
+    if (typeof url !== 'string' || !isMediaDataUrl(url, mimeType)) return { ok: false, error: `Invalid project data. The video "${name}" is damaged.` }
+    media[id] = url
+  }
   return {
     ok: true,
+    ...(Object.keys(media).length > 0 ? { media } : {}),
     project: { ...project, scenes: project.scenes.map((scene) => ({ ...scene, layers: normalizeZIndices(scene.layers) })) },
   }
 }

@@ -27,3 +27,10 @@ export function mixColors(from: number, to: number, t: number): number {
   const b = channels(to)
   return a.reduce((result, channel, index) => result * 256 + clamp(Math.round(channel + (b[index] - channel) * t), 0, 255), 0)
 }
+
+/** A CSS colour from #RRGGBB or #RRGGBBAA, made more transparent by `opacity` (0..1). */
+export function withOpacity(hex: string, opacity: number): string {
+  const value = Number.parseInt(hex.slice(1, 7), 16)
+  const alpha = hex.length > 7 ? Number.parseInt(hex.slice(7, 9), 16) / 255 : 1
+  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha * opacity})`
+}

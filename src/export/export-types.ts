@@ -1,4 +1,3 @@
-import type { MixedAudio } from '../audio/mixer'
 
 export type VideoFormat = 'gif' | 'mp4'
 /** Tried in this order: H.264 plays everywhere but usually stops at 4K. */
@@ -14,9 +13,16 @@ export interface VideoExportSettings {
   scale: number
 }
 
+export interface AudioFormat {
+  sampleRate: number
+  channelCount: number
+}
+
 /** Messages from the page to the encoder worker. */
 export type EncoderRequest =
-  | { type: 'start'; format: VideoFormat; width: number; height: number; fps: number; audio: MixedAudio | null }
+  | { type: 'start'; format: VideoFormat; width: number; height: number; fps: number; frames: number; audio: AudioFormat | null }
+  /** The next piece of sound, sent ahead of the pictures it belongs to. */
+  | { type: 'audio'; channels: Float32Array<ArrayBuffer>[] }
   /** Asks which codec, if any, can encode this size. */
   | { type: 'probe'; width: number; height: number }
   | { type: 'frame'; bitmap: ImageBitmap; index: number }
@@ -26,8 +32,9 @@ export type EncoderRequest =
 export type EncoderResponse =
   | { type: 'ready'; codec: VideoCodecName | null; hasAudio: boolean }
   | { type: 'probed'; codec: VideoCodecName | null }
+  | { type: 'audio-done' }
   | { type: 'frame-done'; index: number }
-  | { type: 'done'; bytes: ArrayBuffer; mimeType: string }
+  | { type: 'done'; file: Blob }
   | { type: 'error'; message: string }
 
 export const GIF_FPS_OPTIONS = [10, 15, 20, 25, 30] as const

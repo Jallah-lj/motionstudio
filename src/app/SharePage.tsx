@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AudioPlayer } from '../audio/audio-player'
-import type { Project } from '../engine/types'
+import { sortByZIndex } from '../engine/layer-operations'
+import type { Project, VideoLayer } from '../engine/types'
+import { soundClips, videoAssetOf } from '../engine/video-operations'
+import { LiveVideo } from '../render/live-video'
 import { loadProjectImages, SceneRenderer } from '../render/scene-renderer'
 import { loadSharedProject } from '../services/cloud/cloud-session'
 import { formatTimecode } from '../utils/format'
@@ -78,21 +81,33 @@ function Player({ project }: { project: Project }) {
   const [fit, setFit] = useState(1)
   const [ready, setReady] = useState(false)
   const duration = scene.durationFrames
-  const hasSound = scene.audio.length > 0
+  const videosRef = useRef(new Map<VideoLayer, LiveVideo>())
+  const hasSound = soundClips(project, scene).length > 0
   // Browsers only allow sound after a click, so it starts off when the page opens.
   const [soundOn, setSoundOn] = useState(false)
 
   // Build the renderer once images are decoded.
   useEffect(() => {
     let active = true
+    const videos = videosRef.current
+    for (const layer of sortByZIndex(scene.layers)) {
+      const asset = videoAssetOf(project, layer)
+      if (layer.type === 'video' && asset) videos.set(layer, new LiveVideo(asset, () => rendererRef.current?.redraw()))
+    }
     loadProjectImages(project).then((images) => {
       if (!active || !stageRef.current) return
-      rendererRef.current = new SceneRenderer(project, scene, { container: stageRef.current, images })
+      rendererRef.current = new SceneRenderer(project, scene, {
+        container: stageRef.current,
+        images,
+        videos: new Map([...videos].map(([layer, video]) => [layer.id, video.element])),
+      })
       rendererRef.current.renderFrame(0)
       setReady(true)
     })
     return () => {
       active = false
+      for (const video of videos.values()) video.dispose()
+      videos.clear()
       rendererRef.current?.destroy()
       rendererRef.current = null
     }
@@ -113,8 +128,10 @@ function Player({ project }: { project: Project }) {
   }, [project.width, project.height])
 
   useEffect(() => {
-    if (ready) rendererRef.current?.renderFrame(frame)
-  }, [frame, ready])
+    if (!ready) return
+    for (const [layer, video] of videosRef.current) video.sync(layer, frame, project.fps, playing)
+    rendererRef.current?.renderFrame(frame)
+  }, [frame, ready, playing, project.fps])
 
   // Playback clock: advance by elapsed time so speed is right at any refresh rate.
   useEffect(() => {

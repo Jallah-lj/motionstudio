@@ -15,6 +15,8 @@ export interface SceneRendererOptions {
   /** Mount into this element (viewer); omit for an offscreen renderer (export). */
   container?: HTMLDivElement
   images: ReadonlyMap<string, CanvasImageSource>
+  /** Current picture of each video layer, by layer id. The caller keeps it up to date. */
+  videos?: ReadonlyMap<string, CanvasImageSource>
 }
 
 export class SceneRenderer {
@@ -26,6 +28,7 @@ export class SceneRenderer {
   private readonly nodes = new Map<string, Konva.Shape>()
   private readonly ordered: Layer[]
   private readonly images: ReadonlyMap<string, CanvasImageSource>
+  private readonly videos: ReadonlyMap<string, CanvasImageSource>
   private readonly detachedContainer: HTMLDivElement | null
 
   constructor(project: Project, scene: Scene, options: SceneRendererOptions) {
@@ -34,6 +37,7 @@ export class SceneRenderer {
     this.width = Math.max(2, Math.round((project.width * scale) / 2) * 2)
     this.height = Math.max(2, Math.round((project.height * scale) / 2) * 2)
     this.images = options.images
+    this.videos = options.videos ?? new Map()
     this.detachedContainer = options.container ? null : document.createElement('div')
     this.stage = new Konva.Stage({
       container: options.container ?? this.detachedContainer!,
@@ -52,7 +56,8 @@ export class SceneRenderer {
     this.layer.add(this.content)
     this.ordered = sortByZIndex(scene.layers)
     for (const layer of this.ordered) {
-      const imageReady = layer.type === 'image' && this.images.has(layer.assetId)
+      // A video has no picture yet; it draws nothing until it gets one.
+      const imageReady = layer.type === 'video' || (layer.type === 'image' && this.images.has(layer.assetId))
       const kind = shapeKind(layer, imageReady)
       const attrs = { ...baseAttrs(layer), ...geometryAttrs(layer, imageReady), listening: false }
       const node =
@@ -62,7 +67,7 @@ export class SceneRenderer {
             ? new Konva.Ellipse(attrs as Konva.EllipseConfig)
             : kind === 'Text'
               ? new Konva.Text(attrs)
-              : new Konva.Image({ ...attrs, image: this.images.get((layer as Extract<Layer, { type: 'image' }>).assetId) as Konva.ImageConfig['image'] })
+              : new Konva.Image({ ...attrs, image: this.pictureOf(layer) })
       this.nodes.set(layer.id, node)
       this.content.add(node)
     }
@@ -74,11 +79,22 @@ export class SceneRenderer {
       const node = this.nodes.get(layer.id)
       if (!node) continue
       const resolved = resolveLayerAtFrame(layer, frame)
-      const imageReady = resolved.type === 'image' && this.images.has(resolved.assetId)
+      const imageReady = resolved.type === 'video' || (resolved.type === 'image' && this.images.has(resolved.assetId))
+      if (resolved.type === 'video') (node as Konva.Image).image(this.pictureOf(resolved))
       node.setAttrs({ ...baseAttrs(resolved), ...geometryAttrs(resolved, imageReady) })
     }
     this.layer.draw()
     return this.layer.getNativeCanvasElement()
+  }
+
+  /** Draws the same frame again, for when a video picture arrives late. */
+  redraw(): void {
+    this.layer.batchDraw()
+  }
+
+  private pictureOf(layer: Layer): Konva.ImageConfig['image'] {
+    const source = layer.type === 'video' ? this.videos.get(layer.id) : layer.type === 'image' ? this.images.get(layer.assetId) : undefined
+    return source as Konva.ImageConfig['image']
   }
 
   destroy(): void {

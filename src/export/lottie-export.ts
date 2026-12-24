@@ -213,7 +213,7 @@ function fontStyleLabel(style: TextLayer['fontStyle']): string {
 /** Text at each frame where the typing effect shows something new. */
 function typedText(layer: TextLayer, scene: Scene): { frame: number; text: string }[] {
   const steps = [{ frame: 0, text: revealedText(resolveLayerAtFrame(layer, 0)) }]
-  if (!trackOf(layer, 'reveal')) return steps
+  if (!trackOf(layer, 'reveal') && !layer.captions) return steps
   for (let frame = 1; frame < scene.durationFrames; frame += 1) {
     const text = revealedText(resolveLayerAtFrame(layer, frame))
     if (text !== steps[steps.length - 1].text) steps.push({ frame, text })
@@ -279,6 +279,7 @@ export function projectToLottie(project: Project, sceneIndex = 0): LottieExportR
   ordered.forEach((layer, position) => {
     const index = position + 1
     if (layer.type === 'rectangle' || layer.type === 'circle') layers.push(shapeLayer(layer, index, scene))
+    else if (layer.type === 'video') warnings.push(`"${layer.name}" was skipped: Lottie files can't hold video. Export an MP4 to keep it.`)
     else if (layer.type === 'image') {
       const asset = assetsById.get(layer.assetId)
       if (!asset) {
@@ -297,6 +298,8 @@ export function projectToLottie(project: Project, sceneIndex = 0): LottieExportR
   })
   if (scene.layers.some((layer) => layer.shadow)) warnings.push('Shadows and glows are not included in Lottie files.')
   if (scene.layers.some((layer) => layer.type === 'image' && layer.strokeWidth > 0)) warnings.push('Image outlines are not included in Lottie files.')
+  if (scene.layers.some((layer) => layer.gradient)) warnings.push('Gradients are not included in Lottie files; the first colour is used.')
+  if (scene.layers.some((layer) => layer.type === 'image' && (layer.adjust || layer.crop))) warnings.push('Colour changes and cropping of images are not included in Lottie files.')
   if (scene.audio.length > 0) warnings.push('Lottie files have no sound. Export an MP4 to keep it.')
   if (fonts.size > 0) warnings.push('Text uses the viewer’s installed fonts, so it may look slightly different in other players.')
 

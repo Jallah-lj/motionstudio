@@ -6,6 +6,7 @@ import { NumberField } from '../../components/ui/NumberField'
 import { clipEndFrame } from '../../engine/audio-operations'
 import { LIMITS } from '../../engine/types'
 import type { AudioClip, AudioClipPatch } from '../../engine/types'
+import { markBeats } from '../../services/beat-markers'
 import { duplicateSelection, splitSelection } from '../../services/clipboard'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import styles from './PropertiesPanel.module.css'
@@ -81,6 +82,12 @@ export function AudioProperties({ clip }: { clip: AudioClip }) {
             Muted
           </label>
         </Row>
+      </div>
+      <div className={styles.group}>
+        <button type="button" className={styles.actionButton} style={{ width: '100%' }} onClick={() => void markBeats(clip)} data-testid="mark-beats">
+          <Icons.Beats /> Mark the beats
+        </button>
+        <p className={styles.note}>Clips, keyframes and the playhead snap to the marks. Hold Alt to ignore them.</p>
       </div>
       {end > durationFrames && (
         <div className={styles.group}>

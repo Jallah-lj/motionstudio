@@ -1,4 +1,3 @@
-import { deserializeProject, MAX_SERIALIZED_BYTES, serializeProject } from '../engine/project-serializer'
 import { createProject, DEFAULT_PROJECT_SETTINGS } from '../engine/project-factory'
 import type { Project } from '../engine/types'
 import { useEditorStore } from '../stores/editor-store'
@@ -9,8 +8,10 @@ import { createId } from '../utils/id'
 import { downloadBlob } from '../utils/download'
 import { toSafeFilename } from '../utils/format'
 import { CloudError } from './cloud/cloud-backend'
+import { needsContainer, packProject, unpackProject } from './project-container'
 import { createAutosave } from './persistence/autosave'
 import type { AutosaveController } from './persistence/autosave'
+import { PersistenceError } from './persistence/project-repository'
 import type { ProjectRepository } from './persistence/project-repository'
 import type { SummaryWithLocation } from './persistence/synced-repository'
 
@@ -152,22 +153,19 @@ export async function listProjects(): Promise<SummaryWithLocation[]> {
   return items.map((item) => ('location' in item ? (item as SummaryWithLocation) : { ...item, location: 'local' as const }))
 }
 
-export const MAX_IMPORT_BYTES = MAX_SERIALIZED_BYTES
-
 /**
- * Imports a project file chosen by the user. The file is read as text,
- * parsed as JSON and schema-validated — its contents are never executed.
+ * Imports a project file chosen by the user. It is parsed as data and
+ * schema-validated — its contents are never executed.
  * The import becomes a new project (fresh id) so it can't overwrite another.
  */
 export async function importProjectFile(file: File): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (file.size > MAX_IMPORT_BYTES) return { ok: false, error: `File is too large (max ${MAX_IMPORT_BYTES / 1024 / 1024} MB).` }
   if (!/\.(json|motionstudio)$/i.test(file.name) && file.type !== 'application/json') {
     return { ok: false, error: 'Please choose a MotionStudio project file (.json or .motionstudio).' }
   }
   try {
-    return await importProjectText(await file.text())
-  } catch {
-    return { ok: false, error: 'The file could not be read.' }
+    return await importProjectData(file)
+  } catch (error) {
+    return { ok: false, error: error instanceof PersistenceError ? error.message : 'The file could not be read.' }
   }
 }
 
@@ -175,12 +173,12 @@ export async function importProjectFile(file: File): Promise<{ ok: true } | { ok
 export type ImportResult = { ok: true; projectId: string; newerThanFile: boolean } | { ok: false; error: string }
 
 /**
- * Opens project text from a file. `linkedId` is the project this file belongs
+ * Opens the contents of a project file. `linkedId` is the project this file belongs
  * to, if known: it is updated instead of duplicated, and if it has been edited
  * since the file was written, the edited version opens.
  */
-export async function importProjectText(text: string, linkedId: string | null = null): Promise<ImportResult> {
-  const result = deserializeProject(text)
+export async function importProjectData(data: Blob, linkedId: string | null = null): Promise<ImportResult> {
+  const result = await unpackProject(data)
   if (!result.ok) return { ok: false, error: result.error }
   await autosave?.flush()
   const existing = linkedId ? await requireRepository().load(linkedId) : null
@@ -194,8 +192,8 @@ export async function importProjectText(text: string, linkedId: string | null = 
   return { ok: true, projectId: id, newerThanFile: false }
 }
 
-/** Downloads the current project as a JSON file. */
+/** Downloads the current project as a file, videos included. */
 export function exportCurrentProject(): void {
   const { project } = useProjectStore.getState()
-  downloadBlob(new Blob([serializeProject(project)], { type: 'application/json' }), toSafeFilename(project.name, 'motionstudio.json'))
+  downloadBlob(packProject(project), toSafeFilename(project.name, needsContainer(project) ? 'motionstudio' : 'motionstudio.json'))
 }

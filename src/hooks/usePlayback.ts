@@ -58,7 +58,8 @@ export function usePlayback(): void {
     rafId = requestAnimationFrame(tick)
     const unsubscribe = useProjectStore.subscribe((state, previous) => {
       const [scene, before] = [selectActiveScene(state), selectActiveScene(previous)]
-      if (scene.audio !== before.audio || scene.durationFrames !== before.durationFrames || state.project.fps !== previous.project.fps) playAudio()
+      const videoChanged = scene.layers !== before.layers && [...scene.layers, ...before.layers].some((layer) => layer.type === 'video')
+      if (videoChanged || scene.audio !== before.audio || scene.durationFrames !== before.durationFrames || state.project.fps !== previous.project.fps) playAudio()
     })
     return () => {
       cancelAnimationFrame(rafId)

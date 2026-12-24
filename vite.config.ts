@@ -28,6 +28,13 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [react()],
+  resolve: {
+    alias: {
+      // Speech recognition only needs the plain engine. The WebGPU one is larger than Cloudflare Pages allows for one file.
+      'onnxruntime-web/webgpu': 'onnxruntime-web/wasm',
+    },
+  },
+  worker: { format: 'es' },
   build: {
     target: 'es2022',
     sourcemap: false,

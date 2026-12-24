@@ -37,7 +37,7 @@ export async function createObject(page: Page, tool: 'rectangle' | 'circle' | 't
   await clickCanvas(page, x, y)
 }
 
-/** Reads a value straight from the app's IndexedDB; `id` defaults to the last opened project. */
+/** Reads a value straight from the app's IndexedDB, with its pictures and sounds put back in; `id` defaults to the last opened project. */
 export async function readStored(page: Page, store: 'projects' | 'recovery', id?: string): Promise<string | undefined> {
   return page.evaluate(
     async ({ store, id }) => {
@@ -47,11 +47,15 @@ export async function readStored(page: Page, store: 'projects' | 'recovery', id?
           request.onerror = () => reject(request.error)
         })
       const database = await result(indexedDB.open('motionstudio'))
-      const transaction = database.transaction([store, 'meta'])
+      const transaction = database.transaction([store, 'meta', 'media'])
       const key = id ?? ((await result(transaction.objectStore('meta').get('last'))) as string)
       const value = (await result(transaction.objectStore(store).get(key))) as string | undefined
+      const parts = new Map<string, string>()
+      for (const [, part] of value?.matchAll(/"media:(inline-[^"]+)"/g) ?? []) {
+        parts.set(part, ((await result(transaction.objectStore('media').get(part))) as { data: string }).data)
+      }
       database.close()
-      return value
+      return value?.replace(/"media:(inline-[^"]+)"/g, (_, part: string) => JSON.stringify(parts.get(part)))
     },
     { store, id },
   )
@@ -73,4 +77,30 @@ export async function setField(page: Page, testId: string, value: string): Promi
   const field = page.getByTestId(testId)
   await field.fill(value)
   await field.press('Enter')
+}
+
+/** A real 320 × 180 video of 1.2 seconds: red for the first half, then blue. */
+export async function recordClip(page: Page): Promise<Buffer> {
+  return Buffer.from(
+    await page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 320
+    canvas.height = 180
+    const context = canvas.getContext('2d')!
+    const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : 'video/webm' })
+    const parts: Blob[] = []
+    recorder.ondataavailable = (event) => parts.push(event.data)
+    const stopped = new Promise((resolve) => (recorder.onstop = resolve))
+    recorder.start()
+    const begin = performance.now()
+    while (performance.now() - begin < 1200) {
+      context.fillStyle = performance.now() - begin < 600 ? '#ff0000' : '#0000ff'
+      context.fillRect(0, 0, 320, 180)
+      await new Promise(requestAnimationFrame)
+    }
+    recorder.stop()
+    await stopped
+    return [...new Uint8Array(await new Blob(parts).arrayBuffer())]
+  }),
+  )
 }

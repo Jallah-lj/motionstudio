@@ -5,6 +5,7 @@ import { withPivot } from '../engine/geometry'
 import { groupLayers as groupLayersOp, ungroupLayers as ungroupLayersOp } from '../engine/group-operations'
 import { applyPreset as applyPresetOp } from '../engine/presets'
 import type { PresetId } from '../engine/presets'
+import { shiftLayerInTime } from '../engine/video-operations'
 import { createTransition } from '../engine/transitions'
 import type { TransitionId } from '../engine/transitions'
 import type { BezierCurve } from '../utils/bezier'
@@ -25,7 +26,7 @@ import {
   setKeyframesEasingInLayer,
   toggleKeyframe as toggleKeyframeOp,
 } from '../engine/keyframe-operations'
-import { createImageLayer, createLayer, createProject } from '../engine/project-factory'
+import { createImageLayer, createLayer, createProject, createVideoLayer } from '../engine/project-factory'
 import type { CreateProjectOptions } from '../engine/project-factory'
 import { LIMITS } from '../engine/types'
 import type {
@@ -43,6 +44,8 @@ import type {
   Project,
   Scene,
   ShapeLayerType,
+  VideoAsset,
+  VideoLayer,
 } from '../engine/types'
 import { createId } from '../utils/id'
 import { clamp } from '../utils/math'
@@ -94,13 +97,21 @@ export interface ProjectStoreState {
   newProject: (options?: CreateProjectOptions) => Project
   renameProject: (name: string) => void
   updateProjectSettings: (settings: Partial<Pick<Project, 'width' | 'height' | 'fps'>>) => void
-  updateActiveScene: (patch: Partial<Pick<Scene, 'name' | 'durationFrames' | 'background'>>) => void
+  updateActiveScene: (patch: Partial<Pick<Scene, 'name' | 'durationFrames' | 'background' | 'markers'>>) => void
+  /** Adds a marker at `frame`, or removes the one there. */
+  toggleMarker: (frame: number) => void
 
   // ---- Layer slice ----
   addLayer: (type: ShapeLayerType, bounds: LayerBounds) => Layer
   addImageLayer: (asset: ImageAsset, bounds: LayerBounds) => Layer
+  /** Adds a video that fills the canvas from `startFrame`, making the scene longer if it doesn't fit. */
+  addVideoLayer: (asset: VideoAsset, startFrame: number) => VideoLayer
+  /** Changes how fast a video plays. The scene gets longer if a slowed-down clip needs it. */
+  setVideoSpeed: (id: string, speed: number) => void
+  /** Moves a layer along the timeline with its keyframes. */
+  shiftLayer: (id: string, deltaFrames: number) => void
   /** Inserts copies of `layers` (fresh ids) above the current layers; returns the new ids. */
-  insertLayerCopies: (layers: readonly Layer[], assets: readonly ImageAsset[], offset: number) => string[]
+  insertLayerCopies: (layers: readonly Layer[], assets: readonly (ImageAsset | VideoAsset)[], offset: number) => string[]
   removeLayers: (ids: readonly string[]) => void
   /** Static edit: always changes the base value, ignoring animation. */
   updateLayer: (id: string, patch: LayerPatch, options?: CommitOptions) => void
@@ -165,12 +176,13 @@ function replaceScene(project: Project, sceneId: string, update: (scene: Scene) 
 /** Drops assets no layer references any more, so deleted images and sounds free their storage. */
 function pruneAssets(project: Project): Project {
   const used = new Set<string>()
-  for (const scene of project.scenes) for (const layer of scene.layers) if (layer.type === 'image') used.add(layer.assetId)
+  for (const scene of project.scenes) for (const layer of scene.layers) if ('assetId' in layer) used.add(layer.assetId)
   for (const scene of project.scenes) for (const clip of scene.audio) used.add(clip.assetId)
   const assets = project.assets.filter((asset) => used.has(asset.id))
   const audioAssets = project.audioAssets.filter((asset) => used.has(asset.id))
-  if (assets.length === project.assets.length && audioAssets.length === project.audioAssets.length) return project
-  return { ...project, assets, audioAssets }
+  const videoAssets = project.videoAssets.filter((asset) => used.has(asset.id))
+  if (assets.length === project.assets.length && videoAssets.length === project.videoAssets.length && audioAssets.length === project.audioAssets.length) return project
+  return { ...project, assets, audioAssets, videoAssets }
 }
 
 function groupRefsByLayer(refs: readonly KeyframeRef[]): Map<string, KeyframeRef[]> {
@@ -357,7 +369,11 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
           if (patch.background !== undefined && /^#[0-9a-fA-F]{6}$/.test(patch.background)) {
             next.background = patch.background.toLowerCase()
           }
-          const changed = next.name !== scene.name || next.durationFrames !== scene.durationFrames || next.background !== scene.background
+          if (patch.markers !== undefined) {
+            const frames = patch.markers.map(Math.round).filter((frame) => frame >= 0 && frame <= LIMITS.maxDurationFrames)
+            next.markers = [...new Set(frames)].sort((a, b) => a - b).slice(0, LIMITS.markersPerScene)
+          }
+          const changed = next.markers !== scene.markers || next.name !== scene.name || next.durationFrames !== scene.durationFrames || next.background !== scene.background
           return changed ? next : scene
         }),
       )
@@ -395,6 +411,41 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
       return selectLayers(get()).find((candidate) => candidate.id === layer.id) ?? layer
     },
 
+    toggleMarker: (frame) => {
+      const { markers } = selectActiveScene(get())
+      get().updateActiveScene({ markers: markers.includes(frame) ? markers.filter((marker) => marker !== frame) : [...markers, frame] })
+    },
+
+    setVideoSpeed: (id, speed) => {
+      const { project, activeSceneId } = get()
+      commit((current) =>
+        replaceScene(current, getActiveScene(project, activeSceneId).id, (scene) => {
+          const layers = updateLayerOp(scene.layers, id, { speed })
+          if (layers === scene.layers) return scene
+          const end = layers.find((layer) => layer.id === id)?.outFrame ?? 0
+          return { ...scene, layers, durationFrames: Math.max(scene.durationFrames, end) }
+        }),
+      )
+    },
+
+    addVideoLayer: (asset, startFrame) => {
+      const { project, activeSceneId } = get()
+      const scene = getActiveScene(project, activeSceneId)
+      if (scene.layers.length >= LIMITS.layersPerScene) throw new Error(`A scene can contain at most ${LIMITS.layersPerScene} layers.`)
+      if (project.videoAssets.length >= LIMITS.videoAssetsPerProject) throw new Error(`A project can contain at most ${LIMITS.videoAssetsPerProject} videos.`)
+      const layer = createVideoLayer(asset, asset.name || nextLayerName(scene.layers, 'video'), startFrame, project)
+      commit((current) =>
+        replaceScene({ ...current, videoAssets: [...current.videoAssets, asset] }, scene.id, (target) => ({
+          ...target,
+          durationFrames: Math.min(LIMITS.maxDurationFrames, Math.max(target.durationFrames, layer.outFrame ?? 0)),
+          layers: addLayerOp(target.layers, layer),
+        })),
+      )
+      return layer
+    },
+
+    shiftLayer: (id, deltaFrames) => commitPerLayer([id], (layer, scene) => shiftLayerInTime(layer, deltaFrames, scene.durationFrames)),
+
     insertLayerCopies: (layers, assets, offset) => {
       if (layers.length === 0) return []
       const { project, activeSceneId } = get()
@@ -411,16 +462,18 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
         return groupIds.get(id)!
       }
       const copies = [...layers].sort((a, b) => a.zIndex - b.zIndex).map((layer) => cloneLayerWithNewIds(layer, offset, copyGroup(layer.groupId)))
-      const knownAssets = new Set(project.assets.map((asset) => asset.id))
-      const neededAssetIds = new Set(copies.flatMap((layer) => (layer.type === 'image' ? [layer.assetId] : [])))
+      const knownAssets = new Set([...project.assets, ...project.videoAssets].map((asset) => asset.id))
+      const neededAssetIds = new Set(copies.flatMap((layer) => ('assetId' in layer ? [layer.assetId] : [])))
       const newAssets = assets.filter((asset) => neededAssetIds.has(asset.id) && !knownAssets.has(asset.id))
       const missing = [...neededAssetIds].some((assetId) => !knownAssets.has(assetId) && !newAssets.some((a) => a.id === assetId))
-      if (missing) throw new Error('The copied images are no longer available.')
-      if (project.assets.length + newAssets.length > LIMITS.assetsPerProject) {
+      if (missing) throw new Error('The copied photos or videos are no longer available.')
+      const newImages = newAssets.filter((asset): asset is ImageAsset => !('durationSeconds' in asset))
+      const newVideos = newAssets.filter((asset): asset is VideoAsset => 'durationSeconds' in asset)
+      if (project.assets.length + newImages.length > LIMITS.assetsPerProject || project.videoAssets.length + newVideos.length > LIMITS.videoAssetsPerProject) {
         throw new Error(`A project can contain at most ${LIMITS.assetsPerProject} images.`)
       }
       commit((current) => {
-        const withAssets = newAssets.length > 0 ? { ...current, assets: [...current.assets, ...newAssets] } : current
+        const withAssets = newAssets.length > 0 ? { ...current, assets: [...current.assets, ...newImages], videoAssets: [...current.videoAssets, ...newVideos] } : current
         return replaceScene(withAssets, getActiveScene(withAssets, activeSceneId).id, (target) => ({
           ...target,
           layers: copies.reduce((acc, copy) => addLayerOp(acc, copy), target.layers),

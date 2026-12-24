@@ -1,6 +1,12 @@
 import type { Project, Scene } from '../engine/types'
-import { loadSceneAudio } from './audio-buffers'
-import { scheduleScene } from './mixer'
+import { soundClips } from '../engine/video-operations'
+import { loadSounds } from './audio-buffers'
+import { scheduleSounds } from './mixer'
+
+/** Sound is decoded this many seconds at a time, so long videos need little memory... */
+const PIECE_SECONDS = 15
+/** ...and the next piece is fetched this long before it is needed. */
+const AHEAD_SECONDS = 8
 
 /** Plays a scene's sound alongside the playhead. The picture keeps time; sound starts wherever it has got to. */
 export class AudioPlayer {
@@ -11,15 +17,31 @@ export class AudioPlayer {
   /** `position` returns the current time in the scene, in seconds. */
   async play(project: Project, scene: Scene, position: () => number): Promise<void> {
     this.stop()
-    if (scene.audio.length === 0 || typeof AudioContext === 'undefined') return
+    const clips = soundClips(project, scene)
+    if (clips.length === 0 || typeof AudioContext === 'undefined') return
     const run = this.run
     const context = (this.context ??= new AudioContext({ latencyHint: 'interactive' }))
     // Stays pending until the visitor has clicked somewhere, which is what browsers require.
     const ready = context.state === 'running' ? null : context.resume()
-    const { buffers } = await loadSceneAudio(project, scene)
+    const { fps } = project
+    const end = scene.durationFrames / fps
+    let to = Math.min(end, position() + PIECE_SECONDS)
+    const first = await loadSounds(project, clips, position(), to)
     await ready
     if (run !== this.run) return
-    this.sources = scheduleScene(context, scene, project.fps, buffers, position())
+    const from = position()
+    const startedAt = context.currentTime
+    this.sources = scheduleSounds(context, clips, fps, first.sounds, from, to, startedAt)
+    while (to < end) {
+      const next = Math.min(end, to + PIECE_SECONDS)
+      const { sounds } = await loadSounds(project, clips, to, next)
+      if (run !== this.run) return
+      this.sources.push(...scheduleSounds(context, clips, fps, sounds, to, next, startedAt + to - from))
+      to = next
+      const wait = startedAt + to - from - AHEAD_SECONDS - context.currentTime
+      await new Promise((resolve) => setTimeout(resolve, Math.max(0, wait * 1000)))
+      if (run !== this.run) return
+    }
   }
 
   stop(): void {

@@ -1,7 +1,7 @@
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createProject } from '../../src/engine/project-factory'
-import { MAX_SERIALIZED_BYTES, serializeProject } from '../../src/engine/project-serializer'
+import { serializeProject } from '../../src/engine/project-serializer'
 import type { Project } from '../../src/engine/types'
 import { IndexedDbProjectRepository } from '../../src/services/persistence/indexed-db'
 import { LocalStorageProjectRepository } from '../../src/services/persistence/local-storage'
@@ -36,12 +36,23 @@ describe('IndexedDbProjectRepository', () => {
     expect(await repository.loadLast()).toMatchObject({ project: { id: first.id } })
   })
 
-  it('refuses a project it could not read back, keeping the saved version', async () => {
-    const project = createProject()
+  it('keeps pictures apart from the project, shares them between copies and frees them with the last one', async () => {
+    const picture = `data:image/png;base64,${'A'.repeat(400)}`
+    const project: Project = { ...createProject(), assets: [{ id: 'p1', name: 'Photo', mimeType: 'image/png', width: 10, height: 10, dataUrl: picture }] }
+    const copy = { ...project, id: 'copy' }
     await repository.save(project)
-    const huge = { ...project, name: 'x'.repeat(MAX_SERIALIZED_BYTES) }
-    await expect(repository.save(huge)).rejects.toMatchObject({ reason: 'quota' })
-    expect(await repository.load(project.id)).toEqual({ status: 'ok', project })
+    await repository.save(copy)
+    await repository.remove(project.id)
+    expect(await repository.load('copy')).toEqual({ status: 'ok', project: copy })
+    await repository.remove('copy')
+    expect(await repository.removeUnusedMedia(Date.now() + 7 * 86_400_000)).toBe(0)
+  })
+
+  it('clears out videos nobody uses, but not ones added a moment ago', async () => {
+    await repository.putMedia('v1', new Blob(['video']))
+    expect(await repository.removeUnusedMedia()).toBe(0)
+    expect(await repository.removeUnusedMedia(Date.now() + 7 * 86_400_000)).toBe(1)
+    expect(await repository.getMedia('v1')).toBeNull()
   })
 
   it('reconnects after the connection was closed', async () => {

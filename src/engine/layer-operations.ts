@@ -1,5 +1,6 @@
 import { clamp } from '../utils/math'
 import { dissolveSingletons } from './group-operations'
+import { captionBoxHeight, sanitizeAdjust, sanitizeCaptions, sanitizeCrop, sanitizeGradient, sanitizeSpeed } from './layer-looks'
 import { LIMITS } from './types'
 import type { Layer, LayerPatch, LayerShadow, LayerType } from './types'
 
@@ -63,6 +64,10 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
   if (patch.strokeColor !== undefined && /^#[0-9a-fA-F]{6}$/.test(patch.strokeColor)) next.strokeColor = patch.strokeColor.toLowerCase()
   if (patch.strokeWidth !== undefined) next.strokeWidth = clamp(finite(patch.strokeWidth, layer.strokeWidth), 0, LIMITS.maxStrokeWidth)
   if (patch.shadow !== undefined) next.shadow = patch.shadow && sanitizeShadow(patch.shadow)
+  if (layer.type === 'image' || layer.type === 'video') {
+    if (patch.adjust !== undefined) next.adjust = patch.adjust && sanitizeAdjust(patch.adjust)
+    if (patch.crop !== undefined) next.crop = patch.crop && sanitizeCrop(patch.crop)
+  } else if (patch.gradient !== undefined) next.gradient = patch.gradient && sanitizeGradient(patch.gradient)
   if (patch.inFrame !== undefined || patch.outFrame !== undefined) {
     const start = Math.round(clamp(finite(patch.inFrame, layer.inFrame), 0, LIMITS.maxDurationFrames - 1))
     const end = patch.outFrame === undefined ? layer.outFrame : patch.outFrame
@@ -80,6 +85,23 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
     if (patch.fontFamily !== undefined && /^[\w\s,'"-]{1,120}$/.test(patch.fontFamily)) next.fontFamily = patch.fontFamily
     if (patch.fontStyle !== undefined) next.fontStyle = patch.fontStyle
     if (patch.align !== undefined) next.align = patch.align
+    if (next.captions && next.fontSize !== layer.fontSize) {
+      const height = captionBoxHeight(Number(next.fontSize))
+      next.height = height
+      next.y = layer.y + layer.height - height
+    }
+    if (patch.captions !== undefined) next.captions = patch.captions && sanitizeCaptions(patch.captions)
+  } else if (layer.type === 'video') {
+    if (patch.volume !== undefined) next.volume = clamp(finite(patch.volume, layer.volume), 0, LIMITS.maxVolume)
+    if (patch.muted !== undefined) next.muted = patch.muted
+    if (patch.speed !== undefined) {
+      const speed = sanitizeSpeed(patch.speed)
+      const change = layer.speed / speed
+      // The first picture stays, and the clip gets longer or shorter so the same part of the video is shown.
+      next.speed = speed
+      next.startFrame = layer.inFrame - (layer.inFrame - layer.startFrame) * change
+      if (layer.outFrame !== null) next.outFrame = Math.round(clamp(layer.inFrame + (layer.outFrame - layer.inFrame) * change, layer.inFrame + 1, LIMITS.maxDurationFrames))
+    }
   } else if (layer.type === 'rectangle') {
     if (patch.cornerRadius !== undefined) {
       next.cornerRadius = clamp(finite(patch.cornerRadius, layer.cornerRadius), 0, max)
@@ -158,7 +180,7 @@ export function moveLayerToIndex(layers: readonly Layer[], id: string, targetInd
   return ordered.map((layer, z) => (layer.zIndex === z ? layer : { ...layer, zIndex: z }))
 }
 
-const TYPE_LABELS: Record<LayerType, string> = { rectangle: 'Rectangle', circle: 'Circle', text: 'Text', image: 'Image' }
+const TYPE_LABELS: Record<LayerType, string> = { rectangle: 'Rectangle', circle: 'Circle', text: 'Text', image: 'Image', video: 'Video' }
 
 export function layerTypeLabel(type: LayerType): string {
   return TYPE_LABELS[type]

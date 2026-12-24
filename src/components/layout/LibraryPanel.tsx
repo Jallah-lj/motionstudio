@@ -15,6 +15,7 @@ import { Icons } from '../icons'
 import { IconButton } from '../ui/IconButton'
 import { MotionPreview } from '../ui/MotionPreview'
 import { MusicSearch } from './MusicSearch'
+import { AutoCaptions } from './AutoCaptions'
 import styles from './LibraryPanel.module.css'
 
 const TABS = [
@@ -97,6 +98,8 @@ function Library() {
         )}
         {(tab === 'music' || tab === 'effects') && <Sounds category={tab} onAdded={handleAdded} />}
         {tab === 'text' && (
+          <>
+          <AutoCaptions onAdded={handleAdded} />
           <div className={styles.grid}>
             {TEXT_STYLES.map((style) => (
               <button key={style.id} type="button" className={styles.textStyle} onClick={() => addLayer((canvas) => createStyledText(style, canvas))} data-testid={`text-style-${style.id}`}>
@@ -117,6 +120,7 @@ function Library() {
               </button>
             ))}
           </div>
+          </>
         )}
         {tab === 'transitions' && (
           <>
@@ -181,7 +185,7 @@ function Sounds({ category, onAdded }: { category: SoundCategory; onAdded: () =>
         <Icons.Upload />
         <span>
           {importing ? 'Reading the sound…' : 'Import your own sound'}
-          <small>Audio file, up to 10 MB</small>
+          <small>Audio file, up to 100 MB</small>
         </span>
       </button>
       <input

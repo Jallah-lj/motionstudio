@@ -212,3 +212,64 @@
 .presetGroup + .presetGroup {
   margin-top: 12px;
 }
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.chips button {
+  padding: 5px 10px;
+  background: var(--color-input);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.chips button:hover {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.chips button[aria-pressed='true'] {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.captions {
+  display: grid;
+  gap: 4px;
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.captions li {
+  display: grid;
+  grid-template-columns: 44px 1fr 22px;
+  align-items: center;
+  gap: 4px;
+}
+
+.captions button {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.captions button:hover,
+.captions li[data-current] button:first-child {
+  color: var(--color-accent-text);
+}
+
+.captions svg {
+  width: 12px;
+  height: 12px;
+}

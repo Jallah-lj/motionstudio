@@ -1,0 +1,90 @@
+import type Konva from 'konva'
+import { cropBox } from '../engine/layer-looks'
+import type { ImageLayer, PictureAdjust, VideoLayer } from '../engine/types'
+
+/**
+ * Draws a cropped or colour-adjusted picture. It is prepared on a spare canvas
+ * first and then drawn once, so shadows, transparency and outlines behave
+ * exactly as they do for an untouched picture.
+ */
+
+let spare: HTMLCanvasElement | null = null
+
+function filterFor({ brightness, contrast, saturation }: PictureAdjust): string {
+  return `brightness(${1 + brightness / 125}) contrast(${1 + contrast / 125}) saturate(${1 + saturation / 100})`
+}
+
+type Picture = CanvasImageSource & { width: number; height: number }
+
+/** `width`/`height` are the picture's size on the output, in real pixels. */
+function prepare(picture: Picture, layer: ImageLayer | VideoLayer, width: number, height: number): HTMLCanvasElement | null {
+  const { adjust, crop } = layer
+  const box = cropBox(crop, width, height)
+  spare ??= document.createElement('canvas')
+  const canvas = spare
+  // Setting the size also clears it.
+  canvas.width = Math.max(1, Math.round(box.width))
+  canvas.height = Math.max(1, Math.round(box.height))
+  const context = canvas.getContext('2d')
+  if (!context) return null
+  const draw = () => context.drawImage(picture, -box.x, -box.y, width, height)
+  if (box.radius > 0) {
+    context.beginPath()
+    context.roundRect(0, 0, canvas.width, canvas.height, box.radius)
+    context.clip()
+  }
+  if (adjust) context.filter = filterFor(adjust)
+  draw()
+  context.filter = 'none'
+  if (adjust?.warmth) {
+    context.globalCompositeOperation = 'soft-light'
+    context.globalAlpha = Math.abs(adjust.warmth) / 130
+    context.fillStyle = adjust.warmth > 0 ? '#ff9a1f' : '#1f8bff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.globalAlpha = 1
+    // Transparent parts must stay transparent.
+    context.globalCompositeOperation = 'destination-in'
+    draw()
+  }
+  if (adjust?.vignette) {
+    const reach = Math.hypot(canvas.width, canvas.height) / 2
+    const shade = context.createRadialGradient(canvas.width / 2, canvas.height / 2, reach * 0.35, canvas.width / 2, canvas.height / 2, reach)
+    shade.addColorStop(0, 'rgba(0, 0, 0, 0)')
+    shade.addColorStop(1, `rgba(0, 0, 0, ${adjust.vignette / 100})`)
+    context.globalCompositeOperation = 'source-atop'
+    context.fillStyle = shade
+    context.fillRect(0, 0, canvas.width, canvas.height)
+  }
+  context.globalCompositeOperation = 'source-over'
+  return canvas
+}
+
+function outline(context: Konva.Context, shape: Konva.Shape, layer: ImageLayer | VideoLayer): void {
+  const box = cropBox(layer.crop, layer.width, layer.height)
+  context.beginPath()
+  context.roundRect(box.x, box.y, box.width, box.height, box.radius)
+  context.closePath()
+  context.fillStrokeShape(shape)
+}
+
+/** Largest prepared picture side; beyond this the browser may refuse the canvas. */
+const MAX_SIDE = 8192
+
+/** Konva drawing functions for a picture layer; undefined keeps Konva's own, which is faster. */
+export function pictureAttrs(layer: ImageLayer | VideoLayer): Pick<Konva.ShapeConfig, 'sceneFunc' | 'hitFunc'> {
+  if (!layer.crop && !layer.adjust) return { sceneFunc: undefined, hitFunc: undefined }
+  return {
+    sceneFunc(context, shape) {
+      if (shape.hasStroke()) outline(context, shape, layer)
+      const picture = (shape as Konva.Image).image() as Picture | undefined
+      // A video that is still loading has nothing to draw.
+      if (!picture || (picture instanceof HTMLVideoElement && picture.readyState < 2)) return
+      const matrix = context._context.getTransform()
+      const density = Math.min(Math.hypot(matrix.a, matrix.b), MAX_SIDE / Math.max(layer.width, layer.height))
+      const prepared = prepare(picture, layer, Math.max(1, layer.width * density), Math.max(1, layer.height * density))
+      const box = cropBox(layer.crop, layer.width, layer.height)
+      if (prepared) context.drawImage(prepared, box.x, box.y, box.width, box.height)
+    },
+    hitFunc: (context, shape) => outline(context, shape, layer),
+  }
+}

@@ -22,7 +22,7 @@ export interface OnionSkinProps {
 
 /** Faint copies of animated objects just before and after the playhead. */
 function OnionSkinComponent({ layers, frame, durationFrames, assetUrls }: OnionSkinProps) {
-  const animated = layers.filter((layer) => layer.visible && hasAnimation(layer))
+  const animated = layers.filter((layer) => layer.visible && layer.type !== 'video' && hasAnimation(layer))
   return (
     <>
       {GHOSTS.filter(({ offset }) => frame + offset >= 0 && frame + offset < durationFrames).flatMap(({ offset, opacity }) =>

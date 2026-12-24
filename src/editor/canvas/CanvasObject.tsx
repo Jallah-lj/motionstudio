@@ -1,8 +1,10 @@
 import { memo, useCallback, useLayoutEffect, useRef } from 'react'
+import type { RefObject } from 'react'
 import type Konva from 'konva'
 import { Ellipse, Image as KonvaImage, Rect, Text } from 'react-konva'
-import type { ImageLayer, Layer } from '../../engine/types'
+import type { ImageLayer, Layer, VideoLayer } from '../../engine/types'
 import { useImageElement } from '../../hooks/useImageElement'
+import { useLiveVideo } from '../../hooks/useLiveVideo'
 import { baseAttrs, geometryAttrs } from '../../render/layer-shapes'
 
 export interface CanvasObjectProps {
@@ -51,11 +53,11 @@ function CanvasObjectComponent({
   const typing = layer.reveal < 1
   const textKey = layer.type === 'text' ? `${layer.text}|${layer.fontSize}|${layer.fontFamily}|${layer.fontStyle}|${layer.width}` : ''
   useLayoutEffect(() => {
-    // Half-typed text is shorter than the box it will fill.
-    if (layer.type !== 'text' || !nodeRef.current || typing) return
+    // Half-typed text is shorter than the box it will fill; captions keep room for two lines.
+    if (layer.type !== 'text' || layer.captions || !nodeRef.current || typing) return
     const measured = Math.max(1, Math.ceil(nodeRef.current.height()))
     if (Math.abs(measured - layer.height) >= 1) onTextMeasured(layer.id, measured)
-  }, [textKey, layer.type, layer.id, layer.height, typing, onTextMeasured])
+  }, [textKey, layer, typing, onTextMeasured])
 
   const common = {
     ref,
@@ -83,6 +85,8 @@ function CanvasObjectComponent({
       return <Text {...common} {...geometryAttrs(layer, false)} />
     case 'image':
       return <ImageObject common={common} layer={layer} src={imageSrc} />
+    case 'video':
+      return <VideoObject common={common} layer={layer} nodeRef={nodeRef} />
   }
 }
 
@@ -93,6 +97,11 @@ function ImageObject({ common, layer, src }: { common: CommonProps; layer: Image
   const image = useImageElement(src)
   if (!image) return <Rect {...common} {...geometryAttrs(layer, false)} />
   return <KonvaImage {...common} {...geometryAttrs(layer, true)} image={image} />
+}
+
+function VideoObject({ common, layer, nodeRef }: { common: CommonProps; layer: VideoLayer; nodeRef: RefObject<Konva.Node | null> }) {
+  useLiveVideo(layer, nodeRef)
+  return <KonvaImage {...common} {...geometryAttrs(layer, true)} image={undefined} />
 }
 
 export const CanvasObject = memo(CanvasObjectComponent)

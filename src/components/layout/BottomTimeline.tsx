@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import { listKeyframes } from '../../engine/keyframe-operations'
 import { DEFAULT_BEZIER, EASINGS } from '../../engine/types'
 import type { AnimatableProperty, EasingName, KeyframeRef, Layer } from '../../engine/types'
@@ -7,7 +8,7 @@ import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import type { BezierCurve } from '../../utils/bezier'
-import { formatTimecode } from '../../utils/format'
+import { formatClock, formatTimecode } from '../../utils/format'
 import { Icons } from '../icons'
 import { splitSelection } from '../../services/clipboard'
 import { BezierEditor } from '../ui/BezierEditor'
@@ -15,7 +16,8 @@ import { IconButton } from '../ui/IconButton'
 import styles from './BottomTimeline.module.css'
 import { LayerBar } from './LayerBar'
 import { AudioRow } from './AudioRow'
-import { PX_PER_FRAME } from './timeline-scale'
+import { clampScale, labelStep, snapToMarkers } from './timeline-scale'
+import type { TimelineView } from './timeline-scale'
 
 const PROPERTY_LABELS: Record<AnimatableProperty, string> = {
   x: 'Position X',
@@ -42,12 +44,6 @@ type TimelineKey = KeyframeRef & { frame: number; easing: EasingName; bezier?: B
 
 const refKey = (ref: KeyframeRef) => `${ref.layerId}:${ref.property}:${ref.keyframeId}`
 
-/** Picks a ruler label interval that keeps labels readable and their count bounded. */
-function labelStep(durationFrames: number): number {
-  const candidates = [10, 30, 60, 150, 300, 600, 1500, 3000, 6000]
-  return candidates.find((step) => durationFrames / step <= 400) ?? 10_000
-}
-
 interface KeyDrag {
   pointerId: number
   startX: number
@@ -56,6 +52,12 @@ interface KeyDrag {
   refs: KeyframeRef[]
   delta: number
   moved: boolean
+}
+
+const VIEW_STEP = 400
+
+function labelWidth(scroller: HTMLElement): number {
+  return scroller.querySelector<HTMLElement>('[data-corner]')?.offsetWidth ?? 0
 }
 
 /**
@@ -84,15 +86,25 @@ export function BottomTimeline() {
   const [curveOpen, setCurveOpen] = useState(false)
   const [drag, setDrag] = useState<KeyDrag | null>(null)
 
+  const setTimelineScale = useEditorStore((state) => state.setTimelineScale)
+  const updateActiveScene = useProjectStore((state) => state.updateActiveScene)
+  const toggleMarker = useProjectStore((state) => state.toggleMarker)
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  const [view, setView] = useState<TimelineView>({ left: 0, width: 2000 })
+
   const duration = scene.durationFrames
-  const trackWidth = duration * PX_PER_FRAME
+  const scale = clampScale(useEditorStore((state) => state.timelineScale), duration)
+  const trackWidth = duration * scale
   const layers = useMemo(() => [...scene.layers].sort((a, b) => b.zIndex - a.zIndex), [scene.layers])
-  const step = labelStep(duration)
+  const step = labelStep(scale, fps)
   const labels = useMemo(() => {
     const result: number[] = []
-    for (let frame = 0; frame < duration; frame += step) result.push(frame)
+    const end = Math.min(duration, (view.left + view.width) / scale)
+    for (let frame = Math.floor(view.left / scale / step) * step; frame < end; frame += step) result.push(frame)
     return result
-  }, [duration, step])
+  }, [duration, step, scale, view])
+  const markers = useMemo(() => scene.markers.filter((frame) => frame < duration && frame * scale >= view.left && frame * scale <= view.left + view.width), [scene.markers, duration, scale, view])
+
   const selectedKeySet = useMemo(() => new Set(selectedKeyframes.map(refKey)), [selectedKeyframes])
   const draggingKeySet = useMemo(() => new Set(drag?.moved ? drag.refs.map(refKey) : []), [drag])
 
@@ -110,17 +122,85 @@ export function BottomTimeline() {
   const frameFromPointer = useCallback((clientX: number) => {
     const rect = contentRef.current?.getBoundingClientRect()
     if (!rect) return 0
-    return Math.floor((clientX - rect.left) / PX_PER_FRAME)
+    return Math.floor((clientX - rect.left) / scale)
+  }, [scale])
+
+  /** What is on screen, in coarse steps so that scrolling rarely has to redraw anything. */
+  const measure = useCallback(() => {
+    const scroller = scrollerRef.current
+    if (!scroller) return
+    const left = Math.max(0, Math.floor(scroller.scrollLeft / VIEW_STEP) - 1) * VIEW_STEP
+    const width = (Math.ceil(scroller.clientWidth / VIEW_STEP) + 3) * VIEW_STEP
+    setView((current) => (current.left === left && current.width === width ? current : { left, width }))
   }, [])
+
+  useEffect(() => {
+    const scroller = scrollerRef.current
+    if (!scroller) return
+    const observer = new ResizeObserver(measure)
+    observer.observe(scroller)
+    return () => observer.disconnect()
+  }, [measure])
+
+  /** Zooms while keeping the frame at `x` (pixels from the left of the tracks) where it is. */
+  const zoomTo = useCallback((next: number, x: number) => {
+    const scroller = scrollerRef.current
+    if (!scroller) return
+    const target = clampScale(next, duration)
+    const frame = (scroller.scrollLeft + x) / scale
+    flushSync(() => setTimelineScale(target))
+    scroller.scrollLeft = frame * target - x
+    measure()
+  }, [duration, scale, setTimelineScale, measure])
+
+  /** Zooms around the playhead when it is on screen, otherwise around the middle. */
+  const zoomBy = (factor: number) => {
+    const scroller = scrollerRef.current
+    if (!scroller) return
+    const visible = scroller.clientWidth - labelWidth(scroller)
+    const x = currentFrame * scale - scroller.scrollLeft
+    zoomTo(scale * factor, x >= 0 && x <= visible ? x : visible / 2)
+  }
+  const zoomToFit = () => {
+    const scroller = scrollerRef.current
+    if (scroller) zoomTo((scroller.clientWidth - labelWidth(scroller) - 12) / duration, 0)
+  }
+
+  useEffect(() => {
+    const scroller = scrollerRef.current
+    if (!scroller) return
+    const handleWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return
+      // Otherwise the browser zooms the whole page.
+      event.preventDefault()
+      const x = event.clientX - scroller.getBoundingClientRect().left - labelWidth(scroller)
+      zoomTo(scale * Math.exp(-event.deltaY / 400), Math.max(0, x))
+    }
+    scroller.addEventListener('wheel', handleWheel, { passive: false })
+    return () => scroller.removeEventListener('wheel', handleWheel)
+  }, [scale, zoomTo])
+
+  // Turn the page when playback runs out of view.
+  useEffect(() => {
+    const scroller = scrollerRef.current
+    if (!isPlaying || !scroller) return
+    const x = currentFrame * scale - scroller.scrollLeft
+    if (x < 0 || x > scroller.clientWidth - labelWidth(scroller)) scroller.scrollLeft = currentFrame * scale
+  }, [currentFrame, isPlaying, scale])
+
+  const scrubTo = (event: ReactPointerEvent<HTMLElement>) => {
+    const frame = frameFromPointer(event.clientX)
+    setFrame(event.altKey ? frame : frame + snapToMarkers(0, [frame], scale), duration)
+  }
 
   const handleScrubStart = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)
     if (!event.shiftKey) clearKeyframeSelection()
-    setFrame(frameFromPointer(event.clientX), duration)
+    scrubTo(event)
   }
   const handleScrubMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) setFrame(frameFromPointer(event.clientX), duration)
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) scrubTo(event)
   }
 
   // ---- Keyframe interaction ----
@@ -142,7 +222,8 @@ export function BottomTimeline() {
 
   const handleKeyPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (!drag || drag.pointerId !== event.pointerId) return
-    const delta = Math.round((event.clientX - drag.startX) / PX_PER_FRAME)
+    const dragged = Math.round((event.clientX - drag.startX) / scale)
+    const delta = dragged === 0 || event.altKey ? dragged : snapToMarkers(dragged, [drag.startFrame], scale)
     if (delta !== drag.delta || (!drag.moved && delta !== 0)) setDrag({ ...drag, delta, moved: drag.moved || delta !== 0 })
   }
 
@@ -166,7 +247,7 @@ export function BottomTimeline() {
         key={`${property}-${refs.map((ref) => ref.keyframeId).join('-')}`}
         type="button"
         className={styles.keyframe}
-        style={{ left: frame * PX_PER_FRAME + PX_PER_FRAME / 2 }}
+        style={{ left: frame * scale + scale / 2 }}
         data-selected={selected || undefined}
         data-frame={frame}
         data-property={property}
@@ -209,6 +290,18 @@ export function BottomTimeline() {
             onClick={splitSelection}
             data-testid="split"
           />
+          <IconButton
+            label={scene.markers.includes(currentFrame) ? 'Remove marker (M)' : 'Add marker (M)'}
+            icon={<Icons.Marker />}
+            active={scene.markers.includes(currentFrame)}
+            onClick={() => toggleMarker(currentFrame)}
+            data-testid="toggle-marker"
+          />
+          {scene.markers.length > 0 && (
+            <button type="button" className={styles.clearMarkers} onClick={() => updateActiveScene({ markers: [] })} data-testid="clear-markers">
+              Clear {scene.markers.length} marker{scene.markers.length === 1 ? '' : 's'}
+            </button>
+          )}
         </div>
         <div className={styles.readout} data-testid="current-frame">
           <span className={styles.readoutLabel}>Frame</span>
@@ -273,13 +366,18 @@ export function BottomTimeline() {
         ) : (
           <span className={styles.hint}>Click ◇ next to a property to animate it</span>
         )}
+        <div className={styles.zoom} role="group" aria-label="Timeline zoom">
+          <IconButton label="Zoom timeline out (Ctrl + scroll)" icon={<Icons.Minus />} onClick={() => zoomBy(1 / 1.6)} data-testid="timeline-zoom-out" />
+          <IconButton label="Show the whole timeline" icon={<Icons.Fit />} onClick={zoomToFit} data-testid="timeline-fit" />
+          <IconButton label="Zoom timeline in (Ctrl + scroll)" icon={<Icons.Plus />} onClick={() => zoomBy(1.6)} data-testid="timeline-zoom-in" />
+        </div>
       </header>
 
       <div className={styles.body}>
-        <div className={styles.scroller}>
-          <div className={styles.grid} style={{ width: `calc(var(--label-width) + ${trackWidth}px)` }}>
+        <div ref={scrollerRef} className={styles.scroller} onScroll={measure}>
+          <div className={styles.grid} style={{ width: `calc(var(--label-width) + ${trackWidth}px)`, '--tick': `${step * scale}px`, '--tick-small': `${step === 1 ? scale : (step * scale) / (step % 10 === 0 ? 10 : step < 10 ? step : 5)}px` } as CSSProperties}>
             {/* Ruler row */}
-            <div className={styles.cornerCell}>Layers</div>
+            <div className={styles.cornerCell} data-corner="">Layers</div>
             <div
               className={styles.ruler}
               style={{ width: trackWidth }}
@@ -299,9 +397,12 @@ export function BottomTimeline() {
             >
               <div ref={contentRef} className={styles.rulerTicks} />
               {labels.map((frame) => (
-                <span key={frame} className={styles.rulerLabel} style={{ left: frame * PX_PER_FRAME }}>
-                  {frame}
+                <span key={frame} className={styles.rulerLabel} style={{ left: frame * scale }}>
+                  {step >= fps ? formatClock(frame / fps) : frame}
                 </span>
+              ))}
+              {markers.map((frame) => (
+                <span key={`marker-${frame}`} className={styles.marker} style={{ left: frame * scale }} data-testid="timeline-marker" data-frame={frame} />
               ))}
             </div>
 
@@ -318,7 +419,7 @@ export function BottomTimeline() {
               const properties = [...new Set(keys.map((key) => key.property))]
               return (
                 <div key={layer.id} className={styles.rowGroup}>
-                  <div className={styles.rowContents} data-selected={selected || undefined} data-hidden={!layer.visible || undefined}>
+                  <div className={styles.rowContents} data-selected={selected || undefined} data-hidden={!layer.visible || undefined} data-media={layer.type === 'video' || layer.type === 'image' || undefined}>
                     <div className={styles.rowLabel}>
                       {keys.length > 0 ? (
                         <button
@@ -335,7 +436,7 @@ export function BottomTimeline() {
                       ) : (
                         <span className={styles.expanderSpacer} />
                       )}
-                      <span className={styles.layerDot} style={{ background: layer.type === 'image' ? 'var(--color-text-faint)' : layer.fill }} aria-hidden="true" />
+                      <span className={styles.layerDot} style={{ background: layer.type === 'image' || layer.type === 'video' ? 'var(--color-text-faint)' : layer.fill }} aria-hidden="true" />
                       <button
                         type="button"
                         className={styles.rowName}
@@ -346,7 +447,7 @@ export function BottomTimeline() {
                       </button>
                     </div>
                     <div className={styles.track} style={{ width: trackWidth }} onPointerDown={handleScrubStart} onPointerMove={handleScrubMove}>
-                      <LayerBar layer={layer} durationFrames={duration} />
+                      <LayerBar layer={layer} durationFrames={duration} view={view} />
                       {[...byFrame].map(([frame, refs]) => renderDiamond(refs, frame, 'summary', layer))}
                     </div>
                   </div>
@@ -374,7 +475,11 @@ export function BottomTimeline() {
               </div>
             )}
 
-            <div className={styles.playhead} style={{ left: `calc(var(--label-width) + ${currentFrame * PX_PER_FRAME + PX_PER_FRAME / 2}px)` }} data-testid="playhead">
+            {markers.map((frame) => (
+              <div key={frame} className={styles.markerLine} style={{ left: `calc(var(--label-width) + ${frame * scale}px)` }} aria-hidden="true" />
+            ))}
+
+            <div className={styles.playhead} style={{ left: `calc(var(--label-width) + ${currentFrame * scale + scale / 2}px)` }} data-testid="playhead">
               <span className={styles.playheadHandle} />
             </div>
           </div>

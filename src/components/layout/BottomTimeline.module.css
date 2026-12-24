@@ -75,7 +75,8 @@
   position: relative;
   display: grid;
   grid-template-columns: var(--label-width) max-content;
-  grid-auto-rows: 34px;
+  grid-auto-rows: minmax(34px, auto);
+  align-content: start;
   min-height: 100%;
 }
 
@@ -97,7 +98,7 @@
 .ruler {
   position: sticky;
   top: 0;
-  z-index: 3;
+  z-index: 4;
   height: 34px;
   background: var(--color-panel);
   border-bottom: 1px solid var(--color-border);
@@ -113,9 +114,9 @@
   position: absolute;
   inset: 0;
   background-image:
-    repeating-linear-gradient(to right, var(--color-tick-strong) 0 1px, transparent 1px 80px),
-    repeating-linear-gradient(to right, var(--color-tick) 0 1px, transparent 1px 40px),
-    repeating-linear-gradient(to right, var(--color-tick-faint) 0 1px, transparent 1px 8px);
+    repeating-linear-gradient(to right, var(--color-tick-strong) 0 1px, transparent 1px var(--tick)),
+    repeating-linear-gradient(to right, var(--color-tick) 0 1px, transparent 1px calc(var(--tick) / 2)),
+    repeating-linear-gradient(to right, var(--color-tick-faint) 0 1px, transparent 1px var(--tick-small));
   background-size: 100% 12px, 100% 8px, 100% 4px;
   background-position: bottom left;
   background-repeat: repeat-x;
@@ -174,7 +175,7 @@
 .track {
   position: relative;
   border-bottom: 1px solid var(--color-border-subtle);
-  background-image: repeating-linear-gradient(to right, var(--color-tick-faint) 0 1px, transparent 1px 80px);
+  background-image: repeating-linear-gradient(to right, var(--color-tick-faint) 0 1px, transparent 1px var(--tick));
 }
 
 .trackBar {
@@ -183,11 +184,74 @@
   bottom: 7px;
   border-radius: 5px;
   background: var(--color-layer-bar);
+  cursor: grab;
   box-shadow: inset 0 0 0 1px var(--color-edge);
 }
 
 .rowContents[data-selected] .trackBar {
+  background-color: var(--color-gold);
+}
+
+.rowContents[data-media] .track {
+  min-height: 48px;
+}
+
+.trackBar[data-media] {
+  top: 6px;
+  bottom: 6px;
+  overflow: hidden;
+  background-repeat: repeat-x;
+  background-size: auto 100%;
+}
+
+.rowContents[data-selected] .trackBar[data-media] {
+  box-shadow: 0 0 0 2px var(--color-gold);
+}
+
+.thumbnails {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  pointer-events: none;
+}
+
+.zoom {
+  display: flex;
+  gap: 2px;
+}
+
+.clearMarkers {
+  padding: 0 8px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.clearMarkers:hover {
+  color: var(--color-text);
+}
+
+.marker {
+  position: absolute;
+  bottom: 0;
+  width: 7px;
+  height: 7px;
+  margin-left: -3px;
   background: var(--color-gold);
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  pointer-events: none;
+}
+
+.markerLine {
+  position: absolute;
+  top: 34px;
+  bottom: 0;
+  z-index: 1;
+  width: 1px;
+  background: var(--color-gold);
+  opacity: 0.35;
+  pointer-events: none;
 }
 
 .rowContents[data-selected] .track {

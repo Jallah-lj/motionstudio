@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, CURRENT_SCHEMA_VERSION, EASINGS, IMAGE_MIME_TYPES, LIMITS } from './types'
-import type { AudioAsset, AudioClip, ImageAsset, KeyframeTracks, Layer, Project, ProjectSummary } from './types'
+import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, CURRENT_SCHEMA_VERSION, EASINGS, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES } from './types'
+import type { AudioAsset, AudioClip, ImageAsset, KeyframeTracks, Layer, Project, ProjectSummary, VideoAsset } from './types'
 
 /**
  * Runtime validation for anything that crosses a trust boundary
@@ -13,6 +13,9 @@ const name = z.string().max(LIMITS.nameLength)
 const coordinate = z.number().min(-LIMITS.maxCoordinate).max(LIMITS.maxCoordinate)
 const size = z.number().min(LIMITS.minLayerSize).max(LIMITS.maxCoordinate)
 const colour = z.string().regex(/^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, 'Expected a hex colour like #RRGGBB')
+const fraction = z.number().min(0).max(1)
+const signedPercent = z.number().min(-100).max(100)
+const frameNumber = z.number().int().min(0).max(LIMITS.maxDurationFrames)
 const isoDate = z.iso.datetime({ offset: true })
 
 const keyframeSchema = z.object({
@@ -61,6 +64,12 @@ const baseLayerShape = {
       offsetY: z.number().min(-LIMITS.maxShadowOffset).max(LIMITS.maxShadowOffset),
     })
     .nullable(),
+  adjust: z.object({ brightness: signedPercent, contrast: signedPercent, saturation: signedPercent, warmth: signedPercent, vignette: z.number().min(0).max(100) }).nullable(),
+  crop: z
+    .object({ left: fraction, top: fraction, right: fraction, bottom: fraction, radius: fraction })
+    .refine((crop) => crop.left + crop.right <= LIMITS.maxCrop + 1e-6 && crop.top + crop.bottom <= LIMITS.maxCrop + 1e-6, 'Nothing is left after cropping')
+    .nullable(),
+  gradient: z.object({ type: z.enum(['linear', 'radial']), angle: z.number().min(0).max(360), color: colour, startOpacity: fraction, endOpacity: fraction }).nullable(),
   inFrame: z.number().int().min(0).max(LIMITS.maxDurationFrames),
   outFrame: z.number().int().min(1).max(LIMITS.maxDurationFrames).nullable(),
   animation: z.object({ tracks: tracksSchema }),
@@ -78,8 +87,18 @@ export const layerSchema: z.ZodType<Layer> = z.discriminatedUnion('type', [
     fontFamily: z.string().min(1).max(120).regex(/^[\w\s,'"-]+$/, 'Invalid font family'),
     fontStyle: z.enum(['normal', 'bold', 'italic', 'italic bold']),
     align: z.enum(['left', 'center', 'right']),
+    captions: z.array(z.object({ start: frameNumber, end: frameNumber, text: z.string().max(LIMITS.captionLength) })).max(LIMITS.captionsPerLayer).nullable(),
   }),
   z.object({ ...baseLayerShape, type: z.literal('image'), assetId: id }),
+  z.object({
+    ...baseLayerShape,
+    type: z.literal('video'),
+    assetId: id,
+    startFrame: z.number().min(-LIMITS.maxDurationFrames * LIMITS.maxSpeed).max(LIMITS.maxDurationFrames),
+    speed: z.number().min(LIMITS.minSpeed).max(LIMITS.maxSpeed),
+    volume: z.number().min(0).max(LIMITS.maxVolume),
+    muted: z.boolean(),
+  }),
 ])
 
 /** Only base64 PNG/JPEG/WebP data URLs: no SVG (scriptable), no remote URLs. */
@@ -97,10 +116,10 @@ export const imageAssetSchema: z.ZodType<ImageAsset> = z
   .refine((asset) => asset.dataUrl.startsWith(`data:${asset.mimeType};`), { message: 'Data URL does not match mimeType', path: ['dataUrl'] })
 
 /**
- * Base64 audio of known types only. The payload is checked by scanning, not one
+ * Base64 audio or video of known types only. The payload is checked by scanning, not one
  * big regex, because megabytes of input can overflow a regex engine's stack.
  */
-function isAudioDataUrl(url: string, mimeType: string): boolean {
+export function isMediaDataUrl(url: string, mimeType: string): boolean {
   const prefix = `data:${mimeType};base64,`
   if (!url.startsWith(prefix) || url.length === prefix.length) return false
   let end = url.length
@@ -133,7 +152,19 @@ export const audioAssetSchema: z.ZodType<AudioAsset> = z
     dataUrl: z.string().max(LIMITS.maxAudioDataUrlLength),
     credit: creditSchema.optional(),
   })
-  .refine((asset) => isAudioDataUrl(asset.dataUrl, asset.mimeType), { message: 'Expected a base64 audio data URL', path: ['dataUrl'] })
+  .refine((asset) => isMediaDataUrl(asset.dataUrl, asset.mimeType), { message: 'Expected a base64 audio data URL', path: ['dataUrl'] })
+
+export const videoAssetSchema: z.ZodType<VideoAsset> = z
+  .object({
+    id,
+    name,
+    mimeType: z.enum(VIDEO_MIME_TYPES),
+    width: z.number().int().min(1).max(LIMITS.maxVideoDimension),
+    height: z.number().int().min(1).max(LIMITS.maxVideoDimension),
+    durationSeconds: z.number().min(0).max(LIMITS.maxVideoSeconds),
+    hasSound: z.boolean(),
+    size: z.number().int().min(0),
+  })
 
 export const audioClipSchema: z.ZodType<AudioClip> = z.object({
   id,
@@ -155,6 +186,7 @@ export const sceneSchema = z.object({
   background: colour,
   layers: z.array(layerSchema).max(LIMITS.layersPerScene),
   audio: z.array(audioClipSchema).max(LIMITS.audioClipsPerScene),
+  markers: z.array(frameNumber).max(LIMITS.markersPerScene),
 })
 
 export const projectSchema: z.ZodType<Project> = z
@@ -170,12 +202,15 @@ export const projectSchema: z.ZodType<Project> = z
     scenes: z.array(sceneSchema).min(1).max(LIMITS.scenesPerProject),
     assets: z.array(imageAssetSchema).max(LIMITS.assetsPerProject),
     audioAssets: z.array(audioAssetSchema).max(LIMITS.audioAssetsPerProject),
+    videoAssets: z.array(videoAssetSchema).max(LIMITS.videoAssetsPerProject),
   })
   .superRefine((project, ctx) => {
     const assetIds = new Set(project.assets.map((asset) => asset.id))
     if (assetIds.size !== project.assets.length) ctx.addIssue({ code: 'custom', message: 'Duplicate asset id', path: ['assets'] })
     const audioIds = new Set(project.audioAssets.map((asset) => asset.id))
     if (audioIds.size !== project.audioAssets.length) ctx.addIssue({ code: 'custom', message: 'Duplicate audio asset id', path: ['audioAssets'] })
+    const videoIds = new Set(project.videoAssets.map((asset) => asset.id))
+    if (videoIds.size !== project.videoAssets.length) ctx.addIssue({ code: 'custom', message: 'Duplicate video asset id', path: ['videoAssets'] })
     project.scenes.forEach((scene, sceneIndex) => {
       const clipIds = new Set<string>()
       scene.audio.forEach((clip, clipIndex) => {
@@ -194,10 +229,10 @@ export const projectSchema: z.ZodType<Project> = z
           })
         }
         seen.add(layer.id)
-        if (layer.type === 'image' && !assetIds.has(layer.assetId)) {
+        if ((layer.type === 'image' && !assetIds.has(layer.assetId)) || (layer.type === 'video' && !videoIds.has(layer.assetId))) {
           ctx.addIssue({
             code: 'custom',
-            message: `Image layer references missing asset "${layer.assetId}"`,
+            message: `Layer references missing asset "${layer.assetId}"`,
             path: ['scenes', sceneIndex, 'layers', layerIndex, 'assetId'],
           })
         }
