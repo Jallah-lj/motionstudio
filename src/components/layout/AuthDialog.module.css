@@ -20,6 +20,7 @@
   width: min(880px, 100%);
   min-height: 560px;
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   overflow: hidden;
   background: var(--color-panel);
   border: 1px solid var(--color-border);
@@ -347,11 +348,13 @@
 
 .form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 15px;
 }
 
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
@@ -407,6 +410,7 @@
 }
 
 .control input {
+  min-width: 0;
   flex: 1;
   min-width: 0;
   height: 100%;
@@ -715,6 +719,8 @@
 
 @media (max-width: 760px) {
   .dialog {
+    /* The form scrolls when the screen is lower than it. */
+    grid-template-rows: minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
     width: min(440px, 100%);
     min-height: 0;
@@ -726,6 +732,22 @@
 
   .panel {
     padding: 22px 22px 18px;
+  }
+}
+
+@media (max-height: 620px) {
+  .dialog {
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .close {
+    top: 12px;
+    right: 12px;
+    width: 40px;
+    height: 40px;
   }
 }
 

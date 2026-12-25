@@ -71,3 +71,46 @@
   font-weight: 600;
   pointer-events: none;
 }
+
+.zoomButton:disabled {
+  opacity: 0.35;
+}
+
+.history {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .history {
+    right: auto;
+    left: 12px;
+    display: flex;
+  }
+}
+
+@media (pointer: coarse) {
+  .zoomButton {
+    width: 36px;
+    height: 36px;
+  }
+  .zoomValue {
+    height: 36px;
+  }
+}
+
+@media (max-width: 700px) {
+  .zoomControls {
+    right: 8px;
+    bottom: 8px;
+    gap: 0;
+    padding: 2px;
+  }
+  .history {
+    right: auto;
+    left: 8px;
+  }
+  .zoomValue,
+  .zoomDivider {
+    display: none;
+  }
+}

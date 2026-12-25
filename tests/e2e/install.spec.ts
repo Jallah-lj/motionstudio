@@ -59,6 +59,24 @@ test.describe('on an iPhone', () => {
     await expect(page.getByTestId('install-offer')).toBeInViewport({ ratio: 1 })
     await page.getByTestId('install-offer').tap()
     await expect(page.getByTestId('install-dialog')).toContainText('Add to Home Screen')
+    // Every step has its picture.
+    await expect(page.getByTestId('install-dialog').locator('li > svg')).toHaveCount(3)
+    // Closing them leads back to where they were opened.
+    await page.getByTestId('install-dialog').getByRole('button', { name: 'Close' }).tap()
+    await expect(page.getByTestId('welcome-dialog')).toBeVisible()
+  })
+
+  test('offers it in the editor until it is closed', async ({ page }) => {
+    await page.goto('/')
+    await page.getByTestId('template-blank').tap()
+    await page.getByTestId('install-banner-button').tap()
+    await expect(page.getByTestId('install-dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await page.getByTestId('install-banner-close').tap()
+    await expect(page.getByTestId('install-banner')).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByTestId('editor')).toBeVisible()
+    await expect(page.getByTestId('install-banner')).toHaveCount(0)
   })
 })
 
@@ -84,5 +102,14 @@ test.describe('on Android', () => {
     await page.getByTestId('install-offer').click()
     await expect(page).toHaveTitle('asked')
     await expect(page.getByTestId('install-dialog')).toHaveCount(0)
+  })
+
+  test('turns the steps into a button once the browser can ask', async ({ page }) => {
+    await page.goto('/')
+    await page.getByTestId('install-offer').click()
+    await expect(page.getByTestId('install-dialog')).toContainText('Install app')
+    await page.evaluate(() => window.dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: async () => void (document.title = 'asked') })))
+    await page.getByTestId('install-now').click()
+    await expect(page).toHaveTitle('asked')
   })
 })

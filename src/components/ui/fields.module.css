@@ -157,3 +157,32 @@
 .keyframeButton[data-state='key'] {
   color: var(--color-keyframe);
 }
+
+/* Fingers need more room than a mouse pointer. */
+@media (pointer: coarse) {
+  .iconButton {
+    width: 36px;
+    height: 36px;
+  }
+  .iconButtonSm {
+    width: 32px;
+    height: 32px;
+  }
+  .numberField,
+  .colorField {
+    height: 38px;
+  }
+  .colorSwatch {
+    width: 28px;
+    height: 28px;
+  }
+  .keyframeButton {
+    width: 30px;
+    height: 34px;
+    margin-right: 0;
+  }
+  .keyframeButton svg {
+    width: 13px;
+    height: 13px;
+  }
+}

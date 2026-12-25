@@ -46,3 +46,9 @@
   color: var(--color-accent-text);
   font-weight: 600;
 }
+
+@media (pointer: coarse) {
+  .switch button {
+    height: 36px;
+  }
+}

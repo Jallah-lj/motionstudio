@@ -246,3 +246,20 @@
 .more:hover:not(:disabled) {
   background: var(--color-hover);
 }
+
+@media (pointer: coarse) {
+  .chips {
+    gap: 8px;
+  }
+  .chips button {
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 18px;
+  }
+  .box {
+    height: 44px;
+  }
+  .box button {
+    height: 36px;
+  }
+}

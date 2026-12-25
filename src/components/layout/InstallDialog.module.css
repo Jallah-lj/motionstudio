@@ -32,8 +32,54 @@
   line-height: 1.5;
 }
 
-.offer svg {
+.install {
+  flex: none;
+  padding: 9px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 4px 7px 12px;
+  background: var(--color-panel);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.banner span {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.dismiss {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
   color: var(--color-text-muted);
+}
+
+/* On its side a phone has no height to spare. */
+@media (max-height: 480px) {
+  .banner {
+    display: none;
+  }
+}
+
+.lead {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .steps {
@@ -47,18 +93,23 @@
 
 .steps li {
   display: grid;
-  grid-template-columns: 28px 1fr;
-  gap: 12px;
+  position: relative;
+  grid-template-columns: minmax(112px, 5fr) 6fr;
+  align-items: center;
+  gap: 14px;
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.5;
   counter-increment: step;
 }
 
 .steps li::before {
+  position: absolute;
+  top: -8px;
+  left: -8px;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   background: var(--color-gold);
   color: var(--color-on-gold);
@@ -66,7 +117,7 @@
   content: counter(step);
 }
 
-.steps svg {
+.steps span svg {
   width: 17px;
   height: 17px;
   vertical-align: -3px;
@@ -84,4 +135,82 @@
 
 .note {
   margin: 16px 0 0;
+}
+
+/* The drawings follow the light and dark theme. */
+.picture {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-canvas-bg);
+  font-size: 10px;
+}
+
+.picture text {
+  fill: var(--color-text);
+}
+
+.page {
+  fill: var(--color-hover);
+}
+
+.panel {
+  fill: var(--color-panel-raised);
+  stroke: var(--color-border);
+}
+
+.field {
+  fill: var(--color-hover);
+}
+
+.ink {
+  fill: var(--color-text);
+}
+
+.line {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chosen {
+  fill: var(--color-accent-soft-solid);
+}
+
+.gold {
+  fill: var(--color-gold);
+}
+
+.picture .onGold {
+  fill: var(--color-on-gold);
+}
+
+.ring,
+.pulse {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2.5;
+}
+
+.pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pulse 1.6s ease-out infinite;
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
 }

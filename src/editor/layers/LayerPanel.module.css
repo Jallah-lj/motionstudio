@@ -114,12 +114,12 @@
 
 .item:hover .hoverAction,
 .item:focus-within .hoverAction {
-  visibility: visible;
+  visibility: inherit;
 }
 
 @media (hover: none) {
   .hoverAction {
-    visibility: visible;
+    visibility: inherit;
   }
 }
 
@@ -132,4 +132,16 @@
 .groupBadge svg {
   width: 13px;
   height: 13px;
+}
+
+@media (pointer: coarse) {
+  .item {
+    height: 42px;
+  }
+  .name {
+    font-size: 13px;
+  }
+  .nameInput {
+    height: 34px;
+  }
 }

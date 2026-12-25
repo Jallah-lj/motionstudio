@@ -112,7 +112,7 @@ export function TopBar() {
         </button>
       )}
 
-      <div className={styles.group}>
+      <div className={`${styles.group} ${styles.history}`}>
         <IconButton label="Undo (Ctrl+Z)" icon={<Icons.Undo />} disabled={!canUndo} onClick={undo} data-testid="undo" />
         <IconButton label="Redo (Ctrl+Shift+Z)" icon={<Icons.Redo />} disabled={!canRedo} onClick={redo} data-testid="redo" />
       </div>
@@ -166,9 +166,9 @@ export function TopBar() {
         <span className={styles.previewLabel}>{isPreviewing ? 'Stop' : 'Preview'}</span>
       </button>
 
-      <button type="button" className={`${styles.exportButton} ${styles.wideOnly}`} onClick={() => setDialog('export')} data-testid="export-open" title="Export as MP4, GIF or Lottie">
+      <button type="button" className={styles.exportButton} onClick={() => setDialog('export')} data-testid="export-open" aria-label="Export" title="Export as MP4, GIF or Lottie">
         <Icons.Download />
-        Export
+        <span className={styles.exportLabel}>Export</span>
       </button>
       </div>
 

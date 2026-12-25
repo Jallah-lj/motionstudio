@@ -290,3 +290,23 @@
   height: 6px;
   accent-color: var(--color-accent);
 }
+
+@media (pointer: coarse) {
+  .select,
+  .actionButton,
+  .segmented button {
+    height: 38px;
+  }
+  .segmented button {
+    font-size: 12px;
+  }
+  .chips {
+    gap: 8px;
+  }
+  .chips button {
+    padding: 9px 13px;
+  }
+  .toggle {
+    min-height: 36px;
+  }
+}

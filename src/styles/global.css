@@ -126,6 +126,9 @@ body,
 
 body {
   overscroll-behavior: none;
+  /* Turning the phone must not change letter sizes. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 button {
@@ -140,6 +143,26 @@ button {
 
 button:disabled {
   cursor: not-allowed;
+}
+
+/* iPhones zoom the whole page into any field with letters smaller than 16px. */
+@media (pointer: coarse) {
+  input:not([type='range'], [type='checkbox'], [type='color']),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
+  /* No zoom on quick taps. */
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
+  /* Dragging the playhead or a curve must not scroll instead. */
+  [role='slider'] {
+    touch-action: none;
+  }
 }
 
 input,

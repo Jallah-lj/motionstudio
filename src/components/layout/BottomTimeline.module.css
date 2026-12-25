@@ -475,17 +475,62 @@
   clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);
 }
 
+/* Phones on their side and small tablets. */
+@media (max-width: 900px) {
+  .hint,
+  .fps,
+  .readoutLabel {
+    display: none;
+  }
+  .readout {
+    white-space: nowrap;
+  }
+  .zoom {
+    margin-left: auto;
+  }
+}
+
 @media (max-width: 720px) {
   .timeline {
     --label-width: 108px;
   }
-  .fps {
+  .header {
+    gap: 6px;
+    padding: 0 6px;
+  }
+  .timecode {
     display: none;
+  }
+  .keyTools {
+    min-width: 0;
+    overflow-x: auto;
+  }
+  .keyTools > * {
+    flex: none;
   }
   .keyCount {
     display: none;
   }
   .hint {
     display: none;
+  }
+}
+
+/* The smallest phones: the frame number alone. */
+@media (max-width: 350px) {
+  .readoutTotal {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .easingSelect {
+    height: 36px;
+  }
+  .expander,
+  .expanderSpacer {
+    width: 26px;
+    height: 32px;
+    margin-left: -4px;
   }
 }

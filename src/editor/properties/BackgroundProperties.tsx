@@ -92,8 +92,8 @@ export function BackgroundProperties({ layer, onUpdate }: { layer: ImageLayer | 
           )}
           <p className={styles.hint}>
             {layer.type === 'video'
-              ? 'Finds people, on this computer. Expect a few seconds of work for every second of video. First use downloads 7 MB.'
-              : 'Finds people, on this computer. First use downloads 7 MB, or 44 MB for the second button, which is slower.'}
+              ? 'Finds people, on this device. Expect a few seconds of work for every second of video. First use downloads 7 MB.'
+              : 'Finds people, on this device. First use downloads 7 MB, or 44 MB for the second button, which is slower.'}
           </p>
         </>
       )}

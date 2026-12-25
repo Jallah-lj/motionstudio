@@ -12,6 +12,7 @@
 .dialog {
   width: min(440px, 100%);
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   overflow: auto;
   padding: 20px;
   background: var(--color-panel);
@@ -64,4 +65,23 @@
 
 .close:disabled {
   opacity: 0.4;
+}
+
+@media (pointer: coarse) {
+  .close {
+    width: 40px;
+    height: 40px;
+    margin: -6px -8px -6px 0;
+  }
+}
+
+@media (max-width: 480px), (max-height: 480px) {
+  .backdrop {
+    padding: 10px;
+  }
+  .dialog,
+  .dialog[data-size='wide'] {
+    max-height: calc(100dvh - 20px);
+    padding: 18px;
+  }
 }

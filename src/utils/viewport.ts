@@ -13,8 +13,11 @@ export const MIN_ZOOM = 0.05
 export const MAX_ZOOM = 8
 export const FIT_PADDING = 48
 
+/** On a phone held sideways the full margin would leave almost nothing of the canvas. */
+const fitPadding = (viewport: Size) => (viewport.height < 300 ? 14 : FIT_PADDING)
+
 /** Largest scale at which the logical canvas fits inside the viewport with padding. */
-export function computeFitScale(viewport: Size, canvas: Size, padding = FIT_PADDING): number {
+export function computeFitScale(viewport: Size, canvas: Size, padding = fitPadding(viewport)): number {
   const availableWidth = Math.max(1, viewport.width - padding * 2)
   const availableHeight = Math.max(1, viewport.height - padding * 2)
   const scale = Math.min(availableWidth / canvas.width, availableHeight / canvas.height)

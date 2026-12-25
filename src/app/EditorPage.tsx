@@ -6,7 +6,7 @@ import { BottomTimeline } from '../components/layout/BottomTimeline'
 import { LeftToolbar } from '../components/layout/LeftToolbar'
 import { AuthDialog } from '../components/layout/AuthDialog'
 import { ConflictDialog } from '../components/layout/ConflictDialog'
-import { InstallDialog } from '../components/layout/InstallDialog'
+import { InstallBanner, InstallDialog } from '../components/layout/InstallDialog'
 import { LibraryPanel } from '../components/layout/LibraryPanel'
 import { Notifications } from '../components/layout/Notifications'
 import { RightPropertiesPanel } from '../components/layout/RightPropertiesPanel'
@@ -35,6 +35,7 @@ export function EditorPage() {
     <div ref={shellRef} className={styles.shell} data-testid="editor">
       <div className={styles.top}>
         <TopBar />
+        <InstallBanner />
       </div>
       <div className={styles.left}>
         <LeftToolbar />

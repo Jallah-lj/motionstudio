@@ -9,7 +9,7 @@
   display: grid;
   /* The library column collapses to nothing while it is closed. */
   grid-template-columns: 52px auto minmax(0, 1fr) var(--inspector-column);
-  grid-template-rows: 52px minmax(0, 1fr) var(--timeline-row);
+  grid-template-rows: auto minmax(0, 1fr) var(--timeline-row);
   grid-template-areas:
     'top top top top'
     'left library center right'
@@ -17,10 +17,17 @@
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
+  /* Keeps clear of notches and the bar at the bottom of the screen. */
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--color-panel);
 }
 
 .top {
+  display: grid;
   grid-area: top;
+  grid-template-columns: minmax(0, 1fr);
+  /* The bar itself, then the offer to install when there is one. */
+  grid-template-rows: 52px;
   min-width: 0;
 }
 .left {
@@ -89,7 +96,7 @@
     grid-template-columns: minmax(0, 1fr);
     --timeline-default: clamp(130px, 22vh, 190px);
     --timeline-row: clamp(110px, var(--timeline-height, var(--timeline-default)), max(110px, 100dvh - 282px));
-    grid-template-rows: 52px minmax(0, 1fr) 50px var(--timeline-row);
+    grid-template-rows: auto minmax(0, 1fr) 50px var(--timeline-row);
     grid-template-areas:
       'top'
       'center'
@@ -122,7 +129,36 @@
 @media (max-height: 600px) and (min-width: 701px) {
   .shell {
     --timeline-default: 130px;
-    grid-template-rows: 44px minmax(0, 1fr) var(--timeline-row);
+  }
+  .top {
+    grid-template-rows: 44px;
+  }
+}
+
+/* Phones on their side: the canvas gets the height, and panels may cover the timeline. */
+@media (max-height: 480px) {
+  .shell {
+    --timeline-row: 82px;
+  }
+  .top {
+    grid-template-rows: 44px;
+  }
+}
+
+@media (max-height: 480px) and (min-width: 701px) and (max-width: 900px) {
+  .right,
+  .library {
+    grid-row: 2 / -1;
+  }
+  .right {
+    z-index: 25;
+  }
+}
+
+@media (max-height: 480px) and (max-width: 700px) {
+  .right,
+  .library {
+    height: 84dvh;
   }
 }
 

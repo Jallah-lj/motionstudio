@@ -18,7 +18,8 @@ const RECENT_LIMIT = 5
 
 /** Start screen: blank canvases, templates and recent projects. */
 export function WelcomeDialog() {
-  const open = useEditorStore((state) => state.welcomeOpen)
+  // Steps aside for the install steps and is there again when they close.
+  const open = useEditorStore((state) => state.welcomeOpen && state.projectDialog !== 'install')
   return open ? <Welcome /> : null
 }
 
@@ -96,7 +97,7 @@ function Welcome() {
           <small>Add photos, clips and a song. Get a finished video, cut to the beat.</small>
         </span>
       </button>
-      <InstallOffer onChoose={() => setOpen(false)} />
+      <InstallOffer />
       <h3 className={styles.heading}>Start empty</h3>
       <div className={styles.blanks}>
         {BLANK_SIZES.map((size) => (
@@ -149,7 +150,7 @@ function Welcome() {
             Download for Windows
           </a>
           <p>
-            The same editor as an app, version {WINDOWS_INSTALLER.version} (125 MB). Windows warns about an unknown publisher because the installer isn’t signed yet: choose <b>More info</b>, then <b>Run anyway</b>.
+            The same editor as an app, version {WINDOWS_INSTALLER.version} (125 MB). Windows warns about an unknown publisher because the installer isn’t signed yet: choose <b>More info</b>, then <b>Run anyway</b>. On a phone, open this website there and choose <b>Install</b>.
           </p>
         </aside>
       )}

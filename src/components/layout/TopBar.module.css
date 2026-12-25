@@ -423,7 +423,11 @@
   display: none;
 }
 
-@media (max-width: 700px) {
+/* Undo and redo sit on the canvas here, and the other actions in the Projects menu. */
+@media (max-width: 900px) {
+  .history {
+    display: none;
+  }
   .topBar {
     gap: 2px;
     padding: 0 6px;
@@ -437,18 +441,26 @@
   }
   .projectName {
     flex: 0 1 auto;
+    min-width: 36px;
     max-width: 100%;
     font-size: 14px;
   }
   .previewLabel {
     display: none;
   }
+  .actions {
+    gap: 4px;
+  }
   .previewButton,
   .topBar .textButton {
     justify-content: center;
-    width: 36px;
-    height: 36px;
+    width: 38px;
+    height: 38px;
     padding: 0;
+  }
+  .accountButton {
+    width: 38px;
+    height: 38px;
   }
   .menu {
     position: fixed;
@@ -456,9 +468,30 @@
     right: 8px;
     left: 8px;
     width: auto;
+    max-height: calc(100dvh - 62px);
+    overflow-y: auto;
   }
   .menuItem {
-    height: 40px;
+    height: 42px;
+  }
+}
+
+@media (max-width: 700px) {
+  .exportButton {
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+  }
+  .exportLabel {
+    display: none;
+  }
+}
+
+@media (min-width: 701px) and (max-width: 900px) {
+  .menu {
+    left: auto;
+    width: 320px;
   }
 }
 

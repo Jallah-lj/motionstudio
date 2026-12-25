@@ -56,7 +56,7 @@ export function AutoCaptions({ onAdded }: { onAdded: () => void }) {
       <h3>
         <Icons.Captions /> Automatic captions
       </h3>
-      <p>Speech is turned into text on this computer; your sound is not sent anywhere. The first time, a 77 MB speech model is downloaded.</p>
+      <p>Speech is turned into text on this device; your sound is not sent anywhere. The first time, a 77 MB speech model is downloaded.</p>
       <div className={styles.fields}>
         <label>
           Language

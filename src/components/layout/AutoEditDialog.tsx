@@ -105,7 +105,7 @@ export function AutoEditDialog({ onClose }: { onClose: () => void }) {
   const hasVideo = items.some(({ item }) => item.kind === 'video')
   return (
     <Modal title="Auto edit" onClose={onClose} testId="auto-edit-dialog" size="wide" locked={busy !== null}>
-      <p className={dialogStyles.lead}>Add your photos and clips, choose a song, and get a video cut to the beat. Your files stay on this computer.</p>
+      <p className={dialogStyles.lead}>Add your photos and clips, choose a song, and get a video cut to the beat. Your files stay on this device.</p>
 
       <div
         className={styles.drop}

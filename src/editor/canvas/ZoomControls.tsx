@@ -1,6 +1,6 @@
 import { Icons } from '../../components/icons'
 import { useCanvasStore } from '../../stores/canvas-store'
-import { useProjectStore } from '../../stores/project-store'
+import { selectCanRedo, selectCanUndo, useProjectStore } from '../../stores/project-store'
 import styles from './AnimationCanvas.module.css'
 
 const ZOOM_STEP = 1.25
@@ -19,6 +19,8 @@ export function ZoomControls({ scale }: { scale: number }) {
   const canvas = { width, height }
 
   return (
+    <>
+    <CanvasHistory />
     <div className={styles.zoomControls} role="group" aria-label="View">
       <button
         type="button"
@@ -70,6 +72,25 @@ export function ZoomControls({ scale }: { scale: number }) {
         title="Fit to screen (Shift + 1)"
       >
         <Icons.Fit />
+      </button>
+    </div>
+    </>
+  )
+}
+
+/** Undo and redo within reach of the thumb, on screens where the top bar has no room for them. */
+function CanvasHistory() {
+  const canUndo = useProjectStore(selectCanUndo)
+  const canRedo = useProjectStore(selectCanRedo)
+  const undo = useProjectStore((state) => state.undo)
+  const redo = useProjectStore((state) => state.redo)
+  return (
+    <div className={`${styles.zoomControls} ${styles.history}`} role="group" aria-label="History">
+      <button type="button" className={styles.zoomButton} onClick={undo} disabled={!canUndo} aria-label="Undo" data-testid="canvas-undo">
+        <Icons.Undo />
+      </button>
+      <button type="button" className={styles.zoomButton} onClick={redo} disabled={!canRedo} aria-label="Redo" data-testid="canvas-redo">
+        <Icons.Redo />
       </button>
     </div>
   )
