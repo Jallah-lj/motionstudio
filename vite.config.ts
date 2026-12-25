@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import type { Plugin } from 'vite'
 
 /**
  * Reads the security headers declared for Cloudflare Pages (public/_headers)
@@ -21,13 +23,40 @@ function productionSecurityHeaders(): Record<string, string> {
   return headers
 }
 
+/** Writes /sw.js, which keeps the app's files so it opens without internet. */
+function serviceWorker(): Plugin {
+  return {
+    name: 'motionstudio-service-worker',
+    apply: 'build',
+    // After the page itself was added to the bundle.
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const files = Object.keys(bundle).filter((name) => name.startsWith('assets/')).map((name) => `/${name}`).sort()
+      // Speech recognition and background removal are large and need a download anyway.
+      const fixed = ['/theme.js', '/favicon.svg', '/manifest.webmanifest', '/icons/icon-192.png']
+      const essential = [...files.filter((name) => !/\.wasm$|(captions|cutout)\.worker/.test(name)), ...fixed]
+      const source = readFileSync(new URL('./src/service-worker.js', import.meta.url), 'utf8')
+      const page = bundle['index.html']
+      const hash = createHash('sha256').update(source).update(files.join()).update(page?.type === 'asset' ? page.source : '')
+      // These have no hash in their name, so a change only shows in their content.
+      for (const name of fixed) hash.update(readFileSync(new URL(`./public${name}`, import.meta.url)))
+      const version = hash.digest('hex').slice(0, 12)
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sw.js',
+        source: source.replace('__VERSION__', version).replace('__ESSENTIAL__', JSON.stringify(essential)).replace('__FILES__', JSON.stringify(files)),
+      })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   devtools: {
     // Devtools only run with the dev server, never in production builds.
     apply: 'serve',
   },
-  plugins: [react()],
+  plugins: [react(), serviceWorker()],
   resolve: {
     alias: {
       // Speech recognition only needs the plain engine. The WebGPU one is larger than Cloudflare Pages allows for one file.

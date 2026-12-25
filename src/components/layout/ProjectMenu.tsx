@@ -4,6 +4,7 @@ import { listProjects, openProject } from '../../services/project-session'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { canInstallDesktopApp, getDesktop, WINDOWS_INSTALLER } from '../../services/desktop'
+import { installApp, useInstallWay } from '../../services/install-app'
 import { Icons } from '../icons'
 import { IconButton } from '../ui/IconButton'
 import { ThemeSwitch } from '../ui/ThemeSwitch'
@@ -22,6 +23,7 @@ interface ProjectMenuProps {
 /** Dropdown with recent projects plus JSON import/export. */
 export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onShare }: ProjectMenuProps) {
   const [open, setOpen] = useState(false)
+  const installable = useInstallWay() !== null
   const [projects, setProjects] = useState<SummaryWithLocation[]>([])
   const [deleting, setDeleting] = useState<SummaryWithLocation | null>(null)
   const currentId = useProjectStore((state) => state.project.id)
@@ -125,6 +127,23 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
           <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onExport)} data-testid="export-project">
             <Icons.SaveFile /> {getDesktop() ? 'Save project file as…' : 'Export project file'}
           </button>
+          {installable && (
+            <>
+              <div className={styles.menuSeparator} />
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.menuItem}
+                onClick={() => {
+                  setOpen(false)
+                  void installApp()
+                }}
+                data-testid="menu-install"
+              >
+                <Icons.Phone /> Get the app
+              </button>
+            </>
+          )}
           {canInstallDesktopApp() && (
             <>
               <div className={styles.menuSeparator} />

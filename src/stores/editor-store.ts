@@ -21,7 +21,7 @@ export interface EditorStoreState {
   /** Start screen with templates and recent projects. */
   welcomeOpen: boolean
   /** A tool that works on or makes a whole project. */
-  projectDialog: 'auto-edit' | 'resize' | null
+  projectDialog: 'auto-edit' | 'resize' | 'install' | null
   /** Sounds, text styles, stickers and transitions to add. */
   libraryOpen: boolean
   notifications: EditorNotification[]

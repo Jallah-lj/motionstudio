@@ -4,7 +4,7 @@ import {
   Captions,
   ArrowLeft, AudioLines, Blend, Braces, Check, ChevronDown, ChevronRight, ChevronUp, Circle, CircleAlert, Cloud, CloudUpload, Copy, Diamond, Download, Eye, EyeOff, FilePlus,
   FileDown, Film, FolderOpen, Group, Image, ImagePlay, Layers2, LibraryBig, Link, Lock, LockOpen, LogOut, Magnet, Mail, Maximize, Minus, Monitor, MonitorDown, Moon, MousePointer2, Music, PanelRight,
-  Pause, Play, Plus, Proportions, Redo2, RefreshCw, Save, Scissors, Search, SkipBack, Spline, Square, Sticker, Sun, Trash2, Type, Undo2, Upload, User, Volume2, VolumeX, WandSparkles, X,
+  Pause, Play, Plus, Proportions, Redo2, RefreshCw, Save, Scissors, Search, SkipBack, Spline, Square, Share, Smartphone, Sticker, Sun, Trash2, Type, Undo2, Upload, User, Volume2, VolumeX, WandSparkles, X,
 } from 'lucide-react'
 import type { LucideIcon, LucideProps } from 'lucide-react'
 
@@ -84,6 +84,8 @@ export const Icons = {
   Upload: icon(Upload),
   SaveFile: icon(FileDown),
   Link: icon(Link),
+  Share: icon(Share),
+  Phone: icon(Smartphone),
   Video: icon(Film),
   Gif: icon(ImagePlay),
   Code: icon(Braces),

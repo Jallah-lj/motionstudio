@@ -9,6 +9,7 @@ import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { Icons } from '../icons'
 import { Modal } from '../ui/Modal'
+import { InstallOffer } from './InstallDialog'
 import { TemplatePreview } from './TemplatePreview'
 import { canInstallDesktopApp, WINDOWS_INSTALLER } from '../../services/desktop'
 import styles from './WelcomeDialog.module.css'
@@ -95,6 +96,7 @@ function Welcome() {
           <small>Add photos, clips and a song. Get a finished video, cut to the beat.</small>
         </span>
       </button>
+      <InstallOffer onChoose={() => setOpen(false)} />
       <h3 className={styles.heading}>Start empty</h3>
       <div className={styles.blanks}>
         {BLANK_SIZES.map((size) => (

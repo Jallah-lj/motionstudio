@@ -6,6 +6,7 @@ import { BottomTimeline } from '../components/layout/BottomTimeline'
 import { LeftToolbar } from '../components/layout/LeftToolbar'
 import { AuthDialog } from '../components/layout/AuthDialog'
 import { ConflictDialog } from '../components/layout/ConflictDialog'
+import { InstallDialog } from '../components/layout/InstallDialog'
 import { LibraryPanel } from '../components/layout/LibraryPanel'
 import { Notifications } from '../components/layout/Notifications'
 import { RightPropertiesPanel } from '../components/layout/RightPropertiesPanel'
@@ -69,5 +70,6 @@ function ProjectDialog() {
   const setDialog = useEditorStore((state) => state.setProjectDialog)
   const close = () => setDialog(null)
   if (dialog === 'auto-edit') return <AutoEditDialog onClose={close} />
+  if (dialog === 'install') return <InstallDialog onClose={close} />
   return dialog === 'resize' ? <ResizeDialog onClose={close} /> : null
 }

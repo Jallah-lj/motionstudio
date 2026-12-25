@@ -1,0 +1,87 @@
+.offer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  text-align: left;
+}
+
+.offer:hover {
+  border-color: var(--color-accent-border);
+}
+
+.offer span {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+
+.offer strong {
+  font-size: 14px;
+}
+
+.offer small,
+.note {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.offer svg {
+  color: var(--color-text-muted);
+}
+
+.steps {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+  counter-increment: step;
+}
+
+.steps li::before {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+  font-weight: 700;
+  content: counter(step);
+}
+
+.steps svg {
+  width: 17px;
+  height: 17px;
+  vertical-align: -3px;
+}
+
+.copy {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 18px;
+  border-radius: var(--radius-md);
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+  font-weight: 600;
+}
+
+.note {
+  margin: 16px 0 0;
+}
