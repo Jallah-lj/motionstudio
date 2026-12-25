@@ -26,6 +26,7 @@ import { CanvasObject } from './CanvasObject'
 import { CanvasTransformer } from './CanvasTransformer'
 import { OnionSkin } from './OnionSkin'
 import { ZoomControls } from './ZoomControls'
+import { usePhoneLayout } from '../../hooks/usePhoneLayout'
 import styles from './AnimationCanvas.module.css'
 import { GUIDE_COLOR, SELECTION_COLOR } from './canvas-colors'
 
@@ -379,6 +380,7 @@ export function AnimationCanvas() {
   const draftRect = draft ? draftBounds(draft) : null
   const outlineWidth = 1 / scale
 
+  const phone = usePhoneLayout()
   return (
     <div
       ref={containerRef}
@@ -508,6 +510,7 @@ export function AnimationCanvas() {
       </Stage>
       <ZoomControls scale={scale} />
       {isPreviewing && <div className={styles.previewBadge}>Preview</div>}
+      {phone && activeTool !== 'select' && <div className={styles.previewBadge}>Tap the picture where you want it</div>}
     </div>
   )
 }

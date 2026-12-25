@@ -534,3 +534,13 @@
     margin-left: -4px;
   }
 }
+
+/* Phones have these in the More sheet, with their names. */
+@media (max-width: 700px) {
+  .header .inMore {
+    display: none;
+  }
+  .readout {
+    margin-left: 4px;
+  }
+}

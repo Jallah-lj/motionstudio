@@ -4,6 +4,7 @@ import {
   Captions,
   ArrowLeft, AudioLines, Blend, Braces, Check, ChevronDown, ChevronRight, ChevronUp, Circle, CircleAlert, Cloud, CloudUpload, Copy, Diamond, Download, Eye, EyeOff, FilePlus,
   FileDown, Film, FolderOpen, Group, Image, ImagePlay, Layers2, LibraryBig, Link, Lock, LockOpen, LogOut, Magnet, Mail, Maximize, Minus, Monitor, MonitorDown, Moon, MousePointer2, Music, PanelRight,
+  ChevronsLeftRight, ChevronsRightLeft, Ellipsis, Shapes, SlidersHorizontal,
   Pause, Play, Plus, Proportions, Redo2, RefreshCw, Save, Scissors, Search, SkipBack, Spline, Square, Share, Smartphone, Sticker, Sun, Trash2, Type, Undo2, Upload, User, Volume2, VolumeX, WandSparkles, X,
 } from 'lucide-react'
 import type { LucideIcon, LucideProps } from 'lucide-react'
@@ -26,6 +27,9 @@ export const Icons = {
   Text: icon(Type),
   Image: icon(Image),
   Library: icon(LibraryBig),
+  Shapes: icon(Shapes),
+  Adjust: icon(SlidersHorizontal),
+  More: icon(Ellipsis),
 
   // Library sections
   Music: icon(Music),
@@ -70,6 +74,8 @@ export const Icons = {
   Plus: icon(Plus),
   Minus: icon(Minus),
   Fit: icon(Maximize),
+  Widen: icon(ChevronsLeftRight),
+  Narrow: icon(ChevronsRightLeft),
   Magnet: icon(Magnet),
   Panel: icon(PanelRight),
   Sun: icon(Sun),

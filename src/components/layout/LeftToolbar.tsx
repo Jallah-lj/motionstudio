@@ -1,8 +1,11 @@
 import { useRef } from 'react'
 import { TOOLS } from '../../editor/tools'
+import { usePhoneLayout } from '../../hooks/usePhoneLayout'
 import { importAndPlaceMedia, MEDIA_ACCEPT_ATTRIBUTE } from '../../services/media-import'
+import { addToProject } from '../../services/replace-photos'
 import { useEditorStore } from '../../stores/editor-store'
 import { Icons } from '../icons'
+import { PhoneToolbar } from './PhoneToolbar'
 import styles from './LeftToolbar.module.css'
 
 export function LeftToolbar() {
@@ -12,9 +15,12 @@ export function LeftToolbar() {
   const setLibraryOpen = useEditorStore((state) => state.setLibraryOpen)
   const libraryOpen = useEditorStore((state) => state.libraryOpen)
   const imageInputRef = useRef<HTMLInputElement>(null)
+  const phone = usePhoneLayout()
+  const addMedia = () => imageInputRef.current?.click()
 
   return (
-    <nav className={styles.toolbar} aria-label="Tools">
+    <>
+    {phone ? <PhoneToolbar onAddMedia={addMedia} /> : <nav className={styles.toolbar} aria-label="Tools">
       <div role="radiogroup" aria-label="Drawing tools" className={styles.tools}>
         {TOOLS.map((tool) => (
           <button
@@ -42,7 +48,7 @@ export function LeftToolbar() {
         aria-label="Photo or video"
         title="Photo or video (I) — import pictures, MP4, MOV or WebM; you can also drop files on the canvas"
         data-testid="tool-image"
-        onClick={() => imageInputRef.current?.click()}
+        onClick={addMedia}
       >
         <Icons.Image />
       </button>
@@ -59,6 +65,7 @@ export function LeftToolbar() {
       >
         <Icons.Library />
       </button>
+    </nav>}
       <input
         ref={imageInputRef}
         id="image-import-input"
@@ -70,9 +77,9 @@ export function LeftToolbar() {
         onChange={(event) => {
           const files = [...(event.target.files ?? [])]
           event.target.value = ''
-          void importAndPlaceMedia(files)
+          void (phone ? addToProject(files) : importAndPlaceMedia(files))
         }}
       />
-    </nav>
+    </>
   )
 }

@@ -69,6 +69,8 @@ test.describe('on an iPhone', () => {
   test('offers it in the editor until it is closed', async ({ page }) => {
     await page.goto('/')
     await page.getByTestId('template-blank').tap()
+    // The first-time tips come first.
+    await page.getByTestId('tips-skip').tap()
     await page.getByTestId('install-banner-button').tap()
     await expect(page.getByTestId('install-dialog')).toBeVisible()
     await page.keyboard.press('Escape')

@@ -2,8 +2,7 @@ import { Icons } from '../../components/icons'
 import { useCanvasStore } from '../../stores/canvas-store'
 import { selectCanRedo, selectCanUndo, useProjectStore } from '../../stores/project-store'
 import styles from './AnimationCanvas.module.css'
-
-const ZOOM_STEP = 1.25
+import { ZOOM_STEP } from './zoom-step'
 
 export function ZoomControls({ scale }: { scale: number }) {
   const width = useProjectStore((state) => state.project.width)
@@ -24,7 +23,7 @@ export function ZoomControls({ scale }: { scale: number }) {
     <div className={styles.zoomControls} role="group" aria-label="View">
       <button
         type="button"
-        className={styles.zoomButton}
+        className={`${styles.zoomButton} ${styles.inMore}`}
         data-active={snapEnabled || undefined}
         aria-pressed={snapEnabled}
         onClick={toggleSnap}
@@ -36,7 +35,7 @@ export function ZoomControls({ scale }: { scale: number }) {
       </button>
       <button
         type="button"
-        className={styles.zoomButton}
+        className={`${styles.zoomButton} ${styles.inMore}`}
         data-active={onionSkin || undefined}
         aria-pressed={onionSkin}
         onClick={toggleOnionSkin}
@@ -47,7 +46,7 @@ export function ZoomControls({ scale }: { scale: number }) {
         <Icons.Onion />
       </button>
       <span className={styles.zoomDivider} />
-      <button type="button" className={styles.zoomButton} onClick={() => zoomBy(1 / ZOOM_STEP, canvas)} aria-label="Zoom out" title="Zoom out (Ctrl + -)">
+      <button type="button" className={`${styles.zoomButton} ${styles.inMore}`} onClick={() => zoomBy(1 / ZOOM_STEP, canvas)} aria-label="Zoom out" title="Zoom out (Ctrl + -)">
         <Icons.Minus />
       </button>
       <button
@@ -59,7 +58,7 @@ export function ZoomControls({ scale }: { scale: number }) {
       >
         {Math.round(scale * 100)}%
       </button>
-      <button type="button" className={styles.zoomButton} onClick={() => zoomBy(ZOOM_STEP, canvas)} aria-label="Zoom in" title="Zoom in (Ctrl + +)">
+      <button type="button" className={`${styles.zoomButton} ${styles.inMore}`} onClick={() => zoomBy(ZOOM_STEP, canvas)} aria-label="Zoom in" title="Zoom in (Ctrl + +)">
         <Icons.Plus />
       </button>
       <span className={styles.zoomDivider} />
@@ -72,6 +71,7 @@ export function ZoomControls({ scale }: { scale: number }) {
         title="Fit to screen (Shift + 1)"
       >
         <Icons.Fit />
+        <span className={styles.phoneName}>Fit</span>
       </button>
     </div>
     </>
@@ -88,9 +88,11 @@ function CanvasHistory() {
     <div className={`${styles.zoomControls} ${styles.history}`} role="group" aria-label="History">
       <button type="button" className={styles.zoomButton} onClick={undo} disabled={!canUndo} aria-label="Undo" data-testid="canvas-undo">
         <Icons.Undo />
+        <span className={styles.phoneName}>Undo</span>
       </button>
       <button type="button" className={styles.zoomButton} onClick={redo} disabled={!canRedo} aria-label="Redo" data-testid="canvas-redo">
         <Icons.Redo />
+        <span className={styles.phoneName}>Redo</span>
       </button>
     </div>
   )

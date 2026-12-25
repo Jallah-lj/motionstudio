@@ -69,7 +69,12 @@
   color: var(--color-on-gold);
   font-size: 11px;
   font-weight: 600;
+  white-space: nowrap;
   pointer-events: none;
+}
+
+.phoneName {
+  display: none;
 }
 
 .zoomButton:disabled {
@@ -110,7 +115,18 @@
     left: 8px;
   }
   .zoomValue,
-  .zoomDivider {
+  .zoomDivider,
+  .zoomControls .inMore {
     display: none;
+  }
+  .zoomButton {
+    gap: 5px;
+    width: auto;
+    padding: 0 9px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .phoneName {
+    display: inline;
   }
 }

@@ -6,9 +6,10 @@ import { BottomTimeline } from '../components/layout/BottomTimeline'
 import { LeftToolbar } from '../components/layout/LeftToolbar'
 import { AuthDialog } from '../components/layout/AuthDialog'
 import { ConflictDialog } from '../components/layout/ConflictDialog'
-import { InstallBanner, InstallDialog } from '../components/layout/InstallDialog'
+import { InstallDialog } from '../components/layout/InstallDialog'
 import { LibraryPanel } from '../components/layout/LibraryPanel'
 import { Notifications } from '../components/layout/Notifications'
+import { TopNotice } from '../components/layout/PhoneTips'
 import { RightPropertiesPanel } from '../components/layout/RightPropertiesPanel'
 import { SelectionBar, TextSheet } from '../components/layout/TouchEditing'
 import { TopBar } from '../components/layout/TopBar'
@@ -35,7 +36,7 @@ export function EditorPage() {
     <div ref={shellRef} className={styles.shell} data-testid="editor">
       <div className={styles.top}>
         <TopBar />
-        <InstallBanner />
+        <TopNotice />
       </div>
       <div className={styles.left}>
         <LeftToolbar />

@@ -26,6 +26,11 @@
   flex: 1;
 }
 
+/* Only phones need it: elsewhere the panel stays open or has its button in the top bar. */
+.sheetHeader {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .sidebar {
     position: absolute;
@@ -54,8 +59,23 @@
 }
 
 @media (max-width: 700px) {
+  .sheetHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 6px 0 16px;
+    font-size: 15px;
+  }
+  .sheetHeader button {
+    min-height: 40px;
+    padding: 0 12px;
+    color: var(--color-accent-text);
+    font-size: 15px;
+    font-weight: 600;
+  }
   .sidebar {
     left: 0;
+    grid-template-rows: auto clamp(100px, var(--properties-share, 58%), max(100px, 100% - 184px)) minmax(0, 1fr);
     width: auto;
     padding-bottom: env(safe-area-inset-bottom);
     border-top: 1px solid var(--color-border);

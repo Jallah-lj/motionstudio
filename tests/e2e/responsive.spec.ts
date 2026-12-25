@@ -54,6 +54,17 @@ for (const [name, width, height] of [
       await page.getByTestId('selection-delete').tap()
       await page.getByTestId('canvas-undo').tap()
       await expect(page.getByTestId('canvas-redo')).toBeEnabled()
+      // Phones held upright have the rare tools in a sheet.
+      if (width <= 700) {
+        for (const [open, done, screen] of [['tool-more', 'tool-sheet-done', 'more'], ['tool-shapes', 'tool-sheet-done', 'shapes'], ['tool-adjust', 'adjust-done', 'adjust']]) {
+          await page.getByTestId(open).tap()
+          await expect(page.getByTestId(done)).toBeInViewport({ ratio: 1 })
+          await page.waitForTimeout(250)
+          await check(screen)
+          await page.getByTestId(done).tap()
+          await page.waitForTimeout(250)
+        }
+      }
       await page.getByTestId('project-menu').tap()
       await check('menu')
       await page.getByTestId('menu-install').tap()

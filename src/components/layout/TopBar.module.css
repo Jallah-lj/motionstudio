@@ -476,16 +476,43 @@
   }
 }
 
+/* Phones have no tooltips, so what stays here has its name. */
 @media (max-width: 700px) {
   .exportButton {
-    justify-content: center;
-    width: 38px;
     height: 38px;
-    padding: 0;
+    padding: 0 12px;
   }
-  .exportLabel {
+  .topBar .menuRoot > .textButton {
+    width: auto;
+    padding: 0 8px;
+    color: var(--color-text);
+    font-size: 13px;
+  }
+  .menuRoot .buttonLabel {
+    display: inline;
+  }
+  /* The preview starts from the More sheet, but stopping it must not be hidden. */
+  .previewButton:not([data-active]),
+  .topBar .panelToggle {
     display: none;
   }
+  .previewButton[data-active] {
+    width: auto;
+    padding: 0 12px;
+  }
+  .previewButton[data-active] .previewLabel {
+    display: inline;
+  }
+}
+
+@media (max-width: 370px) {
+  .menuRoot > .textButton svg {
+    display: none;
+  }
+}
+
+:global([data-tip='export']) .exportButton {
+  box-shadow: 0 0 0 2px var(--color-panel), 0 0 0 4px var(--color-gold);
 }
 
 @media (min-width: 701px) and (max-width: 900px) {

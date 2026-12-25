@@ -95,8 +95,8 @@
   .shell {
     grid-template-columns: minmax(0, 1fr);
     --timeline-default: clamp(130px, 22vh, 190px);
-    --timeline-row: clamp(110px, var(--timeline-height, var(--timeline-default)), max(110px, 100dvh - 282px));
-    grid-template-rows: auto minmax(0, 1fr) 50px var(--timeline-row);
+    --timeline-row: clamp(110px, var(--timeline-height, var(--timeline-default)), max(110px, 100dvh - 292px));
+    grid-template-rows: auto minmax(0, 1fr) 60px var(--timeline-row);
     grid-template-areas:
       'top'
       'center'

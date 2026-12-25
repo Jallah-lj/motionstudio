@@ -55,29 +55,6 @@
   background: var(--color-border);
 }
 
-@media (max-width: 700px) {
-  .toolbar,
-  .tools {
-    flex-direction: row;
-    justify-content: center;
-    gap: 10px;
-  }
-  .toolbar {
-    padding: 0 8px;
-    border-top: 1px solid var(--color-border);
-    border-right: 0;
-  }
-  .tool {
-    width: 42px;
-    height: 40px;
-  }
-  .separator {
-    width: 1px;
-    height: 22px;
-    margin: 0;
-  }
-}
-
 .tool svg {
   width: 19px;
   height: 19px;

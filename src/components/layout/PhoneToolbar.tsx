@@ -1,0 +1,130 @@
+import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { ZOOM_STEP } from '../../editor/canvas/zoom-step'
+import { useCanvasStore } from '../../stores/canvas-store'
+import { useEditorStore } from '../../stores/editor-store'
+import type { ToolId } from '../../stores/editor-store'
+import { selectActiveScene, useProjectStore } from '../../stores/project-store'
+import { Icons } from '../icons'
+import styles from './PhoneToolbar.module.css'
+import { clampScale } from './timeline-scale'
+
+type Sheet = 'shapes' | 'more' | null
+
+/** The tools on phones: the most used ones first, each with its name under it. */
+export function PhoneToolbar({ onAddMedia }: { onAddMedia: () => void }) {
+  const activeTool = useEditorStore((state) => state.activeTool)
+  const setTool = useEditorStore((state) => state.setTool)
+  const isPreviewing = useEditorStore((state) => state.isPreviewing)
+  const setLibraryOpen = useEditorStore((state) => state.setLibraryOpen)
+  const togglePanel = useEditorStore((state) => state.toggleRightPanel)
+  const [sheet, setSheet] = useState<Sheet>(null)
+  const close = () => setSheet(null)
+  /** Choosing a tool again puts it away. */
+  const choose = (tool: ToolId) => {
+    setTool(activeTool === tool ? 'select' : tool)
+    close()
+  }
+  const shapeActive = activeTool === 'rectangle' || activeTool === 'circle'
+
+  return (
+    <nav className={styles.toolbar} aria-label="Tools">
+      <Tool name="Photos" icon={<Icons.Image />} label="Photos and videos" disabled={isPreviewing} onClick={onAddMedia} testId="tool-image" />
+      <Tool name="Text" icon={<Icons.Text />} active={activeTool === 'text'} disabled={isPreviewing} onClick={() => choose('text')} testId="tool-text" />
+      <Tool name="Library" icon={<Icons.Library />} disabled={isPreviewing} onClick={() => setLibraryOpen(true)} testId="tool-library" />
+      <Tool name="Shapes" icon={<Icons.Shapes />} active={shapeActive} disabled={isPreviewing} onClick={() => (shapeActive ? setTool('select') : setSheet('shapes'))} testId="tool-shapes" />
+      <Tool name="Adjust" icon={<Icons.Adjust />} disabled={isPreviewing} onClick={togglePanel} testId="tool-adjust" />
+      <Tool name="More" icon={<Icons.More />} disabled={isPreviewing} onClick={() => setSheet('more')} testId="tool-more" />
+      {sheet === 'shapes' && (
+        <ToolSheet title="Shapes" onClose={close}>
+          <Tool name="Rectangle" icon={<Icons.Rectangle />} onClick={() => choose('rectangle')} testId="tool-rectangle" />
+          <Tool name="Circle" icon={<Icons.Circle />} onClick={() => choose('circle')} testId="tool-circle" />
+        </ToolSheet>
+      )}
+      {sheet === 'more' && <MoreSheet onClose={close} />}
+    </nav>
+  )
+}
+
+/** Everything that has its own button on larger screens but is rarely needed on a phone. */
+function MoreSheet({ onClose }: { onClose: () => void }) {
+  const canvas = useCanvasStore()
+  const width = useProjectStore((state) => state.project.width)
+  const height = useProjectStore((state) => state.project.height)
+  const scene = useProjectStore(selectActiveScene)
+  const toggleMarker = useProjectStore((state) => state.toggleMarker)
+  const { currentFrame, timelineScale, setTimelineScale, setFrame, startPreview } = useEditorStore()
+  const marked = scene.markers.includes(currentFrame)
+  const duration = scene.durationFrames
+  const zoomTimeline = (factor: number) => setTimelineScale(clampScale(clampScale(timelineScale, duration) * factor, duration))
+  const size = { width, height }
+
+  return (
+    <ToolSheet title="More" onClose={onClose}>
+      <Tool
+        name="Full preview"
+        icon={<Icons.Play />}
+        onClick={() => {
+          onClose()
+          startPreview()
+        }}
+        testId="more-preview"
+      />
+      <Tool name="Go to start" icon={<Icons.SkipBack />} onClick={() => setFrame(0, duration)} testId="more-start" />
+      <Tool name={marked ? 'Remove marker' : 'Add marker'} icon={<Icons.Marker />} active={marked} onClick={() => toggleMarker(currentFrame)} testId="more-marker" />
+      <Tool name="Snapping" icon={<Icons.Magnet />} toggled={canvas.snapEnabled} onClick={canvas.toggleSnap} testId="more-snapping" />
+      <Tool name="Ghost frames" icon={<Icons.Onion />} toggled={canvas.onionSkin} onClick={canvas.toggleOnionSkin} testId="more-ghost" />
+      <Tool name="Zoom in picture" icon={<Icons.Plus />} onClick={() => canvas.zoomBy(ZOOM_STEP, size)} testId="more-zoom-in" />
+      <Tool name="Zoom out picture" icon={<Icons.Minus />} onClick={() => canvas.zoomBy(1 / ZOOM_STEP, size)} testId="more-zoom-out" />
+      <Tool name="Zoom in timeline" icon={<Icons.Widen />} onClick={() => zoomTimeline(1.6)} testId="more-timeline-in" />
+      <Tool name="Zoom out timeline" icon={<Icons.Narrow />} onClick={() => zoomTimeline(1 / 1.6)} testId="more-timeline-out" />
+    </ToolSheet>
+  )
+}
+
+function ToolSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [onClose])
+  return (
+    <>
+      <div className={styles.backdrop} onClick={onClose} />
+      <div className={styles.sheet} role="dialog" aria-label={title} data-testid="tool-sheet">
+        <header>
+          <strong>{title}</strong>
+          <button type="button" onClick={onClose} data-testid="tool-sheet-done">
+            Done
+          </button>
+        </header>
+        <div className={styles.grid}>{children}</div>
+      </div>
+    </>
+  )
+}
+
+interface ToolProps {
+  name: string
+  icon: ReactNode
+  /** Spoken instead of the name, where the name is short for something. */
+  label?: string
+  active?: boolean
+  /** For settings: shows On or Off under the name. */
+  toggled?: boolean
+  disabled?: boolean
+  onClick: () => void
+  testId: string
+}
+
+function Tool({ name, icon, label, active, toggled, disabled, onClick, testId }: ToolProps) {
+  return (
+    <button type="button" className={styles.tool} aria-label={label} aria-pressed={toggled ?? active} data-active={active || toggled || undefined} disabled={disabled} onClick={onClick} data-testid={testId}>
+      {icon}
+      <span>{name}</span>
+      {toggled !== undefined && <small>{toggled ? 'On' : 'Off'}</small>}
+    </button>
+  )
+}

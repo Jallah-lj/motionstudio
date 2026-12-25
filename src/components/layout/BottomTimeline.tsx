@@ -280,16 +280,18 @@ export function BottomTimeline() {
     <section className={styles.timeline} aria-label="Timeline">
       <header className={styles.header}>
         <div className={styles.transport}>
-          <IconButton label="Go to start" icon={<Icons.SkipBack />} onClick={() => setFrame(0, duration)} />
+          <IconButton className={styles.inMore} label="Go to start" icon={<Icons.SkipBack />} onClick={() => setFrame(0, duration)} />
           <IconButton
             label={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
             icon={isPlaying ? <Icons.Pause /> : <Icons.Play />}
             active={isPlaying}
+            phoneName={isPlaying ? 'Pause' : 'Play'}
             onClick={togglePlaying}
             data-testid="timeline-play"
           />
           <IconButton
             label="Split at playhead (S)"
+            phoneName="Split"
             icon={<Icons.Scissors />}
             disabled={selectedIds.length === 0 && !selectedAudioId}
             onClick={splitSelection}
@@ -298,6 +300,7 @@ export function BottomTimeline() {
           <IconButton
             label={scene.markers.includes(currentFrame) ? 'Remove marker (M)' : 'Add marker (M)'}
             icon={<Icons.Marker />}
+            className={styles.inMore}
             active={scene.markers.includes(currentFrame)}
             onClick={() => toggleMarker(currentFrame)}
             data-testid="toggle-marker"
@@ -371,7 +374,7 @@ export function BottomTimeline() {
         ) : (
           <span className={styles.hint}>Click ◇ next to a property to animate it</span>
         )}
-        <div className={styles.zoom} role="group" aria-label="Timeline zoom">
+        <div className={`${styles.zoom} ${styles.inMore}`} role="group" aria-label="Timeline zoom">
           <IconButton label="Zoom timeline out (Ctrl + scroll)" icon={<Icons.Minus />} onClick={() => zoomBy(1 / 1.6)} data-testid="timeline-zoom-out" />
           <IconButton label="Show the whole timeline" icon={<Icons.Fit />} onClick={zoomToFit} data-testid="timeline-fit" />
           <IconButton label="Zoom timeline in (Ctrl + scroll)" icon={<Icons.Plus />} onClick={() => zoomBy(1.6)} data-testid="timeline-zoom-in" />

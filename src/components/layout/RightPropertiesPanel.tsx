@@ -7,8 +7,15 @@ import styles from './RightPropertiesPanel.module.css'
 /** Right sidebar: properties of the selection on top, layer manager below. */
 export function RightPropertiesPanel() {
   const open = useEditorStore((state) => state.rightPanelOpen)
+  const toggle = useEditorStore((state) => state.toggleRightPanel)
   return (
     <aside className={styles.sidebar} data-open={open || undefined} aria-label="Inspector">
+      <header className={styles.sheetHeader}>
+        <strong>Adjust</strong>
+        <button type="button" onClick={toggle} data-testid="adjust-done">
+          Done
+        </button>
+      </header>
       <div className={styles.properties}>
         <PropertiesPanel />
         <PanelResizer size="propertiesShare" edge="bottom" label="Resize the properties and layers" />

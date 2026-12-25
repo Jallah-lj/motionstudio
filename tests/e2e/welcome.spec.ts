@@ -57,7 +57,7 @@ test.describe('phone layout', () => {
     await openEditor(page)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(overflow).toBeLessThanOrEqual(0)
-    for (const id of ['tool-rectangle', 'tool-image', 'project-menu', 'sign-in']) await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 })
+    for (const id of ['tool-image', 'tool-text', 'tool-library', 'tool-shapes', 'tool-adjust', 'tool-more', 'export-open', 'project-menu', 'sign-in']) await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 })
 
     await page.getByTestId('project-menu').click()
     await page.getByRole('menuitem', { name: 'Export animation…' }).click()
