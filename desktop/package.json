@@ -2,7 +2,7 @@
   "name": "motionstudio-desktop",
   "productName": "MotionStudio",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "MotionStudio animation editor for Windows",
   "author": "jallah-lj",
   "type": "module",
