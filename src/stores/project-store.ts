@@ -444,7 +444,8 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
             ...target,
             layers: target.layers.map((layer) => {
               if (layer.id !== id || (layer.type !== 'image' && layer.type !== 'video')) return layer
-              const original = layer.original ?? { assetId: layer.assetId, offset }
+              // Cutting a second time may begin later in what was cut before.
+              const original = layer.original ? { ...layer.original, offset: layer.original.offset + offset } : { assetId: layer.assetId, offset }
               if (layer.type === 'image') return { ...layer, assetId: asset.id, original }
               return { ...layer, assetId: asset.id, original, startFrame: layer.startFrame + (offset * project.fps) / layer.speed }
             }),

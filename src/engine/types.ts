@@ -75,6 +75,24 @@ export interface PictureAdjust {
   skin: number
 }
 
+export const FADE_SIDES = ['around', 'left', 'right', 'top', 'bottom'] as const
+export type FadeSide = (typeof FADE_SIDES)[number]
+
+/** Named like the canvas and CSS name them. */
+export const BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'soft-light'] as const
+export type BlendMode = (typeof BLEND_MODES)[number]
+
+/** How a picture goes over into what is behind it. */
+export interface PictureBlend {
+  /** Which edges fade out. */
+  side: FadeSide
+  /** How far the fade reaches in, 0..100. */
+  amount: number
+  /** What the edges fade into (#RRGGBB); null lets what is behind show. */
+  color: string | null
+  mode: BlendMode
+}
+
 /** How much of each side is hidden, as fractions of the layer's box; radius 1 rounds the corners fully. */
 export interface PictureCrop {
   left: number
@@ -172,6 +190,7 @@ export interface BaseLayer {
   adjust: PictureAdjust | null
   crop: PictureCrop | null
   key: ChromaKey | null
+  blend: PictureBlend | null
   /** Shapes and text only. */
   gradient: Gradient | null
   /** First frame the layer is on screen. */

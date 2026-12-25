@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, CAPTION_MOTIONS, CURRENT_SCHEMA_VERSION, EASINGS, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES, SHAPE_IDS } from './types'
+import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, BLEND_MODES, CAPTION_MOTIONS, CURRENT_SCHEMA_VERSION, EASINGS, FADE_SIDES, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES, SHAPE_IDS } from './types'
 import type { AudioAsset, AudioClip, ImageAsset, KeyframeTracks, Layer, Project, ProjectSummary, VideoAsset } from './types'
 
 /**
@@ -72,6 +72,7 @@ const baseLayerShape = {
     .refine((crop) => crop.left + crop.right <= LIMITS.maxCrop + 1e-6 && crop.top + crop.bottom <= LIMITS.maxCrop + 1e-6, 'Nothing is left after cropping')
     .nullable(),
   key: z.object({ color: colour, tolerance: percent, softness: percent }).nullable(),
+  blend: z.object({ side: z.enum(FADE_SIDES), amount: percent, color: colour.nullable(), mode: z.enum(BLEND_MODES) }).nullable().default(null),
   gradient: z.object({ type: z.enum(['linear', 'radial']), angle: z.number().min(0).max(360), color: colour, startOpacity: fraction, endOpacity: fraction }).nullable(),
   inFrame: z.number().int().min(0).max(LIMITS.maxDurationFrames),
   outFrame: z.number().int().min(1).max(LIMITS.maxDurationFrames).nullable(),

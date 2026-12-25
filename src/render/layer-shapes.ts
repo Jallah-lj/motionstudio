@@ -47,6 +47,7 @@ export function baseAttrs(layer: Layer) {
     visible: layer.visible,
     fill: layer.type === 'image' || layer.type === 'video' ? undefined : layer.fill,
     ...effectAttrs(layer),
+    globalCompositeOperation: layer.blend && layer.blend.mode !== 'normal' ? layer.blend.mode : ('source-over' as const),
     ...(layer.type === 'image' || layer.type === 'video' ? {} : gradientAttrs(layer)),
   }
 }

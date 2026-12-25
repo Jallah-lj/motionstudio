@@ -25,6 +25,7 @@ import { PhotoButton } from '../../components/ui/PhotoButton'
 import { photoSlots } from '../../engine/picture-frames'
 import { fillPhotoSlots, replacePhotos } from '../../services/replace-photos'
 import { BackgroundProperties } from './BackgroundProperties'
+import { BlendProperties } from './BlendProperties'
 import { CaptionList, CaptionStyleProperties, GradientProperties, PictureProperties, SpeedProperties } from './LookProperties'
 import styles from './PropertiesPanel.module.css'
 
@@ -209,6 +210,7 @@ function LayerProperties({ layer }: { layer: Layer }) {
       </Section>
 
       {layer.type === 'video' && <SpeedProperties layer={layer} onUpdate={update} />}
+      {(layer.type === 'video' || layer.type === 'image') && <BlendProperties layer={layer} onUpdate={update} />}
       {(layer.type === 'video' || layer.type === 'image') && <BackgroundProperties key={layer.assetId} layer={layer} onUpdate={update} />}
       {(layer.type === 'video' || layer.type === 'image') && <PictureProperties layer={layer} onUpdate={update} />}
 

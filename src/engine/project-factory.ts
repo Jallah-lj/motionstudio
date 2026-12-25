@@ -35,6 +35,7 @@ export const DEFAULT_LAYER_EFFECTS = {
   adjust: null,
   crop: null,
   key: null,
+  blend: null,
   gradient: null,
   inFrame: 0,
   outFrame: null,

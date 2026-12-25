@@ -1,6 +1,6 @@
 import { clamp } from '../utils/math'
 import { LIMITS } from './types'
-import type { CaptionCue, CaptionStyle, ChromaKey, Gradient, PictureAdjust, PictureCrop } from './types'
+import type { CaptionCue, CaptionStyle, ChromaKey, Gradient, PictureAdjust, PictureBlend, PictureCrop } from './types'
 
 /** Rules and ready-made settings for picture colours, cropping, gradients and captions. */
 
@@ -141,6 +141,15 @@ export function sanitizeCaptionStyle(style: CaptionStyle): CaptionStyle {
 const hex = (color: string, fallback: string) => (/^#[0-9a-fA-F]{6}$/.test(color) ? color.toLowerCase() : fallback)
 
 export const GREEN_SCREEN: ChromaKey = { color: '#00b140', tolerance: 40, softness: 20 }
+
+export const NO_BLEND: PictureBlend = { side: 'around', amount: 0, color: null, mode: 'normal' }
+
+/** Null when it changes nothing. */
+export function sanitizeBlend(blend: PictureBlend): PictureBlend | null {
+  const amount = Math.round(clamp(number(blend.amount, 0), 0, 100))
+  if (amount === 0 && blend.mode === 'normal') return null
+  return { side: blend.side, amount, color: blend.color === null ? null : hex(blend.color, '#000000'), mode: blend.mode }
+}
 
 export function sanitizeKey(key: ChromaKey): ChromaKey {
   const percent = (value: number, fallback: number) => Math.round(clamp(number(value, fallback), 0, 100))

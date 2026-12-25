@@ -1,8 +1,8 @@
 import {
-  AudioWaveform, Brush, Eraser, Mic, Palette,
+  AudioWaveform, Brush, Eraser, Mic, Palette, Pencil,
   Bookmark,
   Captions,
-  ArrowLeft, ArrowRight, AudioLines, Blend, Braces, Check, ChevronDown, ChevronRight, ChevronUp, Circle, CircleAlert, Cloud, CloudUpload, Copy, Diamond, Download, Eye, EyeOff, FilePlus,
+  ArrowLeft, ArrowRight, AudioLines, Blend, Braces, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleAlert, Cloud, CloudUpload, Copy, Diamond, Download, Eye, EyeOff, FilePlus,
   FileDown, Film, FolderOpen, Group, Image, ImagePlay, Layers2, LibraryBig, Link, Lock, LockOpen, LogOut, Magnet, Mail, Maximize, Minus, Monitor, MonitorDown, Moon, MousePointer2, Music, PanelRight,
   ChevronsLeftRight, ChevronsRightLeft, Ellipsis, Shapes, SlidersHorizontal,
   MessageSquareWarning, Pause, Play, Plus, Snowflake, Proportions, Redo2, RefreshCw, Save, Scissors, Search, SkipBack, Spline, Square, Share, Smartphone, Sticker, Sun, Trash2, Type, Undo2, Upload, User, Volume2, VolumeX, WandSparkles, X,
@@ -35,6 +35,7 @@ export const Icons = {
   Music: icon(Music),
   SoundEffect: icon(AudioLines),
   Transition: icon(Blend),
+  Blend: icon(Blend),
   Sticker: icon(Sticker),
   Effect: icon(Snowflake),
   Search: icon(Search),
@@ -57,6 +58,7 @@ export const Icons = {
   Scissors: icon(Scissors),
   Brush: icon(Brush),
   Eraser: icon(Eraser),
+  Pencil: icon(Pencil),
   Group: icon(Group),
   Eye: icon(Eye),
   EyeOff: icon(EyeOff),
@@ -119,5 +121,6 @@ export const Icons = {
   ArrowRight: icon(ArrowRight),
   ChevronUp: icon(ChevronUp),
   ChevronDown: icon(ChevronDown),
+  ChevronLeft: icon(ChevronLeft),
   ChevronRight: icon(ChevronRight),
 }

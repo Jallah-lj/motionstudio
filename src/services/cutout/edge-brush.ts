@@ -1,8 +1,19 @@
 import type { Point } from '../../utils/viewport'
+import { fillShape } from './outline'
 
 /** Correcting by hand which parts of a photo stay after its background was removed. */
 
 export type BrushMode = 'keep' | 'erase'
+
+/** What happens with the inside of a pencil line: it is all that stays, it goes, or it comes back. */
+export type ShapeAction = 'only' | 'remove' | 'restore'
+
+interface Shape {
+  action: ShapeAction
+  points: readonly Point[]
+  /** Width of the soft edge, in pixels of the photo. */
+  soft: number
+}
 
 interface Stroke {
   mode: BrushMode
@@ -31,7 +42,7 @@ export class EdgeBrush {
   /** Opaque where the photo stays. */
   private readonly mask: ReturnType<typeof sheet>
   private readonly result: ReturnType<typeof sheet>
-  private strokes: Stroke[] = []
+  private steps: (Stroke | Shape)[] = []
 
   /** `cutout`: the photo without its background, or null to begin with all of it. */
   constructor(photo: HTMLImageElement, cutout: HTMLImageElement | null) {
@@ -45,29 +56,45 @@ export class EdgeBrush {
   }
 
   get changed(): boolean {
-    return this.strokes.length > 0
+    return this.steps.length > 0
   }
 
   begin(mode: BrushMode, radius: number, point: Point): void {
-    this.strokes.push({ mode, radius, points: [point] })
-    this.stamp(this.strokes[this.strokes.length - 1], point)
+    const stroke = { mode, radius, points: [point] }
+    this.steps.push(stroke)
+    this.stamp(stroke, point)
   }
 
   extend(point: Point): void {
-    const stroke = this.strokes[this.strokes.length - 1]
-    if (!stroke) return
+    const stroke = this.steps[this.steps.length - 1]
+    if (!stroke || 'action' in stroke) return
     this.line(stroke, stroke.points[stroke.points.length - 1], point)
     stroke.points.push(point)
   }
 
-  /** Takes back the last stroke. Strokes are kept instead of pictures, which would fill a phone's memory. */
-  undo(): void {
-    this.strokes.pop()
+  /** Cuts along a closed pencil line. */
+  cut(action: ShapeAction, points: readonly Point[], soft: number): void {
+    const shape = { action, points, soft }
+    this.steps.push(shape)
+    this.fill(shape)
+  }
+
+  /**
+   * Takes back the last step; returns its line when it was cut with the pencil, so it can be corrected.
+   * Steps are kept instead of pictures, which would fill a phone's memory.
+   */
+  undo(): readonly Point[] | null {
+    const last = this.steps.pop()
     this.reset()
-    for (const stroke of this.strokes) {
-      this.stamp(stroke, stroke.points[0])
-      for (let i = 1; i < stroke.points.length; i += 1) this.line(stroke, stroke.points[i - 1], stroke.points[i])
+    for (const step of this.steps) {
+      if ('action' in step) {
+        this.fill(step)
+        continue
+      }
+      this.stamp(step, step.points[0])
+      for (let i = 1; i < step.points.length; i += 1) this.line(step, step.points[i - 1], step.points[i])
     }
+    return last && 'action' in last ? last.points : null
   }
 
   draw(target: CanvasRenderingContext2D): void {
@@ -107,6 +134,14 @@ export class EdgeBrush {
       context.fillStyle = '#000000'
       context.fillRect(0, 0, this.width, this.height)
     }
+  }
+
+  private fill({ action, points, soft }: Shape): void {
+    // Prepared on its own: 'keep only' would otherwise wipe everything while the soft edge is being drawn.
+    const { canvas, context } = sheet(this.width, this.height)
+    fillShape(context, points, 1, soft)
+    this.mask.context.globalCompositeOperation = action === 'only' ? 'destination-in' : action === 'remove' ? 'destination-out' : 'source-over'
+    this.mask.context.drawImage(canvas, 0, 0)
   }
 
   private line(stroke: Stroke, from: Point, to: Point): void {

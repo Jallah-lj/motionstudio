@@ -1,0 +1,170 @@
+.frame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--color-accent-soft);
+}
+
+/* The checkerboard that means "nothing here" in every picture editor. */
+.stage {
+  display: flex;
+  height: min(56vh, 600px);
+  height: min(56dvh, 600px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  background: repeating-conic-gradient(#d5d5d8 0 25%, #f4f4f6 0 50%) 0 0 / 20px 20px;
+}
+
+.stage::-webkit-scrollbar {
+  display: none;
+}
+
+.view {
+  position: relative;
+  flex: none;
+  margin: auto;
+}
+
+.view canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.line,
+.lineEdge {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.lineEdge {
+  stroke: #15130f;
+  stroke-width: 3.6px;
+}
+
+.line {
+  stroke: #f0cf6e;
+  stroke-width: 1.8px;
+}
+
+.start {
+  fill: #f0cf6e;
+  stroke: #15130f;
+  stroke-width: 1.6px;
+  vector-effect: non-scaling-stroke;
+}
+
+.ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: none;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #000000, inset 0 0 0 1px #000000;
+  pointer-events: none;
+}
+
+.loupe {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  border: 3px solid var(--color-panel);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--color-border), var(--shadow-float);
+  pointer-events: none;
+}
+
+.loupe[data-right] {
+  right: 10px;
+  left: auto;
+}
+
+.zoom {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  background: var(--color-panel);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-float);
+  color: var(--color-text);
+}
+
+.zoom button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+
+.zoom button:hover:not(:disabled) {
+  background: var(--color-hover);
+}
+
+.zoom button:disabled {
+  opacity: 0.4;
+}
+
+.zoom span {
+  min-width: 46px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #333338;
+  pointer-events: none;
+}
+
+/* Fingers zoom by themselves; the buttons stay small so they don't cover the picture. */
+@media (pointer: coarse) {
+  .zoom {
+    right: 6px;
+    bottom: 6px;
+    flex-direction: column-reverse;
+    padding: 2px;
+  }
+  .zoom button {
+    width: 36px;
+    height: 36px;
+  }
+  .zoom span {
+    display: none;
+  }
+}
+
+/* Phones: the picture takes what is left, so Save is always on screen. */
+@media (max-width: 700px) {
+  .stage {
+    height: clamp(140px, 100vh - 396px, 520px);
+    height: clamp(140px, 100dvh - 396px, 520px);
+  }
+}

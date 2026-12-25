@@ -39,6 +39,7 @@ test('cuts out anything by hand, undoes a stroke and can fix it again', async ({
   await expect(page.getByTestId('brush-save')).toBeDisabled()
   await expect.poll(async () => (await painted(page, 0.5, 0.5))[3]).toBe(255)
   const box = (await page.getByTestId('brush-canvas').boundingBox())!
+  await page.getByTestId('brush-erase').click()
   const stroke = async (y: number) => {
     await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * y)
     await page.mouse.down()

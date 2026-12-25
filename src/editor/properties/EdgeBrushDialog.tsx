@@ -1,22 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Icons } from '../../components/icons'
 import { Modal } from '../../components/ui/Modal'
 import dialog from '../../components/layout/Dialogs.module.css'
 import type { ImageAsset } from '../../engine/types'
 import { EdgeBrush } from '../../services/cutout/edge-brush'
-import type { BrushMode } from '../../services/cutout/edge-brush'
+import type { BrushMode, ShapeAction } from '../../services/cutout/edge-brush'
+import { findEdges } from '../../services/cutout/outline'
+import type { EdgeMap } from '../../services/cutout/outline'
 import { encodePicture } from '../../services/image-import'
 import { loadPicture } from '../../services/load-picture'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
-import type { Point } from '../../utils/viewport'
+import { CutStage } from './CutStage'
+import type { CutStageHandle, StagePoint } from './CutStage'
+import { PENCIL_CURSOR, PencilPath } from './PencilLines'
 import styles from './EdgeBrushDialog.module.css'
+import { usePencil } from './use-pencil'
 
-const MAX_ZOOM = 6
-/** The picture is drawn at most this large on screen; painting always uses the full photo. */
-const MAX_VIEW = 1400
+/** Edges are looked for in a picture of at most this size. */
+const EDGE_SIDE = 1600
+
+const TOOLS = [
+  { id: 'pencil', name: 'Pencil', Glyph: Icons.Pencil },
+  { id: 'erase', name: 'Erase', Glyph: Icons.Eraser },
+  { id: 'keep', name: 'Bring back', Glyph: Icons.Brush },
+] as const
+type Tool = (typeof TOOLS)[number]['id']
 
 interface EdgeBrushDialogProps {
   layerId: string
@@ -26,28 +36,43 @@ interface EdgeBrushDialogProps {
   onClose: () => void
 }
 
-/** Painting parts of a photo back in, or away. One finger or the mouse paints; two fingers move and zoom. */
+/** Cutting a photo by hand: along a pencil line, or by painting parts away or back in. */
 export function EdgeBrushDialog({ layerId, photo, cutout, onClose }: EdgeBrushDialogProps) {
   const notify = useEditorStore((state) => state.notify)
-  const [brush, setBrush] = useState<EdgeBrush | null>(null)
-  const [mode, setMode] = useState<BrushMode>('erase')
+  const [picture, setPicture] = useState<{ image: HTMLImageElement; brush: EdgeBrush } | null>(null)
+  const [tool, setTool] = useState<Tool>('pencil')
   const [size, setSize] = useState(36)
-  const [zoom, setZoom] = useState(1)
-  const [fit, setFit] = useState<{ width: number; height: number } | null>(null)
-  const [canUndo, setCanUndo] = useState(false)
-  const stageRef = useRef<HTMLDivElement>(null)
-  const viewRef = useRef<HTMLCanvasElement>(null)
-  const ringRef = useRef<HTMLSpanElement>(null)
-  const pointers = useRef(new Map<number, Point>())
-  const painting = useRef<number | null>(null)
-  const pinch = useRef<{ distance: number; zoom: number } | null>(null)
+  const [soft, setSoft] = useState(1)
+  const [snap, setSnap] = useState(true)
+  const [changed, setChanged] = useState(false)
+  const stageRef = useRef<CutStageHandle>(null)
   const drawRequest = useRef(0)
+  const edges = useRef<{ map: EdgeMap; scale: number } | null>(null)
+  const warned = useRef(false)
+  const brush = picture?.brush
+
+  /** Made when the first line is drawn. */
+  const getEdges = () => {
+    if (!edges.current && picture) {
+      const scale = Math.min(1, EDGE_SIDE / Math.max(photo.width, photo.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(photo.width * scale)
+      canvas.height = Math.round(photo.height * scale)
+      const context = canvas.getContext('2d', { willReadFrequently: true })
+      if (!context) return null
+      context.drawImage(picture.image, 0, 0, canvas.width, canvas.height)
+      edges.current = { map: findEdges(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height), scale }
+    }
+    return edges.current
+  }
+  const pencil = usePencil({ edges: getEdges, snap })
+  const drawing = tool === 'pencil'
 
   useEffect(() => {
     let current = true
     Promise.all([loadPicture(photo), cutout ? loadPicture(cutout) : null])
       .then(([full, start]) => {
-        if (current) setBrush(new EdgeBrush(full, start))
+        if (current) setPicture({ image: full, brush: new EdgeBrush(full, start) })
       })
       .catch((error: unknown) => {
         if (!current) return
@@ -61,21 +86,10 @@ export function EdgeBrushDialog({ layerId, photo, cutout, onClose }: EdgeBrushDi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  useEffect(() => {
-    const stage = stageRef.current
-    if (!stage) return
-    const observer = new ResizeObserver(() => {
-      const scale = Math.min(stage.clientWidth / photo.width, stage.clientHeight / photo.height)
-      setFit({ width: photo.width * scale, height: photo.height * scale })
-    })
-    observer.observe(stage)
-    return () => observer.disconnect()
-  }, [photo])
-
   const draw = useCallback(() => {
     cancelAnimationFrame(drawRequest.current)
     drawRequest.current = requestAnimationFrame(() => {
-      const context = viewRef.current?.getContext('2d')
+      const context = stageRef.current?.context()
       if (context && brush) brush.draw(context)
     })
   }, [brush])
@@ -84,100 +98,50 @@ export function EdgeBrushDialog({ layerId, photo, cutout, onClose }: EdgeBrushDi
     return () => cancelAnimationFrame(drawRequest.current)
   }, [draw])
 
-  /** Zooms while keeping the point under the fingers, or the middle, where it is. */
-  const zoomTo = (next: number, around?: Point) => {
-    const stage = stageRef.current
-    const view = viewRef.current
-    const value = Math.min(MAX_ZOOM, Math.max(1, next))
-    if (!stage || !view || value === zoom) return
-    const frame = stage.getBoundingClientRect()
-    const center = around ?? { x: frame.left + frame.width / 2, y: frame.top + frame.height / 2 }
-    const before = view.getBoundingClientRect()
-    const share = { x: (center.x - before.left) / before.width, y: (center.y - before.top) / before.height }
-    setZoom(value)
-    requestAnimationFrame(() => {
-      const after = view.getBoundingClientRect()
-      stage.scrollBy(after.left + share.x * after.width - center.x, after.top + share.y * after.height - center.y)
-    })
-  }
-
-  const place = (event: { clientX: number; clientY: number }): { point: Point; radius: number } | null => {
-    const frame = viewRef.current?.getBoundingClientRect()
-    if (!frame || !brush) return null
-    const scale = brush.width / frame.width
-    return { point: { x: (event.clientX - frame.left) * scale, y: (event.clientY - frame.top) * scale }, radius: (size / 2) * scale }
-  }
-
-  const moveRing = (event: ReactPointerEvent) => {
-    const ring = ringRef.current
-    const frame = stageRef.current?.getBoundingClientRect()
-    if (!ring || !frame) return
-    ring.style.display = event.type === 'pointerleave' ? 'none' : 'block'
-    ring.style.transform = `translate(${event.clientX - frame.left - size / 2}px, ${event.clientY - frame.top - size / 2}px)`
-  }
-
-  const down = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (event.button !== 0 || !brush) return
-    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    event.currentTarget.setPointerCapture(event.pointerId)
-    if (pointers.current.size === 2) {
-      // The first finger was the start of a pinch, not of a stroke.
-      if (painting.current !== null) {
-        painting.current = null
-        brush.undo()
-        setCanUndo(brush.changed)
-        draw()
-      }
-      const [a, b] = [...pointers.current.values()]
-      pinch.current = { distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), zoom }
-      return
-    }
-    const at = place(event)
-    if (pointers.current.size > 1 || !at) return
-    painting.current = event.pointerId
-    brush.begin(mode, at.radius, at.point)
-    setCanUndo(true)
+  const refresh = () => {
+    setChanged(brush?.changed ?? false)
     draw()
   }
 
-  const move = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    moveRing(event)
-    const previous = pointers.current.get(event.pointerId)
-    if (!previous) return
-    const middle = () => {
-      const [a, b] = [...pointers.current.values()]
-      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) }
-    }
-    if (pointers.current.size === 2 && pinch.current) {
-      const before = middle()
-      pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
-      const now = middle()
-      stageRef.current?.scrollBy(before.x - now.x, before.y - now.y)
-      zoomTo((pinch.current.zoom * now.distance) / pinch.current.distance, now)
-      return
-    }
-    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    if (painting.current !== event.pointerId || !brush) return
-    // Fast strokes report several places at once.
-    const places = event.nativeEvent.getCoalescedEvents?.() ?? []
-    for (const each of places.length > 0 ? places : [event.nativeEvent]) {
-      const at = place(each)
-      if (at) brush.extend(at.point)
-    }
+  const down = (at: StagePoint) => {
+    if (!brush) return
+    if (drawing) return pencil.down(at)
+    brush.begin(tool as BrushMode, (size / 2) * at.unit, at.point)
+    refresh()
+  }
+  const move = (places: StagePoint[]) => {
+    if (drawing) return pencil.move(places)
+    for (const { point } of places) brush?.extend(point)
     draw()
   }
-
-  const up = (event: ReactPointerEvent) => {
-    pointers.current.delete(event.pointerId)
-    if (pointers.current.size < 2) pinch.current = null
-    if (painting.current === event.pointerId) painting.current = null
+  const cancel = () => {
+    if (drawing) return pencil.cancel()
+    brush?.undo()
+    refresh()
   }
 
   const undo = () => {
-    if (!brush) return
-    brush.undo()
-    setCanUndo(brush.changed)
-    draw()
+    if (pencil.canUndo) return pencil.undo()
+    // A cut that is taken back leaves its line, to be corrected.
+    const line = brush?.undo()
+    if (line) setTool('pencil')
+    pencil.load(line ?? null)
+    refresh()
+  }
+
+  const cut = (action: ShapeAction) => {
+    if (!brush || !pencil.line.closed) return
+    brush.cut(action, pencil.line.points, (soft * Math.max(photo.width, photo.height)) / 2000)
+    pencil.load(null)
+    refresh()
+  }
+
+  const leave = () => {
+    if ((changed || pencil.line.points.length > 0) && !warned.current) {
+      warned.current = true
+      return notify('info', 'Your cut isn’t saved yet. Close again to leave without it.')
+    }
+    onClose()
   }
 
   const save = () => {
@@ -189,65 +153,100 @@ export function EdgeBrushDialog({ layerId, photo, cutout, onClose }: EdgeBrushDi
     onClose()
   }
 
-  const view = fit && { width: fit.width * zoom, height: fit.height * zoom }
-  const drawn = Math.min(1, MAX_VIEW / Math.max(photo.width, photo.height))
+  const { line } = pencil
+  const hint = !drawing
+    ? tool === 'erase'
+      ? 'Paint over what should go.'
+      : 'Paint over the faint parts that should come back.'
+    : line.closed
+      ? 'Zoom in and pull any part of the line that isn’t right. Then choose what to do with the inside.'
+      : line.points.length > 0
+        ? 'Go on from where you stopped, and come back to the dot to close the line.'
+        : 'Draw around it along the edge, or tap from point to point for straight lines.'
 
   return createPortal(
-    <Modal title={cutout ? 'Fix the edges' : 'Cut out by hand'} onClose={onClose} size="wide" testId="brush-dialog">
+    <Modal title={cutout ? 'Fix the cut' : 'Cut out by hand'} onClose={leave} size="wide" testId="brush-dialog">
       <div className={styles.tools}>
-        <div className={styles.modes} role="radiogroup" aria-label="Brush">
-          {(['erase', 'keep'] as const).map((value) => (
-            <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => setMode(value)} data-testid={`brush-${value}`}>
-              {value === 'erase' ? <Icons.Eraser /> : <Icons.Brush />}
-              {value === 'erase' ? 'Erase' : 'Bring back'}
+        <div className={styles.modes} role="radiogroup" aria-label="Tool">
+          {TOOLS.map(({ id, name, Glyph }) => (
+            <button key={id} type="button" role="radio" aria-checked={tool === id} onClick={() => setTool(id)} data-testid={`brush-${id}`}>
+              <Glyph />
+              {name}
             </button>
           ))}
         </div>
-        <label className={styles.size}>
-          Size
-          <input type="range" min={6} max={120} value={size} onChange={(event) => setSize(Number(event.target.value))} data-testid="brush-size" />
-        </label>
-        <div className={styles.buttons}>
-          <button type="button" onClick={undo} disabled={!canUndo} data-testid="brush-undo">
-            <Icons.Undo /> Undo
-          </button>
-          <button type="button" onClick={() => zoomTo(zoom / 1.5)} disabled={zoom <= 1} aria-label="Zoom out">
-            <Icons.Minus />
-          </button>
-          <span>{Math.round(zoom * 100)}%</span>
-          <button type="button" onClick={() => zoomTo(zoom * 1.5)} disabled={zoom >= MAX_ZOOM} aria-label="Zoom in" data-testid="brush-zoom-in">
-            <Icons.Plus />
-          </button>
-        </div>
+        {drawing ? (
+          <>
+            <label className={styles.check}>
+              <input type="checkbox" checked={snap} onChange={(event) => setSnap(event.target.checked)} data-testid="pencil-snap" />
+              Stick to edges
+            </label>
+            <label className={styles.size}>
+              Soft edge
+              <input type="range" min={0} max={10} step={0.5} value={soft} onChange={(event) => setSoft(Number(event.target.value))} data-testid="pencil-soft" />
+            </label>
+          </>
+        ) : (
+          <label className={styles.size}>
+            Size
+            <input type="range" min={6} max={120} value={size} onChange={(event) => setSize(Number(event.target.value))} data-testid="brush-size" />
+          </label>
+        )}
+        <button type="button" className={styles.undo} onClick={undo} disabled={!pencil.canUndo && !changed} data-testid="brush-undo">
+          <Icons.Undo /> Undo
+        </button>
       </div>
-      <div className={styles.frame}>
-        <div ref={stageRef} className={styles.stage}>
-          <canvas
-            ref={viewRef}
-            className={styles.view}
-            width={Math.round(photo.width * drawn)}
-            height={Math.round(photo.height * drawn)}
-            style={view ?? undefined}
-            onPointerDown={down}
-            onPointerMove={move}
-            onPointerUp={up}
-            onPointerCancel={up}
-            onPointerLeave={moveRing}
-            data-testid="brush-canvas"
-          />
-        </div>
-        <span ref={ringRef} className={styles.ring} style={{ width: size, height: size }} data-mode={mode} />
-        {!brush && <p className={styles.loading}>Opening the photo…</p>}
+      <CutStage
+        ref={stageRef}
+        width={photo.width}
+        height={photo.height}
+        label="The photo you are cutting"
+        ring={drawing ? null : size}
+        cursor={pencil.onLine && line.closed ? 'grab' : PENCIL_CURSOR}
+        loupeLine={pencil.shown}
+        loading={brush ? null : 'Opening the photo…'}
+        onDown={down}
+        onMove={move}
+        onUp={() => drawing && pencil.up()}
+        onCancel={cancel}
+        onHover={drawing ? pencil.hover : undefined}
+      >
+        {(unit) => drawing && <PencilPath points={pencil.shown} closed={line.closed} unit={unit} testId="pencil-line" />}
+      </CutStage>
+      <div className={styles.below}>
+        <p className={styles.hint}>
+          {hint}
+          <span className={styles.touch}> Two fingers zoom and move.</span>
+        </p>
+        {drawing && line.points.length > 2 && (
+          <div className={styles.shape}>
+            {line.closed ? (
+              <>
+                <button type="button" className={dialog.primary} onClick={() => cut('only')} data-testid="cut-only">
+                  Keep only this
+                </button>
+                <button type="button" className={dialog.secondary} onClick={() => cut('remove')} data-testid="cut-remove">
+                  Remove this
+                </button>
+                {(changed || cutout) && (
+                  <button type="button" className={dialog.secondary} onClick={() => cut('restore')} data-testid="cut-restore">
+                    Bring this back
+                  </button>
+                )}
+              </>
+            ) : (
+              <button type="button" className={dialog.secondary} onClick={pencil.close} data-testid="pencil-close">
+                Close the line
+              </button>
+            )}
+          </div>
+        )}
       </div>
-      <p className={styles.hint}>
-        {mode === 'erase' ? 'Paint over what should go.' : 'Paint over the faint parts that should come back.'}
-        <span className={styles.touch}> Use two fingers to zoom and move.</span>
-      </p>
       <div className={dialog.actions}>
         <button type="button" className={dialog.secondary} onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className={dialog.primary} onClick={save} disabled={!canUndo} data-testid="brush-save">
+        <button type="button" className={dialog.primary} onClick={save} disabled={!changed} data-testid="brush-save">
           Save
         </button>
       </div>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Icons } from '../../components/icons'
 import { ColorField } from '../../components/ui/ColorField'
 import { NumberField } from '../../components/ui/NumberField'
 import { Section } from '../../components/ui/Section'
@@ -10,6 +11,7 @@ import type { CutoutProgress } from '../../services/cutout/remove-background'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { EdgeBrushDialog } from './EdgeBrushDialog'
+import { VideoCutDialog } from './VideoCutDialog'
 import styles from './PropertiesPanel.module.css'
 
 /** Removing what is behind someone: found by itself, or by the colour of a screen. */
@@ -52,9 +54,9 @@ export function BackgroundProperties({ layer, onUpdate }: { layer: ImageLayer | 
   }
 
   const photo = layer.type === 'image' ? project.assets.find(({ id }) => id === (layer.original?.assetId ?? layer.assetId)) : undefined
-  const brushButton = (label: string) =>
-    photo && (
-      <button type="button" className={styles.actionButton} style={{ width: '100%', marginBottom: layer.original ? 6 : 0, marginTop: layer.original ? 0 : 6 }} disabled={layer.locked} onClick={() => setBrushing(true)} data-testid="open-brush">
+  const pencilButton = (label: string) => (
+    <button type="button" className={styles.actionButton} style={{ width: '100%', marginBottom: 6 }} disabled={layer.locked} onClick={() => setBrushing(true)} data-testid="open-brush">
+        <Icons.Pencil />
         {label}
       </button>
     )
@@ -77,6 +79,7 @@ export function BackgroundProperties({ layer, onUpdate }: { layer: ImageLayer | 
   return (
     <Section id="background" title="Background">
       {brushing && photo && 'dataUrl' in asset && <EdgeBrushDialog layerId={layer.id} photo={photo} cutout={layer.original ? asset : null} onClose={() => setBrushing(false)} />}
+      {brushing && layer.type === 'video' && !('dataUrl' in asset) && <VideoCutDialog layer={layer} asset={asset} onClose={() => setBrushing(false)} />}
       {progress ? (
         <div className={styles.working} role="status" data-testid="cutout-progress">
           <progress value={progress.done ?? undefined} max={1} aria-label="Background removal progress" />
@@ -89,13 +92,14 @@ export function BackgroundProperties({ layer, onUpdate }: { layer: ImageLayer | 
         </div>
       ) : layer.original ? (
         <>
-          {brushButton('Fix the edges with a brush')}
+          {pencilButton('Fix the cut with the pencil')}
           <button type="button" className={styles.actionButton} style={{ width: '100%' }} onClick={() => useProjectStore.getState().restoreBackground(layer.id)} data-testid="restore-background">
             Bring the background back
           </button>
         </>
       ) : (
         <>
+          {pencilButton('Cut out with the pencil')}
           <button type="button" className={styles.actionButton} style={{ width: '100%' }} disabled={layer.locked} onClick={() => void remove('quick')} data-testid="remove-background">
             Remove background
           </button>
@@ -104,11 +108,10 @@ export function BackgroundProperties({ layer, onUpdate }: { layer: ImageLayer | 
               Keep hats, bags and flowers too
             </button>
           )}
-          {brushButton('Cut out by hand')}
           <p className={styles.hint}>
             {layer.type === 'video'
-              ? 'Finds people, on this device. Expect a few seconds of work for every second of video. First use downloads 7 MB.'
-              : 'The first two find people, on this device. First use downloads 7 MB, or 44 MB for the second, which is slower. For products and other things, cut out by hand.'}
+              ? 'The pencil cuts exactly where you draw and follows the video. Remove background finds people by itself, on this device; first use downloads 7 MB.'
+              : 'The pencil cuts exactly where you draw. The other two find people by themselves, on this device; first use downloads 7 MB, or 44 MB for the slower second one.'}
           </p>
         </>
       )}

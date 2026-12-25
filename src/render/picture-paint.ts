@@ -2,7 +2,7 @@ import type Konva from 'konva'
 import { keyPicture } from './chroma-key'
 import { gradePicture } from './picture-grade'
 import { cropBox } from '../engine/layer-looks'
-import type { ImageLayer, PictureAdjust, VideoLayer } from '../engine/types'
+import type { ImageLayer, PictureAdjust, PictureBlend, VideoLayer } from '../engine/types'
 
 /**
  * Draws a cropped or colour-adjusted picture. It is prepared on a spare canvas
@@ -17,6 +17,39 @@ const MOST_BLUR = 0.06
 
 function filterFor({ brightness, contrast, saturation }: PictureAdjust, blur: number): string {
   return `${blur > 0 ? `blur(${blur}px) ` : ''}brightness(${1 + brightness / 125}) contrast(${1 + contrast / 125}) saturate(${1 + saturation / 100})`
+}
+
+/** Steps of a fade: straight ones show where they begin and end. */
+const STEPS = 12
+
+/** Fades the edges of what is drawn, into nothing or into a colour. `round` follows a circle instead of the box. */
+function fadeEdges(context: CanvasRenderingContext2D, { side, amount, color }: PictureBlend, round: boolean): void {
+  const { width, height } = context.canvas
+  const paint = (gradient: CanvasGradient, from: number, to: number) => {
+    for (let i = 0; i <= STEPS; i += 1) {
+      const t = i / STEPS
+      const seen = t * t * (3 - 2 * t)
+      const alpha = color === null ? seen : 1 - seen
+      const [r, g, b] = [1, 3, 5].map((at) => parseInt((color ?? '#000000').slice(at, at + 2), 16))
+      gradient.addColorStop(from + (to - from) * t, `rgba(${r}, ${g}, ${b}, ${alpha})`)
+    }
+    context.globalCompositeOperation = color === null ? 'destination-in' : 'source-atop'
+    context.fillStyle = gradient
+    context.fillRect(-width, -height, width * 3, height * 3)
+  }
+  if (side === 'around' && round) {
+    context.save()
+    context.translate(width / 2, height / 2)
+    context.scale(width / 2, height / 2)
+    paint(context.createRadialGradient(0, 0, 0, 0, 0, 1), 1, 1 - amount / 100)
+    context.restore()
+    return
+  }
+  const share = (side === 'around' ? 0.5 : 1) * (amount / 100)
+  if (side === 'around' || side === 'left') paint(context.createLinearGradient(0, 0, width, 0), 0, share)
+  if (side === 'around' || side === 'right') paint(context.createLinearGradient(0, 0, width, 0), 1, 1 - share)
+  if (side === 'around' || side === 'top') paint(context.createLinearGradient(0, 0, 0, height), 0, share)
+  if (side === 'around' || side === 'bottom') paint(context.createLinearGradient(0, 0, 0, height), 1, 1 - share)
 }
 
 type Picture = CanvasImageSource & TexImageSource & { width: number; height: number }
@@ -66,6 +99,7 @@ function prepare(source: Picture, layer: ImageLayer | VideoLayer, width: number,
     context.fillStyle = shade
     context.fillRect(0, 0, canvas.width, canvas.height)
   }
+  if (layer.blend && layer.blend.amount > 0) fadeEdges(context, layer.blend, box.radius >= Math.min(box.width, box.height) * 0.45)
   context.globalCompositeOperation = 'source-over'
   return canvas
 }
@@ -83,7 +117,7 @@ const MAX_SIDE = 8192
 
 /** Konva drawing functions for a picture layer; undefined keeps Konva's own, which is faster. */
 export function pictureAttrs(layer: ImageLayer | VideoLayer): Pick<Konva.ShapeConfig, 'sceneFunc' | 'hitFunc'> {
-  if (!layer.crop && !layer.adjust && !layer.key) return { sceneFunc: undefined, hitFunc: undefined }
+  if (!layer.crop && !layer.adjust && !layer.key && !layer.blend?.amount) return { sceneFunc: undefined, hitFunc: undefined }
   return {
     sceneFunc(context, shape) {
       if (shape.hasStroke()) outline(context, shape, layer)

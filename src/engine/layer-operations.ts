@@ -1,6 +1,6 @@
 import { clamp } from '../utils/math'
 import { dissolveSingletons } from './group-operations'
-import { captionBoxHeight, sanitizeAdjust, sanitizeCaptions, sanitizeCaptionStyle, sanitizeCrop, sanitizeGradient, sanitizeKey, sanitizeSpeed } from './layer-looks'
+import { captionBoxHeight, sanitizeAdjust, sanitizeBlend, sanitizeCaptions, sanitizeCaptionStyle, sanitizeCrop, sanitizeGradient, sanitizeKey, sanitizeSpeed } from './layer-looks'
 import { LIMITS } from './types'
 import type { Layer, LayerPatch, LayerShadow, LayerType } from './types'
 
@@ -67,6 +67,7 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
   if (layer.type === 'image' || layer.type === 'video') {
     if (patch.adjust !== undefined) next.adjust = patch.adjust && sanitizeAdjust(patch.adjust)
     if (patch.crop !== undefined) next.crop = patch.crop && sanitizeCrop(patch.crop)
+    if (patch.blend !== undefined) next.blend = patch.blend && sanitizeBlend(patch.blend)
     if (patch.key !== undefined) next.key = patch.key && sanitizeKey(patch.key)
   } else if (patch.gradient !== undefined) next.gradient = patch.gradient && sanitizeGradient(patch.gradient)
   if (patch.inFrame !== undefined || patch.outFrame !== undefined) {
