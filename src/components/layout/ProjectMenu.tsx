@@ -5,6 +5,7 @@ import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { canInstallDesktopApp, getDesktop, WINDOWS_INSTALLER } from '../../services/desktop'
 import { installApp, useInstallWay } from '../../services/install-app'
+import { isPhone } from '../../utils/download'
 import { Icons } from '../icons'
 import { IconButton } from '../ui/IconButton'
 import { ThemeSwitch } from '../ui/ThemeSwitch'
@@ -98,7 +99,7 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
             <Icons.Resize /> Make other sizes…
           </button>
           <div className={styles.menuSeparator} />
-          <div className={styles.menuSection}>Recent projects</div>
+          <div className={styles.menuSection}>{isPhone() ? 'Projects on this phone' : 'Recent projects'}</div>
           {projects.length === 0 && <div className={styles.menuEmpty}>No saved projects</div>}
           {projects.slice(0, 8).map((project) => (
             <div key={project.id} className={styles.menuRow}>
@@ -122,10 +123,10 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
           ))}
           <div className={styles.menuSeparator} />
           <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onImport)} data-testid="import-project">
-            <Icons.Upload /> {getDesktop() ? 'Open project file…' : 'Import project file…'}
+            <Icons.Upload /> {getDesktop() ? 'Open project file…' : isPhone() ? 'Open a project file' : 'Import project file…'}
           </button>
           <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onExport)} data-testid="export-project">
-            <Icons.SaveFile /> {getDesktop() ? 'Save project file as…' : 'Export project file'}
+            <Icons.SaveFile /> {getDesktop() ? 'Save project file as…' : isPhone() ? 'Save project file to phone' : 'Export project file'}
           </button>
           {installable && (
             <>

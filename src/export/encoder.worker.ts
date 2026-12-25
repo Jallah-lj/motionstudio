@@ -19,6 +19,8 @@ interface Encoder {
 }
 
 let encoder: Encoder | null = null
+/** Why the encoder stopped, so later messages report the cause and not just that it is gone. */
+let failure: string | null = null
 
 function post(message: EncoderResponse) {
   self.postMessage(message)
@@ -62,6 +64,66 @@ async function findVideoCodec(width: number, height: number): Promise<VideoCodec
 
 const AUDIO_BITRATE = 192_000
 
+/** Some phones never answer when their encoder can't start. */
+const TRIAL_MS = 8000
+const ACCELERATION = ['no-preference', 'prefer-software', 'prefer-hardware'] as const
+
+async function works(trial: () => Promise<void>): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('No answer from the encoder.')), TRIAL_MS)
+    })
+    await Promise.race([trial(), late])
+    return true
+  } catch (error) {
+    failure = error instanceof Error ? error.message : String(error)
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Browsers may promise a format and then fail to encode it, so a few real frames are encoded first. */
+async function findWorkingVideo(canvas: OffscreenCanvas, fps: number) {
+  const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, canEncodeVideo, QUALITY_HIGH } = await import('mediabunny')
+  const { width, height } = canvas
+  for (const codec of VIDEO_CODECS) {
+    for (const hardwareAcceleration of ACCELERATION) {
+      if (!(await canEncodeVideo(codec, { width, height, bitrate: QUALITY_HIGH, hardwareAcceleration }))) continue
+      const ok = await works(async () => {
+        const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() })
+        const source = new CanvasSource(canvas, { codec, bitrate: QUALITY_HIGH, hardwareAcceleration })
+        output.addVideoTrack(source, { frameRate: fps })
+        await output.start()
+        for (let index = 0; index < 3; index += 1) await source.add(index / fps, 1 / fps)
+        await output.finalize()
+      })
+      if (ok) return { codec, hardwareAcceleration }
+    }
+  }
+  return null
+}
+
+async function findWorkingAudio({ channelCount, sampleRate }: AudioFormat) {
+  const { Output, Mp4OutputFormat, BufferTarget, AudioSample, AudioSampleSource, canEncodeAudio } = await import('mediabunny')
+  for (const codec of ['aac', 'opus'] as const) {
+    if (!(await canEncodeAudio(codec, { numberOfChannels: channelCount, sampleRate, bitrate: AUDIO_BITRATE }))) continue
+    const ok = await works(async () => {
+      const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() })
+      const source = new AudioSampleSource({ codec, bitrate: AUDIO_BITRATE })
+      output.addAudioTrack(source)
+      await output.start()
+      const sample = new AudioSample({ data: new Float32Array((sampleRate / 2) * channelCount), format: 'f32-planar', numberOfChannels: channelCount, sampleRate, timestamp: 0 })
+      await source.add(sample)
+      sample.close()
+      await output.finalize()
+    })
+    if (ok) return codec
+  }
+  return null
+}
+
 /** Up to this length the file is finished in memory, which lets players start before all of it is downloaded. */
 const IN_MEMORY_SECONDS = 180
 
@@ -96,26 +158,26 @@ class BlobCollector {
 }
 
 async function createMp4Encoder(width: number, height: number, fps: number, frames: number, audio: AudioFormat | null): Promise<Encoder> {
-  const { Output, Mp4OutputFormat, BufferTarget, StreamTarget, CanvasSource, QUALITY_HIGH, AudioSample, AudioSampleSource, canEncodeAudio } = await import('mediabunny')
-  const codec = await findVideoCodec(width, height)
-  if (!codec) throw new Error(`This computer cannot encode ${width} × ${height} video. Choose a smaller size, or try Chrome or Edge.`)
+  const { Output, Mp4OutputFormat, BufferTarget, StreamTarget, CanvasSource, QUALITY_HIGH, AudioSample, AudioSampleSource } = await import('mediabunny')
   const canvas = new OffscreenCanvas(width, height)
+  if (!canvas.getContext('2d', { willReadFrequently: true })) throw new Error('2D canvas is not available in this browser.')
+  const video = await findWorkingVideo(canvas, fps)
+  if (!video) throw new Error(`This device could not make a ${width} × ${height} video${failure ? ` (${failure})` : ''}.`)
+  const { codec, hardwareAcceleration } = video
+  const audioCodec = audio && (await findWorkingAudio(audio))
+  failure = null
   const buffer = frames / fps <= IN_MEMORY_SECONDS ? new BufferTarget() : null
   const collector = new BlobCollector()
   const output = new Output({
     format: new Mp4OutputFormat({ fastStart: buffer ? 'in-memory' : false }),
     target: buffer ?? new StreamTarget(new WritableStream({ write: ({ data, position }: { data: Uint8Array; position: number }) => collector.write(data, position) }), { chunked: true }),
   })
-  const source = new CanvasSource(canvas, { codec, bitrate: QUALITY_HIGH, keyFrameInterval: 2 })
+  const source = new CanvasSource(canvas, { codec, bitrate: QUALITY_HIGH, keyFrameInterval: 2, hardwareAcceleration })
   output.addVideoTrack(source, { frameRate: fps })
   let audioSource: InstanceType<typeof AudioSampleSource> | null = null
-  if (audio) {
-    const options = { numberOfChannels: audio.channelCount, sampleRate: audio.sampleRate, bitrate: AUDIO_BITRATE }
-    const audioCodec = (await canEncodeAudio('aac', options)) ? 'aac' : (await canEncodeAudio('opus', options)) ? 'opus' : null
-    if (audioCodec) {
-      audioSource = new AudioSampleSource({ codec: audioCodec, bitrate: AUDIO_BITRATE })
-      output.addAudioTrack(audioSource)
-    }
+  if (audioCodec) {
+    audioSource = new AudioSampleSource({ codec: audioCodec, bitrate: AUDIO_BITRATE })
+    output.addAudioTrack(audioSource)
   }
   await output.start()
 
@@ -154,6 +216,8 @@ async function createMp4Encoder(width: number, height: number, fps: number, fram
   }
 }
 
+const stopped = () => new Error(failure ?? 'The video encoder stopped.')
+
 self.onmessage = async (event: MessageEvent<EncoderRequest>) => {
   const message = event.data
   try {
@@ -166,21 +230,22 @@ self.onmessage = async (event: MessageEvent<EncoderRequest>) => {
           : await createMp4Encoder(message.width, message.height, message.fps, message.frames, message.audio)
       post({ type: 'ready', codec: encoder.codec, hasAudio: encoder.hasAudio })
     } else if (message.type === 'audio') {
-      if (!encoder) throw new Error('Encoder not started.')
+      if (!encoder) throw stopped()
       await encoder.addAudio(message.channels)
       post({ type: 'audio-done' })
     } else if (message.type === 'frame') {
-      if (!encoder) throw new Error('Encoder not started.')
+      if (!encoder) throw stopped()
       await encoder.add(message.bitmap, message.index)
       post({ type: 'frame-done', index: message.index })
     } else if (message.type === 'finish') {
-      if (!encoder) throw new Error('Encoder not started.')
+      if (!encoder) throw stopped()
       const file = await encoder.finish()
       encoder = null
       post({ type: 'done', file })
     }
   } catch (error) {
     encoder = null
-    post({ type: 'error', message: error instanceof Error ? error.message : 'Encoding failed.' })
+    failure = error instanceof Error && error.message ? error.message : 'Encoding failed.'
+    post({ type: 'error', message: failure })
   }
 }

@@ -7,6 +7,7 @@ import type { Project } from '../../engine/types'
 import { listProjects, openProject, startNewProject } from '../../services/project-session'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
+import { isPhone } from '../../utils/download'
 import { Icons } from '../icons'
 import { Modal } from '../ui/Modal'
 import { InstallOffer } from './InstallDialog'
@@ -14,9 +15,10 @@ import { TemplatePreview } from './TemplatePreview'
 import { canInstallDesktopApp, WINDOWS_INSTALLER } from '../../services/desktop'
 import styles from './WelcomeDialog.module.css'
 
-const RECENT_LIMIT = 5
+/** More are behind a button, so the templates stay close. */
+const RECENT_LIMIT = 3
 
-/** Start screen: blank canvases, templates and recent projects. */
+/** Start screen: unfinished projects, blank canvases and templates. */
 export function WelcomeDialog() {
   // Steps aside for the install steps and is there again when they close.
   const open = useEditorStore((state) => state.welcomeOpen && state.projectDialog !== 'install')
@@ -28,6 +30,10 @@ function Welcome() {
   const setProjectDialog = useEditorStore((state) => state.setProjectDialog)
   const currentId = useProjectStore((state) => state.project.id)
   const [recent, setRecent] = useState<SummaryWithLocation[]>([])
+  const [showAll, setShowAll] = useState(false)
+  // A project nobody has touched yet is nothing to continue.
+  const started = useProjectStore((state) => state.project.scenes.some((scene) => scene.layers.length > 0))
+  const shown = recent.filter((item) => item.id !== currentId || started)
   const [playingId, setPlayingId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -35,7 +41,7 @@ function Welcome() {
     let active = true
     listProjects()
       .then((items) => {
-        if (active) setRecent(items.filter((item) => item.id !== currentId).slice(0, RECENT_LIMIT))
+        if (active) setRecent(items)
       })
       .catch(() => undefined)
     return () => {
@@ -81,6 +87,30 @@ function Welcome() {
 
   return (
     <Modal title="Start something new" onClose={() => setOpen(false)} testId="welcome-dialog" size="wide" locked={busy}>
+      {shown.length > 0 && (
+        <section className={styles.continue}>
+          <h3 className={styles.heading}>Continue a project</h3>
+          <p>{shown.some(({ location }) => location === 'cloud') ? 'Saved on this device or in your account.' : isPhone() ? 'Saved on this phone. Tap one to carry on.' : 'Saved on this device.'}</p>
+          <ul className={styles.recent}>
+            {(showAll ? shown : shown.slice(0, RECENT_LIMIT)).map((project) => (
+              <li key={project.id}>
+                <button type="button" disabled={busy} onClick={() => void run(async () => project.id === currentId || openProject(project.id))} data-testid="recent-project">
+                  <Icons.Projects />
+                  <span className={styles.recentName}>{project.name}</span>
+                  {project.id === currentId && <small>Open now</small>}
+                  {project.location !== 'local' && <Icons.Cloud />}
+                  <time dateTime={project.updatedAt}>{new Date(project.updatedAt).toLocaleDateString()}</time>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {!showAll && shown.length > RECENT_LIMIT && (
+            <button type="button" className={styles.showAll} onClick={() => setShowAll(true)} data-testid="recent-show-all">
+              Show all {shown.length}
+            </button>
+          )}
+        </section>
+      )}
       <button
         type="button"
         className={styles.autoEdit}
@@ -126,23 +156,6 @@ function Welcome() {
       <div className={`${styles.templates} ${styles.upright}`}>{TEMPLATES.filter(({ photos }) => photos).map(card)}</div>
       <h3 className={styles.heading}>Titles and loops</h3>
       <div className={styles.templates}>{TEMPLATES.filter(({ photos }) => !photos).map(card)}</div>
-
-      {recent.length > 0 && (
-        <>
-          <h3 className={styles.heading}>Recent projects</h3>
-          <ul className={styles.recent}>
-            {recent.map((project) => (
-              <li key={project.id}>
-                <button type="button" disabled={busy} onClick={() => void run(() => openProject(project.id))} data-testid="recent-project">
-                  <span className={styles.recentName}>{project.name}</span>
-                  {project.location !== 'local' && <Icons.Cloud />}
-                  <time dateTime={project.updatedAt}>{new Date(project.updatedAt).toLocaleDateString()}</time>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
 
       {canInstallDesktopApp() && (
         <aside className={styles.download}>

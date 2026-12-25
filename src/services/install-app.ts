@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { useEditorStore } from '../stores/editor-store'
+import { isPhone } from '../utils/download'
 import { canInstallDesktopApp, getDesktop } from './desktop'
 
 /** Chrome's own install question. Not part of the DOM types because only some browsers have it. */
@@ -58,6 +59,8 @@ export async function installApp(): Promise<void> {
 /** Call once at startup: the browser announces only once, early, that it can install the app. */
 export function startInstallSupport(): void {
   if (getDesktop() || !import.meta.env.PROD) return
+  // Asks the phone not to clear saved projects when it runs low on space.
+  if (isPhone()) void navigator.storage?.persist?.().catch(() => undefined)
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault()
     setQuestion(event as InstallPromptEvent)

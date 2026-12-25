@@ -62,6 +62,11 @@ export function createAutosave(repository: ProjectRepository, delayMs = DEFAULT_
   const handlePageHide = () => {
     if (hasUnsaved()) repository.saveOnExit?.(useProjectStore.getState().project)
   }
+  // Phones often close an app in the background without any other warning.
+  const handleHidden = () => {
+    if (document.visibilityState === 'hidden' && hasUnsaved()) void save()
+  }
+  document.addEventListener('visibilitychange', handleHidden)
   window.addEventListener('beforeunload', handleBeforeUnload)
   window.addEventListener('pagehide', handlePageHide)
 
@@ -69,6 +74,7 @@ export function createAutosave(repository: ProjectRepository, delayMs = DEFAULT_
     flush: (force) => save(force),
     dispose: () => {
       unsubscribe()
+      document.removeEventListener('visibilitychange', handleHidden)
       window.removeEventListener('beforeunload', handleBeforeUnload)
       window.removeEventListener('pagehide', handlePageHide)
       if (timer) clearTimeout(timer)

@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CODEC_LABELS, GIF_FPS_OPTIONS, outputFrameCount, SCALE_OPTIONS, VIDEO_SIZES } from '../../export/export-types'
 import type { VideoCodecName, VideoFormat } from '../../export/export-types'
 import { projectToLottie } from '../../export/lottie-export'
-import { effectiveScale, ExportCancelledError, exportVideo, outputSize, probeVideoCodec } from '../../export/video-export'
+import { effectiveScale, ExportCancelledError, exportVideo, outputSize, probeVideoCodec, updateHint } from '../../export/video-export'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
-import { downloadBlob } from '../../utils/download'
+import { downloadBlob, saveFile, savesByShareSheet } from '../../utils/download'
 import { toSafeFilename } from '../../utils/format'
 import { Modal } from '../ui/Modal'
 import { musicCredits } from '../../engine/credits'
@@ -24,7 +24,7 @@ const FORMATS: { id: Format; label: string; hint: string }[] = [
   { id: 'lottie', label: 'Lottie', hint: 'JSON for apps & web' },
 ]
 
-type Status = { kind: 'idle' } | { kind: 'running'; done: number; total: number } | { kind: 'error'; message: string }
+type Status = { kind: 'idle' } | { kind: 'running'; done: number; total: number } | { kind: 'ready'; file: File } | { kind: 'error'; message: string }
 
 export function ExportDialog({ onClose }: { onClose: () => void }) {
   const project = useProjectStore((state) => state.project)
@@ -81,7 +81,14 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     setStatus({ kind: 'running', done: 0, total: frames })
     try {
       const { blob, warnings: notes } = await exportVideo(project, sceneIndex, { format, fps, scale }, (progress) => setStatus({ kind: 'running', ...progress }), controller.signal)
-      downloadBlob(blob, toSafeFilename(project.name, format))
+      const file = new File([blob], toSafeFilename(project.name, format), { type: blob.type })
+      if (savesByShareSheet(file)) {
+        // The phone's save screen only opens from a tap, so this waits for one.
+        setWarnings(notes)
+        setStatus({ kind: 'ready', file })
+        return
+      }
+      downloadBlob(blob, file.name)
       notify('success', `${format.toUpperCase()} exported (${(blob.size / 1024 / 1024).toFixed(1)} MB).`)
       setStatus({ kind: 'idle' })
       if (notes.length === 0) onClose()
@@ -106,6 +113,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             className={styles.format}
             onClick={() => {
               setFormat(option.id)
+              setStatus({ kind: 'idle' })
               if (option.id !== 'mp4' && scale > 1) setScale(1)
             }}
             disabled={running}
@@ -122,7 +130,10 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         <>
           <label className={styles.row}>
             Size
-            <select className={styles.select} value={scale} onChange={(event) => setScale(Number(event.target.value))} disabled={running} data-testid="export-scale">
+            <select className={styles.select} value={scale} onChange={(event) => {
+                setScale(Number(event.target.value))
+                setStatus({ kind: 'idle' })
+              }} disabled={running} data-testid="export-scale">
               {SCALE_OPTIONS.map((option) => (
                 <option key={option} value={option}>
                   {Math.round(option * 100)}% · {Math.round((project.width * option) / 2) * 2} × {Math.round((project.height * option) / 2) * 2}
@@ -158,7 +169,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           </p>
           {codec === null && (
             <div className={styles.error} role="alert" data-testid="export-unsupported">
-              This computer cannot encode video at {outWidth} × {outHeight}. Choose a smaller size, or try Chrome or Edge.
+              This device cannot make a video at {outWidth} × {outHeight}. Choose a smaller size. {updateHint()}
             </div>
           )}
           {codec && codec !== 'avc' && (
@@ -196,9 +207,14 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           </div>
         </>
       )}
+      {status.kind === 'ready' && (
+        <p className={styles.lead} role="status" data-testid="export-ready">
+          Your {format.toUpperCase()} is ready ({(status.file.size / 1024 / 1024).toFixed(1)} MB). Tap <b>Save to phone</b>, then choose {format === 'mp4' ? 'Save Video for Photos, or ' : ''}Save to Files.
+        </p>
+      )}
       {status.kind === 'error' && (
         <div className={styles.error} role="alert" data-testid="export-error">
-          {status.message}
+          {status.message} Your project is safe. Keep MotionStudio open and the screen on while exporting, or choose a smaller size.
         </div>
       )}
 
@@ -219,9 +235,15 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             <button type="button" className={styles.secondary} onClick={onClose}>
               Close
             </button>
-            <button type="button" className={styles.primary} onClick={() => void start()} disabled={codec === null} data-testid="export-start">
-              Export {FORMATS.find((option) => option.id === format)?.label}
-            </button>
+            {status.kind === 'ready' ? (
+              <button type="button" className={styles.primary} onClick={() => void saveFile(status.file).then((saved) => saved && onClose())} data-testid="export-save">
+                Save to phone
+              </button>
+            ) : (
+              <button type="button" className={styles.primary} onClick={() => void start()} disabled={codec === null} data-testid="export-start">
+                Export {FORMATS.find((option) => option.id === format)?.label}
+              </button>
+            )}
           </>
         )}
       </div>

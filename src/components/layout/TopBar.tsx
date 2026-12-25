@@ -5,6 +5,7 @@ import { IconButton } from '../ui/IconButton'
 import { getDesktop } from '../../services/desktop'
 import { openProjectFile, saveProject, saveProjectAs } from '../../services/project-files'
 import { useDesktopUpdate } from '../../hooks/useDesktopUpdate'
+import { isApplePhone } from '../../utils/download'
 import { importProjectFile } from '../../services/project-session'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectCanRedo, selectCanUndo, useProjectStore } from '../../stores/project-store'
@@ -66,7 +67,7 @@ export function TopBar() {
 
   return (
     <header className={styles.topBar}>
-      <button type="button" className={styles.brand} onClick={() => setWelcomeOpen(true)} title="Start screen: templates and recent projects">
+      <button type="button" className={styles.brand} onClick={() => setWelcomeOpen(true)} aria-label="Start screen" title="Start screen: your projects and templates">
         <span className={styles.logo} aria-hidden="true">
           <Logo size={26} />
         </span>
@@ -138,7 +139,8 @@ export function TopBar() {
         <input
           ref={fileInputRef}
           type="file"
-          accept=".json,.motionstudio,application/json"
+          // iPhones grey out files with an ending they don't know, so there the file is checked after choosing.
+          accept={isApplePhone() ? undefined : '.json,.motionstudio,application/json'}
           hidden
           onChange={(event) => void handleImport(event)}
           data-testid="import-input"

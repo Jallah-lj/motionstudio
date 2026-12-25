@@ -5,7 +5,7 @@ import { useProjectStore } from '../stores/project-store'
 import { useSelectionStore } from '../stores/selection-store'
 import { useCanvasStore } from '../stores/canvas-store'
 import { createId } from '../utils/id'
-import { downloadBlob } from '../utils/download'
+import { saveFile } from '../utils/download'
 import { toSafeFilename } from '../utils/format'
 import { CloudError } from './cloud/cloud-backend'
 import { needsContainer, packProject, unpackProject } from './project-container'
@@ -200,8 +200,9 @@ export async function importProjectData(data: Blob, linkedId: string | null = nu
   return { ok: true, projectId: id, newerThanFile: false }
 }
 
-/** Downloads the current project as a file, videos included. */
+/** Saves the current project as a file, videos included. */
 export function exportCurrentProject(): void {
   const { project } = useProjectStore.getState()
-  downloadBlob(packProject(project), toSafeFilename(project.name, needsContainer(project) ? 'motionstudio' : 'motionstudio.json'))
+  const data = packProject(project)
+  void saveFile(new File([data], toSafeFilename(project.name, needsContainer(project) ? 'motionstudio' : 'motionstudio.json'), { type: data.type }))
 }

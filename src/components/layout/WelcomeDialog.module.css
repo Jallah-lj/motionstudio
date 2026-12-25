@@ -219,3 +219,35 @@
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+.continue {
+  margin-bottom: 18px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.continue .heading {
+  margin: 0 0 2px;
+}
+
+.continue p {
+  margin: 0 0 8px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.continue .recent button {
+  height: 44px;
+}
+
+.continue .recent small {
+  color: var(--color-gold);
+}
+
+.showAll {
+  width: 100%;
+  height: 40px;
+  color: var(--color-gold);
+  font-weight: 500;
+}
