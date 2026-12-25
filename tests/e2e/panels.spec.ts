@@ -90,3 +90,14 @@ test('on a phone the timeline can be resized and the sheet keeps the full width'
   expect((await panel(page, HANDLES.height)).height).toBeCloseTo(height + 90, 0)
   await expect(page.getByTestId(HANDLES.width)).toBeHidden()
 })
+
+test('tools keep their names on a laptop with enlarged text', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 624 })
+  for (const [id, name] of [
+    ['tool-rectangle', 'Rectangle'],
+    ['tool-image', 'Photos'],
+    ['tool-library-decor', 'Effects'],
+    ['tool-library', 'Library'],
+  ])
+    await expect(page.getByTestId(id).getByText(name, { exact: true })).toBeInViewport({ ratio: 1 })
+})

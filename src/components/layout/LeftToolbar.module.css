@@ -66,8 +66,24 @@
   }
 }
 
-/* Little room: the icons alone, their names in the tooltips. */
-@media (max-width: 1100px), (max-height: 760px) {
+/* Laptops with enlarged text and smaller windows: closer together, but still with their names. */
+@media (max-height: 760px) {
+  .toolbar {
+    padding: 6px;
+  }
+  .tool {
+    gap: 2px;
+    height: 44px;
+    font-size: 11px;
+  }
+  .tool svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* Very little room: the icons alone, their names in the tooltips. */
+@media (max-width: 1100px), (max-height: 560px) {
   .toolbar {
     padding: 6px;
   }
