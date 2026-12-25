@@ -14,6 +14,10 @@ interface MotionPreviewProps {
   stillFrame: number
   /** Drawn in the theme's colours instead of the layers' own. */
   themed?: boolean
+  /** On a night sky, for light things such as snow. */
+  dark?: boolean
+  /** Grows to the width of what it is in. */
+  fill?: boolean
 }
 
 function styleAt(layer: Layer, frame: number): Keyframe {
@@ -31,8 +35,19 @@ function styleAt(layer: Layer, frame: number): Keyframe {
  * Plays the engine's own keyframes in miniature while the pointer or focus is
  * on the surrounding button, so a preview always matches what the button adds.
  */
-export function MotionPreview({ layers, width, height, fps, durationFrames, stillFrame, themed }: MotionPreviewProps) {
+export function MotionPreview({ layers, width, height, fps, durationFrames, stillFrame, themed, dark, fill }: MotionPreviewProps) {
   const stageRef = useRef<HTMLSpanElement>(null)
+
+  useEffect(() => {
+    const stage = stageRef.current
+    const box = stage?.parentElement
+    if (!fill || !stage || !box || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      stage.style.transform = `scale(${box.clientWidth / width})`
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [fill, width])
 
   useEffect(() => {
     const stage = stageRef.current
@@ -65,8 +80,8 @@ export function MotionPreview({ layers, width, height, fps, durationFrames, stil
     }
   }, [layers, fps, durationFrames])
 
-  return (
-    <span ref={stageRef} className={styles.stage} style={{ width, height }} aria-hidden="true">
+  const stage = (
+    <span ref={stageRef} className={styles.stage} data-dark={dark || undefined} style={{ width, height }} aria-hidden="true">
       {layers.map((layer) => (
         <span
           key={layer.id}
@@ -83,5 +98,12 @@ export function MotionPreview({ layers, width, height, fps, durationFrames, stil
         </span>
       ))}
     </span>
+  )
+  return fill ? (
+    <span className={styles.fill} style={{ aspectRatio: `${width} / ${height}` }}>
+      {stage}
+    </span>
+  ) : (
+    stage
   )
 }

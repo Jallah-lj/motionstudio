@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { createObject, openEditor, readStored, setField } from './helpers'
+import { createObject, goToFrame, openEditor, readStored, setField } from './helpers'
 
 /** A short animated scene: a rectangle moving right over 10 frames. */
 async function buildAnimation(page: Page): Promise<void> {
@@ -9,9 +9,7 @@ async function buildAnimation(page: Page): Promise<void> {
   await setField(page, 'scene-duration', '10')
   await createObject(page, 'rectangle', 300, 300)
   await page.getByTestId('prop-x-keyframe').click()
-  const ruler = page.getByTestId('timeline-ruler')
-  const box = (await ruler.boundingBox())!
-  await page.mouse.click(box.x + 9 * 8 + 4, box.y + box.height / 2)
+  await goToFrame(page, 9)
   await setField(page, 'prop-x', '900')
   await page.getByTestId('export-open').click()
 }

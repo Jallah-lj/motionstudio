@@ -17,6 +17,23 @@ export interface VideoFrameFeed {
   close(): void
 }
 
+/** A picture between two others: `share` 0 is the first, 1 the second. */
+function mix(canvas: HTMLCanvasElement, first: WrappedCanvas, second: WrappedCanvas, share: number): CanvasImageSource {
+  const amount = Math.min(1, Math.max(0, share))
+  const context = canvas.getContext('2d')
+  if (!context || amount < 0.02) return first.canvas
+  // Setting the size also clears it.
+  canvas.width = first.canvas.width
+  canvas.height = first.canvas.height
+  context.globalAlpha = 1 - amount
+  context.drawImage(first.canvas, 0, 0)
+  // Adding the two gives the exact mixture, also where the video is see-through.
+  context.globalCompositeOperation = 'lighter'
+  context.globalAlpha = amount
+  context.drawImage(second.canvas, 0, 0)
+  return canvas
+}
+
 /**
  * Exact video pictures for export. All timestamps are known up front and only
  * move forward, so each video is decoded once, straight through.
@@ -25,7 +42,10 @@ export async function openVideoFrames(project: Project, scene: Scene, frames: re
   const pictures: VideoPictures = new Map()
   const failed: string[] = []
   const inputs: Input[] = []
-  const readers = new Map<VideoLayer, AsyncGenerator<WrappedCanvas | null, void, unknown>>()
+  type Reader = AsyncGenerator<WrappedCanvas | null, void, unknown>
+  const readers = new Map<VideoLayer, Reader>()
+  /** The picture after the current one, for smooth slow motion. */
+  const following = new Map<VideoLayer, { reader: Reader; times: number[]; done: number; mixed: HTMLCanvasElement }>()
   const layers = scene.layers.filter((layer): layer is VideoLayer => layer.type === 'video' && layer.visible)
   if (layers.length > 0) {
     const { ALL_FORMATS, BlobSource, CanvasSink, Input } = await import('mediabunny')
@@ -47,7 +67,13 @@ export async function openVideoFrames(project: Project, scene: Scene, frames: re
         // Clips with a removed background are WebM, the only format here that can be see-through.
         // Half a frame in, so rounding never picks the picture before.
         const halfFrame = 0.5 / project.fps
-        readers.set(layer, new CanvasSink(track, { poolSize: 3, alpha: asset.mimeType === 'video/webm' }).canvasesAtTimestamps(times.map((time) => first + time + halfFrame)))
+        const wanted = times.map((time) => first + time + halfFrame)
+        const read = (at: number[]) => new CanvasSink(track, { poolSize: 3, alpha: asset.mimeType === 'video/webm' }).canvasesAtTimestamps(at)
+        readers.set(layer, read(wanted))
+        if (layer.speed < 1 && layer.smooth) {
+          const { averagePacketRate } = await track.computePacketStats(60)
+          if (averagePacketRate > 0) following.set(layer, { reader: read(wanted.map((time) => time + 1 / averagePacketRate)), times: wanted, done: 0, mixed: document.createElement('canvas') })
+        }
       } catch {
         failed.push(layer.name)
       }
@@ -60,13 +86,17 @@ export async function openVideoFrames(project: Project, scene: Scene, frames: re
       await Promise.all(
         [...readers].map(async ([layer, reader]) => {
           if (!isOnScreen(layer, frames[index])) return
-          const { value } = await reader.next()
-          if (value) pictures.set(layer.id, value.canvas)
+          const next = following.get(layer)
+          const [{ value }, after] = await Promise.all([reader.next(), next?.reader.next()])
+          if (!value) return
+          const later = after?.value
+          const time = next ? next.times[next.done++] : 0
+          pictures.set(layer.id, next && later && later.timestamp > value.timestamp ? mix(next.mixed, value, later, (time - value.timestamp) / (later.timestamp - value.timestamp)) : value.canvas)
         }),
       )
     },
     close() {
-      for (const reader of readers.values()) void reader.return()
+      for (const reader of [...readers.values(), ...[...following.values()].map((next) => next.reader)]) void reader.return()
       for (const input of inputs) input.dispose()
     },
   }

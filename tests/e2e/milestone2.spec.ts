@@ -1,15 +1,12 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { createObject, dragCanvas, numberValue, openEditor, setField } from './helpers'
+import { createObject, dragCanvas, frameWidth, goToFrame, numberValue, openEditor, setField } from './helpers'
 
 const summaryKeys = (page: Page) => page.locator('[data-testid=keyframe][data-property=summary]')
 
-async function goToFrame(page: Page, frame: number): Promise<void> {
-  const ruler = page.getByTestId('timeline-ruler')
-  const box = await ruler.boundingBox()
-  if (!box) throw new Error('ruler missing')
-  await page.mouse.click(box.x + frame * 8 + 4, box.y + box.height / 2)
-  await expect(ruler).toHaveAttribute('aria-valuenow', String(frame))
+async function seek(page: Page, frame: number): Promise<void> {
+  await goToFrame(page, frame)
+  await expect(page.getByTestId('timeline-ruler')).toHaveAttribute('aria-valuenow', String(frame))
 }
 
 /** Builds a 200x100 PNG inside the browser so the test needs no binary fixture. */
@@ -36,19 +33,19 @@ test.describe('keyframe animation', () => {
     await expect(page.getByTestId('prop-x-keyframe')).toHaveAttribute('aria-pressed', 'true')
     await expect(summaryKeys(page)).toHaveCount(1)
 
-    await goToFrame(page, 30)
+    await seek(page, 30)
     await expect(page.getByTestId('prop-x-keyframe')).toHaveAttribute('aria-pressed', 'false')
     await setField(page, 'prop-x', String(startX + 300))
     await expect(summaryKeys(page)).toHaveCount(2)
 
-    await goToFrame(page, 15)
+    await seek(page, 15)
     expect(await numberValue(page, 'prop-x')).toBeCloseTo(startX + 150, 0)
 
     // Select the first keyframe and give it a "hold" easing.
     await summaryKeys(page).first().click()
     await expect(page.getByTestId('keyframe-tools')).toContainText('1 keyframe')
     await page.getByTestId('keyframe-easing').selectOption('hold')
-    await goToFrame(page, 15)
+    await seek(page, 15)
     expect(await numberValue(page, 'prop-x')).toBeCloseTo(startX, 0)
 
     // Delete the keyframe at frame 30 with the keyboard.
@@ -61,7 +58,7 @@ test.describe('keyframe animation', () => {
     await openEditor(page)
     await createObject(page, 'circle', 640, 360)
     await page.getByTestId('prop-opacity-keyframe').click()
-    await goToFrame(page, 20)
+    await seek(page, 20)
     await setField(page, 'prop-opacity', '10')
     await page.getByTestId('timeline-expand').click()
     await expect(page.locator('[data-testid=keyframe][data-property=opacity]')).toHaveCount(2)
@@ -69,10 +66,11 @@ test.describe('keyframe animation', () => {
     const key = page.locator('[data-testid=keyframe][data-property=summary][data-frame="20"]')
     const box = await key.boundingBox()
     if (!box) throw new Error('keyframe missing')
+    const width = await frameWidth(page)
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down()
-    await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2, { steps: 5 })
-    await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2, { steps: 5 })
+    await page.mouse.move(box.x + box.width / 2 + 5 * width, box.y + box.height / 2, { steps: 5 })
+    await page.mouse.move(box.x + box.width / 2 + 10 * width, box.y + box.height / 2, { steps: 5 })
     await page.mouse.up()
     await expect(page.locator('[data-testid=keyframe][data-property=summary][data-frame="30"]')).toHaveCount(1)
     await expect(page.getByTestId('timeline-ruler')).toHaveAttribute('aria-valuenow', '30')
@@ -83,7 +81,7 @@ test.describe('keyframe animation', () => {
     await openEditor(page)
     await createObject(page, 'rectangle', 300, 200)
     await page.getByTestId('prop-rotation-keyframe').click()
-    await goToFrame(page, 40)
+    await seek(page, 40)
     await setField(page, 'prop-rotation', '90')
     await expect(page.getByTestId('save-status')).toHaveText('Saved')
     await page.reload()

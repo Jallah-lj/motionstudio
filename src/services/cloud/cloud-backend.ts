@@ -1,4 +1,5 @@
 import type { ProjectSummary } from '../../engine/types'
+import type { ProblemReport } from '../problem-report'
 
 /** A signed-in user, reduced to what the editor needs. */
 export interface CloudUser {
@@ -56,6 +57,9 @@ export interface CloudBackend {
   revokeShare(uid: string, shareId: string): Promise<void>
   /** Loads a shared snapshot. Needs no sign-in: anyone with the link can view. */
   loadShare(shareId: string): Promise<SharedSnapshot | null>
+
+  /** Sends a problem report. Needs no sign-in; nobody can read reports from the app. */
+  sendReport(report: ProblemReport): Promise<void>
 }
 
 export interface ShareInfo {

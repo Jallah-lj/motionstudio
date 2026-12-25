@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CODEC_LABELS, GIF_FPS_OPTIONS, outputFrameCount, SCALE_OPTIONS, VIDEO_SIZES } from '../../export/export-types'
-import type { VideoCodecName, VideoFormat } from '../../export/export-types'
+import { CODEC_LABELS, GIF_FPS_OPTIONS, outputFrameCount, QUALITIES, qualityScale, SCALE_OPTIONS } from '../../export/export-types'
+import type { Quality, VideoCodecName, VideoFormat } from '../../export/export-types'
 import { projectToLottie } from '../../export/lottie-export'
 import { effectiveScale, ExportCancelledError, exportVideo, outputSize, probeVideoCodec, updateHint } from '../../export/video-export'
+import { count } from '../../services/usage-counts'
+import { rememberError } from '../../services/problem-report'
+import { useAuthStore } from '../../stores/auth-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { downloadBlob, saveFile, savesByShareSheet } from '../../utils/download'
@@ -10,30 +13,54 @@ import { toSafeFilename } from '../../utils/format'
 import { Modal } from '../ui/Modal'
 import { musicCredits } from '../../engine/credits'
 import { soundClips } from '../../engine/video-operations'
-import { Icons } from '../icons'
+import { OUTPUT_SIZES, resizeProject } from '../../engine/resize'
+import type { OutputSize, PictureFit } from '../../engine/resize'
 import { MusicCredits } from '../ui/MusicCredits'
 import styles from './Dialogs.module.css'
+import look from './ExportDialog.module.css'
+import { ExportPreview } from './ExportPreview'
 
 type Format = VideoFormat | 'lottie'
 
-const FORMAT_ICONS = { mp4: <Icons.Video />, gif: <Icons.Gif />, lottie: <Icons.Code /> }
+const FORMAT_NAMES: Record<Format, string> = { mp4: 'video', gif: 'GIF', lottie: 'Lottie file' }
 
-const FORMATS: { id: Format; label: string; hint: string }[] = [
-  { id: 'mp4', label: 'MP4', hint: 'Video with sound' },
-  { id: 'gif', label: 'GIF', hint: 'Looping image' },
-  { id: 'lottie', label: 'Lottie', hint: 'JSON for apps & web' },
-]
+/** Where people post, and the shape each place wants. */
+const PLACES: Record<OutputSize['id'], { name: string; hint: string }> = {
+  reel: { name: 'Reel or Status', hint: 'Tall' },
+  wide: { name: 'YouTube', hint: 'Wide' },
+  square: { name: 'Post', hint: 'Square' },
+  portrait: { name: 'Feed post', hint: 'Upright' },
+}
+const PLACE_ORDER: OutputSize['id'][] = ['reel', 'square', 'portrait', 'wide']
+
+const sameShape = (a: { width: number; height: number }, b: { width: number; height: number }) => Math.abs(a.width / a.height - b.width / b.height) < 0.01
+
+/** The shape in a small box, its longer side always as long. */
+const outlineOf = ({ width, height }: { width: number; height: number }) => ({ width: (30 * width) / Math.max(width, height), height: (30 * height) / Math.max(width, height), marginInline: (30 - (30 * width) / Math.max(width, height)) / 2 })
 
 type Status = { kind: 'idle' } | { kind: 'running'; done: number; total: number } | { kind: 'ready'; file: File } | { kind: 'error'; message: string }
 
 export function ExportDialog({ onClose }: { onClose: () => void }) {
-  const project = useProjectStore((state) => state.project)
+  const original = useProjectStore((state) => state.project)
+  const own = OUTPUT_SIZES.find((size) => sameShape(size, original))
+  const [place, setPlace] = useState<OutputSize['id'] | null>(own?.id ?? null)
+  const [fit, setFit] = useState<PictureFit>('fill')
+  // Another shape is made for this file only; the project stays as it is.
+  const project = useMemo(() => {
+    const size = OUTPUT_SIZES.find(({ id }) => id === place)
+    return !size || sameShape(size, original) ? original : { ...resizeProject(original, size, fit), name: original.name }
+  }, [original, place, fit])
   const activeSceneId = useProjectStore((state) => state.activeSceneId)
   const notify = useEditorStore((state) => state.notify)
-  const sceneIndex = Math.max(0, project.scenes.findIndex((scene) => scene.id === activeSceneId))
+  const setProjectDialog = useEditorStore((state) => state.setProjectDialog)
+  const canReport = useAuthStore((state) => state.status !== 'disabled')
+  const sceneIndex = Math.max(0, original.scenes.findIndex((scene) => scene.id === activeSceneId))
   const scene = project.scenes[sceneIndex]
   const [format, setFormat] = useState<Format>('mp4')
-  const [scale, setScale] = useState<number>(1)
+  const [size, setSize] = useState<Quality['id'] | number>('high')
+  const quality = QUALITIES.find(({ id }) => id === size)
+  const scale = quality ? (format === 'gif' ? Math.min(1, qualityScale(project, quality)) : qualityScale(project, quality)) : (size as number)
+  const [startFrame] = useState(() => useEditorStore.getState().currentFrame)
   const [gifFps, setGifFps] = useState<number>(Math.min(20, project.fps))
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [warnings, setWarnings] = useState<string[]>([])
@@ -43,8 +70,10 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const fps = format === 'gif' ? gifFps : project.fps
   const outScale = format === 'lottie' ? 1 : effectiveScale(project, { format, fps, scale })
   const { width: outWidth, height: outHeight } = outputSize(project, outScale)
-  const longest = Math.max(project.width, project.height)
-  const largerSizes = VIDEO_SIZES.filter((size) => size.pixels > longest)
+  const sizes = [
+    ...SCALE_OPTIONS.map((value) => ({ value: value as number, label: `${Math.round(value * 100)}%` })),
+    ...QUALITIES.map((option) => ({ value: qualityScale(project, option), label: option.label as string })).filter(({ value }) => format === 'mp4' && !(SCALE_OPTIONS as readonly number[]).includes(value)),
+  ].sort((a, b) => a.value - b.value)
   const probeKey = `${outWidth}x${outHeight}`
   const [probe, setProbe] = useState<{ key: string; codec: VideoCodecName | null } | null>(null)
   const codec = format === 'mp4' && probe?.key === probeKey ? probe.codec : undefined
@@ -83,6 +112,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     setStatus({ kind: 'running', done: 0, total: frames })
     try {
       const { blob, warnings: notes } = await exportVideo(project, sceneIndex, { format, fps, scale }, (progress) => setStatus({ kind: 'running', ...progress }), controller.signal)
+      count('exports')
       const file = new File([blob], toSafeFilename(project.name, format), { type: blob.type })
       if (savesByShareSheet(file)) {
         // The phone's save screen only opens from a tap, so this waits for one.
@@ -91,71 +121,132 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         return
       }
       downloadBlob(blob, file.name)
-      notify('success', `${format.toUpperCase()} exported (${(blob.size / 1024 / 1024).toFixed(1)} MB).`)
+      notify('success', `${format === 'mp4' ? 'Video' : 'GIF'} exported (${(blob.size / 1024 / 1024).toFixed(1)} MB).`)
       setStatus({ kind: 'idle' })
       if (notes.length === 0) onClose()
       else setWarnings(notes)
     } catch (error) {
       if (error instanceof ExportCancelledError) setStatus({ kind: 'idle' })
-      else setStatus({ kind: 'error', message: error instanceof Error ? error.message : 'Export failed.' })
+      else {
+        rememberError(error)
+        count('exportsFailed')
+        setStatus({ kind: 'error', message: error instanceof Error ? error.message : 'Export failed.' })
+      }
     } finally {
       abortRef.current = null
     }
   }
 
+  const reset = () => setStatus((current) => (current.kind === 'running' ? current : { kind: 'idle' }))
+  const chooseFormat = (next: Format) => {
+    setFormat(next)
+    setSize('high')
+    setWarnings([])
+    reset()
+  }
+  const hasPictures = original.scenes.some(({ layers }) => layers.some(({ type }) => type === 'image' || type === 'video'))
+  const length = `${Number(seconds.toFixed(1))} second${seconds === 1 ? '' : 's'}`
+  const title =
+    status.kind === 'running' ? `Making your ${FORMAT_NAMES[format]}` : status.kind === 'ready' ? 'Now save it.' : status.kind === 'error' ? 'That did not work.' : format === 'mp4' ? 'Your video is ready.' : `Save as a ${FORMAT_NAMES[format]}.`
+
   return (
-    <Modal title="Export animation" onClose={onClose} testId="export-dialog" locked={running}>
-      <div className={styles.formats} role="radiogroup" aria-label="Format">
-        {FORMATS.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            role="radio"
-            aria-checked={format === option.id}
-            className={styles.format}
-            onClick={() => {
-              setFormat(option.id)
-              setStatus({ kind: 'idle' })
-              if (option.id !== 'mp4' && scale > 1) setScale(1)
-            }}
-            disabled={running}
-            data-testid={`export-format-${option.id}`}
-          >
-            {FORMAT_ICONS[option.id]}
-            <strong>{option.label}</strong>
-            <span>{option.hint}</span>
-          </button>
-        ))}
-      </div>
+    <Modal title="Export" onClose={onClose} testId="export-dialog" locked={running} size="stage" bare>
+      <div className={look.layout}>
+      <ExportPreview key={project.id} project={project} scene={scene} startFrame={startFrame} disabled={running} />
+      <div className={look.settings}>
+      <h2 className={look.title}>{title}</h2>
+
+      {format === 'mp4' && (
+        <>
+          <h3 className={look.label} id="export-place">Where is it going?</h3>
+          <div className={look.places} role="radiogroup" aria-labelledby="export-place">
+            {[...(own ? [] : [null]), ...PLACE_ORDER].map((id) => {
+              const target = OUTPUT_SIZES.find((option) => option.id === id)
+              return (
+                <button
+                  key={id ?? 'own'}
+                  type="button"
+                  role="radio"
+                  aria-checked={place === id}
+                  disabled={running}
+                  onClick={() => {
+                    setPlace(id)
+                    if (typeof size === 'number') setSize('high')
+                    reset()
+                  }}
+                  data-testid={`export-place-${id ?? 'own'}`}
+                >
+                  <i style={outlineOf(target ?? original)} aria-hidden="true" />
+                  <span>
+                    <strong>{id ? PLACES[id].name : 'As it is'}</strong>
+                    <small>{id ? PLACES[id].hint : 'Its own shape'}</small>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          {project !== original && hasPictures && (
+            <div className={look.fit}>
+              <Segments
+                label="Photos and videos"
+                disabled={running}
+                value={fit}
+                options={[
+                  { id: 'fill', name: 'Photos fill it' },
+                  { id: 'whole', name: 'Show photos whole' },
+                ]}
+                onChange={(next) => {
+                  setFit(next)
+                  reset()
+                }}
+                testId="export-fit"
+              />
+            </div>
+          )}
+        </>
+      )}
 
       {format !== 'lottie' && (
         <>
-          <label className={styles.row}>
-            Size
-            <select className={styles.select} value={scale} onChange={(event) => {
-                setScale(Number(event.target.value))
-                setStatus({ kind: 'idle' })
-              }} disabled={running} data-testid="export-scale">
-              {SCALE_OPTIONS.map((option) => (
-                <option key={option} value={option}>
-                  {Math.round(option * 100)}% · {Math.round((project.width * option) / 2) * 2} × {Math.round((project.height * option) / 2) * 2}
-                </option>
-              ))}
-              {format === 'mp4' &&
-                largerSizes.map((size) => {
-                  const out = outputSize(project, size.pixels / longest)
-                  return (
-                    <option key={size.label} value={size.pixels / longest}>
-                      {size.label} · {out.width} × {out.height}
-                    </option>
-                  )
-                })}
+          <div className={look.labelRow}>
+            <h3 className={look.label}>{format === 'gif' ? 'Size' : 'Quality'}</h3>
+            <select
+              className={look.exact}
+              aria-label="Exact size"
+              value={scale}
+              onChange={(event) => {
+                setSize(Number(event.target.value))
+                reset()
+              }}
+              disabled={running}
+              data-testid="export-scale"
+            >
+              {sizes.map(({ value, label }) => {
+                const out = outputSize(project, value)
+                return (
+                  <option key={value} value={value}>
+                    {label} · {out.width} × {out.height}
+                  </option>
+                )
+              })}
             </select>
-          </label>
-          {format === 'gif' && (
-            <label className={styles.row}>
+          </div>
+          {format === 'mp4' ? (
+            <Segments
+              label="Quality"
+              disabled={running}
+              value={QUALITIES.find((option) => qualityScale(project, option) === scale)?.id ?? null}
+              options={QUALITIES}
+              onChange={(next) => {
+                setSize(next)
+                reset()
+              }}
+              testId="export-quality"
+            />
+          ) : (
+            <label className={look.labelRow}>
               Frame rate
-              <select className={styles.select} value={gifFps} onChange={(event) => setGifFps(Number(event.target.value))} disabled={running} data-testid="export-fps">
+              <select className={look.exact} value={gifFps} onChange={(event) => setGifFps(Number(event.target.value))} disabled={running} data-testid="export-fps">
                 {GIF_FPS_OPTIONS.map((option) => (
                   <option key={option} value={option}>
                     {option} fps
@@ -164,10 +255,14 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
               </select>
             </label>
           )}
-          <p className={styles.summary} data-testid="export-summary">
-            {outWidth} × {outHeight} px · {fps} fps · {seconds.toFixed(2)} s · {frames} frames
-            {format === 'gif' && outScale < scale ? ' · GIFs are limited to 1280 px' : ''}
-            {codec ? ` · ${CODEC_LABELS[codec]}` : ''}
+          <p className={look.promise}>
+            {length}
+            {format === 'mp4' && soundClips(project, scene).length > 0 ? ' with sound' : ''}. No watermark.
+            <small data-testid="export-summary">
+              {outWidth} × {outHeight} px · {fps} fps · {seconds.toFixed(2)} s · {frames} frames
+              {format === 'gif' && outScale < scale ? ' · GIFs are limited to 1280 px' : ''}
+              {codec ? ` · ${CODEC_LABELS[codec]}` : ''}
+            </small>
           </p>
           {codec === null && (
             <div className={styles.error} role="alert" data-testid="export-unsupported">
@@ -217,6 +312,19 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       {status.kind === 'error' && (
         <div className={styles.error} role="alert" data-testid="export-error">
           {status.message} Your project is safe. Keep MotionStudio open and the screen on while exporting, or choose a smaller size.
+          {canReport && (
+            <button
+              type="button"
+              className={styles.reportLink}
+              onClick={() => {
+                onClose()
+                setProjectDialog('report')
+              }}
+              data-testid="export-report"
+            >
+              Report this problem
+            </button>
+          )}
         </div>
       )}
 
@@ -227,28 +335,48 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         </div>
       )}
 
-      <div className={styles.actions}>
+      <div className={look.actions}>
         {running ? (
-          <button type="button" className={styles.secondary} onClick={() => abortRef.current?.abort()} data-testid="export-cancel">
+          <button type="button" className={look.secondary} onClick={() => abortRef.current?.abort()} data-testid="export-cancel">
             Cancel
           </button>
+        ) : status.kind === 'ready' ? (
+          <button type="button" className={look.primary} onClick={() => void saveFile(status.file).then((saved) => saved && onClose())} data-testid="export-save">
+            Save to phone
+          </button>
         ) : (
-          <>
-            <button type="button" className={styles.secondary} onClick={onClose}>
-              Close
-            </button>
-            {status.kind === 'ready' ? (
-              <button type="button" className={styles.primary} onClick={() => void saveFile(status.file).then((saved) => saved && onClose())} data-testid="export-save">
-                Save to phone
-              </button>
-            ) : (
-              <button type="button" className={styles.primary} onClick={() => void start()} disabled={codec === null} data-testid="export-start">
-                Export {FORMATS.find((option) => option.id === format)?.label}
-              </button>
-            )}
-          </>
+          <button type="button" className={look.primary} onClick={() => void start()} disabled={codec === null} data-testid="export-start">
+            Export {FORMAT_NAMES[format]}
+          </button>
         )}
       </div>
+      {!running && (
+        <p className={look.formats}>
+          Or save as{' '}
+          {(['mp4', 'gif', 'lottie'] as const)
+            .filter((option) => option !== format)
+            .map((option) => (
+              <button key={option} type="button" onClick={() => chooseFormat(option)} data-testid={`export-format-${option}`}>
+                {option === 'mp4' ? 'a video' : `a ${FORMAT_NAMES[option]}`}
+              </button>
+            ))}
+        </p>
+      )}
+      </div>
+      </div>
     </Modal>
+  )
+}
+
+/** A few choices side by side. */
+function Segments<Id extends string>({ label, value, options, disabled, onChange, testId }: { label: string; value: Id | null; options: readonly { id: Id; name: string }[]; disabled: boolean; onChange: (id: Id) => void; testId: string }) {
+  return (
+    <div className={look.segments} role="radiogroup" aria-label={label}>
+      {options.map(({ id, name }) => (
+        <button key={id} type="button" role="radio" aria-checked={value === id} disabled={disabled} onClick={() => onChange(id)} data-testid={`${testId}-${id}`}>
+          {name}
+        </button>
+      ))}
+    </div>
   )
 }

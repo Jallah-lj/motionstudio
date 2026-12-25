@@ -54,3 +54,15 @@ export async function makeThumbnail(asset: VideoAsset, seconds: number, stillWan
   reader.queue = turn.catch(() => undefined)
   await reader.queue
 }
+
+/** A larger picture from near the beginning, or null when the video can't be read. */
+export async function firstPicture(asset: VideoAsset, height: number): Promise<HTMLCanvasElement | OffscreenCanvas | null> {
+  const blob = mediaBlob(asset.id)
+  if (!blob) return null
+  const { ALL_FORMATS, BlobSource, CanvasSink, Input } = await import('mediabunny')
+  const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS })
+  const track = await input.getPrimaryVideoTrack()
+  if (!track || !(await track.canDecode())) return null
+  const picture = await new CanvasSink(track, { height }).getCanvas(Math.min(1, asset.durationSeconds / 2))
+  return picture?.canvas ?? null
+}

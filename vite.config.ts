@@ -31,7 +31,7 @@ function serviceWorker(): Plugin {
     // After the page itself was added to the bundle.
     enforce: 'post',
     generateBundle(_options, bundle) {
-      const files = Object.keys(bundle).filter((name) => name.startsWith('assets/')).map((name) => `/${name}`).sort()
+      const files = Object.keys(bundle).filter((name) => name.startsWith('assets/') && !/-(?:cyrillic|vietnamese|math|symbols|extra)(?:-|$).*\.woff2$/.test(name)).map((name) => `/${name}`).sort()
       // Speech recognition and background removal are large and need a download anyway.
       const fixed = ['/theme.js', '/favicon.svg', '/manifest.webmanifest', '/icons/icon-192.png']
       const essential = [...files.filter((name) => !/\.wasm$|(captions|cutout)\.worker/.test(name)), ...fixed]
@@ -55,6 +55,10 @@ export default defineConfig({
   devtools: {
     // Devtools only run with the dev server, never in production builds.
     apply: 'serve',
+  },
+  define: {
+    // Cloudflare Pages sets the commit; it tells which version a problem report is about.
+    __APP_BUILD__: JSON.stringify(process.env.CF_PAGES_COMMIT_SHA?.slice(0, 7) ?? 'local'),
   },
   plugins: [react(), serviceWorker()],
   resolve: {

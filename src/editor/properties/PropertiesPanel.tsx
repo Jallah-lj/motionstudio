@@ -208,7 +208,7 @@ function LayerProperties({ layer }: { layer: Layer }) {
         {layer.type !== 'video' && layer.type !== 'image' && <GradientProperties layer={layer} onUpdate={update} />}
       </Section>
 
-      {layer.type === 'video' && <SpeedProperties layer={layer} />}
+      {layer.type === 'video' && <SpeedProperties layer={layer} onUpdate={update} />}
       {(layer.type === 'video' || layer.type === 'image') && <BackgroundProperties key={layer.assetId} layer={layer} onUpdate={update} />}
       {(layer.type === 'video' || layer.type === 'image') && <PictureProperties layer={layer} onUpdate={update} />}
 

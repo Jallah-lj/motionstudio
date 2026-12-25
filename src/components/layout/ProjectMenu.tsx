@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SummaryWithLocation } from '../../services/persistence/synced-repository'
 import { listProjects, openProject } from '../../services/project-session'
+import { useAuthStore } from '../../stores/auth-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { canInstallDesktopApp, getDesktop, WINDOWS_INSTALLER } from '../../services/desktop'
@@ -28,6 +29,7 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
   const [projects, setProjects] = useState<SummaryWithLocation[]>([])
   const [deleting, setDeleting] = useState<SummaryWithLocation | null>(null)
   const currentId = useProjectStore((state) => state.project.id)
+  const canReport = useAuthStore((state) => state.status !== 'disabled')
   const setProjectDialog = useEditorStore((state) => state.setProjectDialog)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -142,6 +144,14 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
                 data-testid="menu-install"
               >
                 <Icons.Phone /> Get the app
+              </button>
+            </>
+          )}
+          {canReport && (
+            <>
+              <div className={styles.menuSeparator} />
+              <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(() => setProjectDialog('report'))} data-testid="menu-report">
+                <Icons.Report /> Report a problem…
               </button>
             </>
           )}

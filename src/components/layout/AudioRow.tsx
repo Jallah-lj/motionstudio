@@ -42,7 +42,7 @@ export function AudioRow({ clip, fps, durationFrames, onScrubStart, onScrubMove 
   const width = Math.max(4, shown.duration * fps * scale)
 
   return (
-    <div className={styles.rowContents} data-selected={selected || undefined}>
+    <div className={styles.rowContents} data-kind="audio" data-selected={selected || undefined}>
       <div className={styles.rowLabel}>
         <button
           type="button"
@@ -92,7 +92,7 @@ const Waveform = memo(function Waveform({ buffer, offset, duration }: { buffer: 
     const peaks = waveformPeaks(buffer)
     const first = Math.round(offset * PEAKS_PER_SECOND)
     context.clearRect(0, 0, columns * 2, WAVE_HEIGHT)
-    context.fillStyle = theme === 'light' ? '#6b6b6b' : '#b5b5b5'
+    context.fillStyle = getComputedStyle(context.canvas).color
     for (let column = 0; column < columns; column += 1) {
       let peak = 0
       const from = first + Math.floor((column * count) / columns)

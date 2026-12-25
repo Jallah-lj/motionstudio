@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ZOOM_STEP } from '../../editor/canvas/zoom-step'
+import { useAuthStore } from '../../stores/auth-store'
 import { useCanvasStore } from '../../stores/canvas-store'
 import { useEditorStore } from '../../stores/editor-store'
 import type { ToolId } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { Icons } from '../icons'
 import styles from './PhoneToolbar.module.css'
+import { ShapeGrid } from './ShapeGrid'
 import { clampScale } from './timeline-scale'
 
 type Sheet = 'shapes' | 'more' | null
@@ -36,9 +38,9 @@ export function PhoneToolbar({ onAddMedia }: { onAddMedia: () => void }) {
       <Tool name="Adjust" icon={<Icons.Adjust />} disabled={isPreviewing} onClick={togglePanel} testId="tool-adjust" />
       <Tool name="More" icon={<Icons.More />} disabled={isPreviewing} onClick={() => setSheet('more')} testId="tool-more" />
       {sheet === 'shapes' && (
-        <ToolSheet title="Shapes" onClose={close}>
-          <Tool name="Rectangle" icon={<Icons.Rectangle />} onClick={() => choose('rectangle')} testId="tool-rectangle" />
-          <Tool name="Circle" icon={<Icons.Circle />} onClick={() => choose('circle')} testId="tool-circle" />
+        <ToolSheet title="Shapes" onClose={close} below={<ShapeGrid onAdded={close} />}>
+          <Tool name="Draw rectangle" icon={<Icons.Rectangle />} onClick={() => choose('rectangle')} testId="tool-rectangle" />
+          <Tool name="Draw circle" icon={<Icons.Circle />} onClick={() => choose('circle')} testId="tool-circle" />
         </ToolSheet>
       )}
       {sheet === 'more' && <MoreSheet onClose={close} />}
@@ -49,10 +51,13 @@ export function PhoneToolbar({ onAddMedia }: { onAddMedia: () => void }) {
 /** Everything that has its own button on larger screens but is rarely needed on a phone. */
 function MoreSheet({ onClose }: { onClose: () => void }) {
   const canvas = useCanvasStore()
+  const canReport = useAuthStore((state) => state.status !== 'disabled')
+  const setProjectDialog = useEditorStore((state) => state.setProjectDialog)
   const width = useProjectStore((state) => state.project.width)
   const height = useProjectStore((state) => state.project.height)
   const scene = useProjectStore(selectActiveScene)
   const toggleMarker = useProjectStore((state) => state.toggleMarker)
+  const updateScene = useProjectStore((state) => state.updateActiveScene)
   const { currentFrame, timelineScale, setTimelineScale, setFrame, startPreview } = useEditorStore()
   const marked = scene.markers.includes(currentFrame)
   const duration = scene.durationFrames
@@ -72,17 +77,29 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
       />
       <Tool name="Go to start" icon={<Icons.SkipBack />} onClick={() => setFrame(0, duration)} testId="more-start" />
       <Tool name={marked ? 'Remove marker' : 'Add marker'} icon={<Icons.Marker />} active={marked} onClick={() => toggleMarker(currentFrame)} testId="more-marker" />
+      {scene.markers.length > 0 && <Tool name="Clear markers" icon={<Icons.Trash />} onClick={() => updateScene({ markers: [] })} testId="more-clear-markers" />}
       <Tool name="Snapping" icon={<Icons.Magnet />} toggled={canvas.snapEnabled} onClick={canvas.toggleSnap} testId="more-snapping" />
       <Tool name="Ghost frames" icon={<Icons.Onion />} toggled={canvas.onionSkin} onClick={canvas.toggleOnionSkin} testId="more-ghost" />
       <Tool name="Zoom in picture" icon={<Icons.Plus />} onClick={() => canvas.zoomBy(ZOOM_STEP, size)} testId="more-zoom-in" />
       <Tool name="Zoom out picture" icon={<Icons.Minus />} onClick={() => canvas.zoomBy(1 / ZOOM_STEP, size)} testId="more-zoom-out" />
       <Tool name="Zoom in timeline" icon={<Icons.Widen />} onClick={() => zoomTimeline(1.6)} testId="more-timeline-in" />
       <Tool name="Zoom out timeline" icon={<Icons.Narrow />} onClick={() => zoomTimeline(1 / 1.6)} testId="more-timeline-out" />
+      {canReport && (
+        <Tool
+          name="Report a problem"
+          icon={<Icons.Report />}
+          onClick={() => {
+            onClose()
+            setProjectDialog('report')
+          }}
+          testId="more-report"
+        />
+      )}
     </ToolSheet>
   )
 }
 
-function ToolSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function ToolSheet({ title, onClose, children, below }: { title: string; onClose: () => void; children: ReactNode; below?: ReactNode }) {
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
@@ -101,6 +118,7 @@ function ToolSheet({ title, onClose, children }: { title: string; onClose: () =>
           </button>
         </header>
         <div className={styles.grid}>{children}</div>
+        {below && <div className={styles.below}>{below}</div>}
       </div>
     </>
   )

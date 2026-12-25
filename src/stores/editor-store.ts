@@ -3,6 +3,8 @@ import { createId } from '../utils/id'
 
 export type ToolId = 'select' | 'rectangle' | 'circle' | 'text'
 
+export type LibraryTab = 'music' | 'effects' | 'text' | 'shapes' | 'decor' | 'transitions' | 'stickers' | 'brand'
+
 export type NotificationKind = 'info' | 'success' | 'error'
 export interface EditorNotification {
   id: string
@@ -15,15 +17,18 @@ export interface EditorStoreState {
   activeTool: ToolId
   currentFrame: number
   isPlaying: boolean
+  /** Plays without sound, so a microphone doesn't record the video's own. */
+  silentPlayback: boolean
   /** Preview hides editing chrome (selection, handles) and plays the scene. */
   isPreviewing: boolean
   rightPanelOpen: boolean
   /** Start screen with templates and recent projects. */
   welcomeOpen: boolean
   /** A tool that works on or makes a whole project. */
-  projectDialog: 'auto-edit' | 'resize' | 'install' | null
+  projectDialog: 'auto-edit' | 'resize' | 'install' | 'report' | null
   /** Sounds, text styles, stickers and transitions to add. */
   libraryOpen: boolean
+  libraryTab: LibraryTab
   notifications: EditorNotification[]
   /** Zoom of the timeline: pixels per frame. */
   timelineScale: number
@@ -42,6 +47,8 @@ export interface EditorStoreState {
   setWelcomeOpen: (open: boolean) => void
   setProjectDialog: (dialog: EditorStoreState['projectDialog']) => void
   setLibraryOpen: (open: boolean) => void
+  /** Opens the library, or changes its section when it is open. */
+  openLibrary: (tab: LibraryTab) => void
   requestTextFocus: () => void
   setTextSheetOpen: (open: boolean) => void
   setTimelineScale: (scale: number) => void
@@ -53,12 +60,14 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   activeTool: 'select',
   currentFrame: 0,
   isPlaying: false,
+  silentPlayback: false,
   isPreviewing: false,
   // On narrow screens the inspector overlays the canvas, so it starts closed there.
   rightPanelOpen: typeof window === 'undefined' || window.innerWidth > 900,
   welcomeOpen: false,
   projectDialog: null,
   libraryOpen: false,
+  libraryTab: 'music',
   notifications: [],
   textFocusRequest: 0,
   textSheetOpen: false,
@@ -74,7 +83,8 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   toggleRightPanel: () => set((state) => ({ rightPanelOpen: !state.rightPanelOpen })),
   setWelcomeOpen: (welcomeOpen) => set({ welcomeOpen }),
   setProjectDialog: (projectDialog) => set({ projectDialog }),
-  setLibraryOpen: (libraryOpen) => set({ libraryOpen }),
+  setLibraryOpen: (libraryOpen) => set({ libraryOpen, libraryTab: 'music' }),
+  openLibrary: (libraryTab) => set({ libraryOpen: true, libraryTab }),
   setTimelineScale: (timelineScale) => set({ timelineScale }),
   requestTextFocus: () => set((state) => ({ textFocusRequest: state.textFocusRequest + 1 })),
   setTextSheetOpen: (textSheetOpen) => set({ textSheetOpen }),

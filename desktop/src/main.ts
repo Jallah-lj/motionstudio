@@ -208,8 +208,12 @@ async function start(): Promise<void> {
     return pathname.startsWith(OPENED_FILES) ? files.serve(pathname.slice(OPENED_FILES.length)) : serveWebContent(request)
   })
   const allowed = new Set(['clipboard-sanitized-write'])
-  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => callback(allowed.has(permission)))
-  session.defaultSession.setPermissionCheckHandler((_contents, permission) => allowed.has(permission))
+  // The microphone is for voice-overs, in our own pages only; the camera is never used.
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
+    const voice = permission === 'media' && 'mediaTypes' in details && details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'audio'
+    callback(allowed.has(permission) || (voice && details.requestingUrl.startsWith(`${ORIGIN}/`)))
+  })
+  session.defaultSession.setPermissionCheckHandler((_contents, permission, origin, details) => allowed.has(permission) || (permission === 'media' && details.mediaType === 'audio' && origin.replace(/\/$/, '') === ORIGIN))
   registerIpc(files)
   Menu.setApplicationMenu(buildMenu())
   window = createWindow()

@@ -1,3 +1,4 @@
+import type { ProblemReport } from '../../src/services/problem-report'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createProject } from '../../src/engine/project-factory'
 import { serializeProject } from '../../src/engine/project-serializer'
@@ -122,6 +123,10 @@ class FakeBackend implements CloudBackend {
   async revokeShare(uid: string, shareId: string) {
     if (this.shares.get(shareId)?.ownerUid !== uid) throw new CloudError('You do not have access to that project.', 'permission-denied')
     this.shares.delete(shareId)
+  }
+  reports: ProblemReport[] = []
+  async sendReport(report: ProblemReport) {
+    this.reports.push(report)
   }
   async loadShare(shareId: string) {
     const share = this.shares.get(shareId)

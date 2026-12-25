@@ -97,12 +97,13 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--color-gold);
+  background: var(--gradient-gold);
+  box-shadow: var(--shadow-gold);
   color: var(--color-on-gold);
 }
 
 .play:hover {
-  background: var(--color-gold-hover);
+  background: var(--gradient-gold-hover);
 }
 
 .scrubber {

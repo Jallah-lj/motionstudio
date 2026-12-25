@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
 
 const background = "getComputedStyle(document.documentElement).getPropertyValue('--color-bg').trim()"
-const DARK = '#0a0a0a'
-const LIGHT = '#f5f5f5'
+const DARK = '#0b0a08'
+const LIGHT = '#f7f3eb'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/editor')

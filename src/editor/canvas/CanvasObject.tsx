@@ -1,7 +1,7 @@
 import { memo, useCallback, useLayoutEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import type Konva from 'konva'
-import { Ellipse, Image as KonvaImage, Rect, Text } from 'react-konva'
+import { Ellipse, Image as KonvaImage, Path, Rect, Text } from 'react-konva'
 import type { ImageLayer, Layer, VideoLayer } from '../../engine/types'
 import { useImageElement } from '../../hooks/useImageElement'
 import { useLiveVideo } from '../../hooks/useLiveVideo'
@@ -81,6 +81,8 @@ function CanvasObjectComponent({
       return <Rect {...common} {...geometryAttrs(layer, false)} />
     case 'circle':
       return <Ellipse {...common} {...(geometryAttrs(layer, false) as { radiusX: number; radiusY: number })} />
+    case 'shape':
+      return <Path {...common} {...(geometryAttrs(layer, false) as { data: string })} />
     case 'text':
       return <Text {...common} {...geometryAttrs(layer, false)} />
     case 'image':

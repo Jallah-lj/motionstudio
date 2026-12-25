@@ -37,7 +37,7 @@
 }
 
 .size[aria-pressed='true'] .shape {
-  background: var(--color-gold);
+  background: var(--gradient-gold);
   border-color: var(--color-gold);
 }
 

@@ -4,18 +4,27 @@ import type { CaptionCue, CaptionStyle, ChromaKey, Gradient, PictureAdjust, Pict
 
 /** Rules and ready-made settings for picture colours, cropping, gradients and captions. */
 
-export const NEUTRAL_ADJUST: PictureAdjust = { brightness: 0, contrast: 0, saturation: 0, warmth: 0, vignette: 0, blur: 0 }
+export const NEUTRAL_ADJUST: PictureAdjust = { brightness: 0, contrast: 0, saturation: 0, warmth: 0, vignette: 0, blur: 0, highlights: 0, shadows: 0, tint: 0, tone: 0, glow: 0, fade: 0, grain: 0, skin: 0 }
 
 const adjust = (values: Partial<PictureAdjust>): PictureAdjust => ({ ...NEUTRAL_ADJUST, ...values })
 
 export const LOOKS = [
   { id: 'none', label: 'Original', adjust: null },
-  { id: 'gold', label: 'Warm gold', adjust: adjust({ brightness: 4, contrast: 8, saturation: 8, warmth: 45, vignette: 25 }) },
-  { id: 'cinematic', label: 'Cinematic', adjust: adjust({ brightness: -6, contrast: 22, saturation: -12, warmth: 12, vignette: 45 }) },
+  { id: 'cinematic', label: 'Cinema', adjust: adjust({ brightness: -3, contrast: 20, saturation: -8, highlights: -18, shadows: 8, tone: 45, grain: 12, vignette: 38 }) },
+  { id: 'teal', label: 'Teal & orange', adjust: adjust({ contrast: 14, saturation: 12, highlights: -10, tone: 95, vignette: 22 }) },
+  { id: 'gold', label: 'Golden hour', adjust: adjust({ brightness: 4, contrast: 6, saturation: 8, warmth: 46, shadows: 14, glow: 28, vignette: 18 }) },
+  { id: 'portrait', label: 'Soft portrait', adjust: adjust({ brightness: 6, contrast: -6, saturation: 4, warmth: 10, highlights: -14, shadows: 24, glow: 32, skin: 45 }) },
+  { id: 'airy', label: 'Bright & airy', adjust: adjust({ brightness: 16, contrast: -10, saturation: -4, highlights: -12, shadows: 34, glow: 16, fade: 14 }) },
+  { id: 'studio', label: 'Studio', adjust: adjust({ brightness: 6, contrast: 16, saturation: 6, highlights: -16, shadows: 20 }) },
+  { id: 'film', label: 'Classic film', adjust: adjust({ contrast: 8, saturation: -10, warmth: 14, tone: 22, fade: 38, grain: 38, vignette: 16 }) },
+  { id: 'moody', label: 'Moody', adjust: adjust({ brightness: -14, contrast: 26, saturation: -28, warmth: -10, tone: 34, fade: 12, vignette: 52 }) },
+  { id: 'night', label: 'Night city', adjust: adjust({ brightness: -4, contrast: 22, saturation: 16, warmth: -30, tint: 26, glow: 38, vignette: 36 }) },
   { id: 'vivid', label: 'Vivid', adjust: adjust({ brightness: 4, contrast: 14, saturation: 40 }) },
+  { id: 'cool', label: 'Cool', adjust: adjust({ contrast: 8, warmth: -38, shadows: 6 }) },
+  { id: 'rose', label: 'Rose', adjust: adjust({ brightness: 6, contrast: -4, warmth: 8, tint: 42, glow: 22, fade: 16 }) },
+  { id: 'faded', label: 'Faded', adjust: adjust({ brightness: 6, contrast: -12, saturation: -22, warmth: 10, fade: 40 }) },
   { id: 'bw', label: 'Black & white', adjust: adjust({ contrast: 15, saturation: -100 }) },
-  { id: 'faded', label: 'Faded', adjust: adjust({ brightness: 10, contrast: -25, saturation: -25, warmth: 10 }) },
-  { id: 'cool', label: 'Cool', adjust: adjust({ contrast: 6, warmth: -40 }) },
+  { id: 'noir', label: 'Noir', adjust: adjust({ brightness: -6, contrast: 46, saturation: -100, highlights: 12, grain: 34, vignette: 55 }) },
 ] as const satisfies readonly { id: string; label: string; adjust: PictureAdjust | null }[]
 
 export const GRADIENTS = [
@@ -28,17 +37,13 @@ export const GRADIENTS = [
 
 const number = (value: number, fallback: number) => (Number.isFinite(value) ? value : fallback)
 
+/** These go both ways from the middle; the others only add something. */
+export const SIGNED: ReadonlySet<keyof PictureAdjust> = new Set(['brightness', 'contrast', 'saturation', 'warmth', 'highlights', 'shadows', 'tint'])
+
 /** Null when nothing is changed, so unadjusted pictures take the fast path. */
 export function sanitizeAdjust(value: PictureAdjust): PictureAdjust | null {
-  const signed = (amount: number) => Math.round(clamp(number(amount, 0), -100, 100))
-  const next: PictureAdjust = {
-    brightness: signed(value.brightness),
-    contrast: signed(value.contrast),
-    saturation: signed(value.saturation),
-    warmth: signed(value.warmth),
-    vignette: Math.max(0, signed(value.vignette)),
-    blur: Math.max(0, signed(value.blur)),
-  }
+  const next = { ...NEUTRAL_ADJUST }
+  for (const name of Object.keys(next) as (keyof PictureAdjust)[]) next[name] = Math.round(clamp(number(value[name], 0), SIGNED.has(name) ? -100 : 0, 100))
   return Object.values(next).some((amount) => amount !== 0) ? next : null
 }
 

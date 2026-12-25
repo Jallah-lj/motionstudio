@@ -3,9 +3,10 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: var(--color-canvas-bg);
-  background-image: radial-gradient(var(--color-canvas-dot) 1px, transparent 1px);
-  background-size: 20px 20px;
+  border-radius: var(--radius-lg);
+  /* The light of the picture falls on the wall behind it. */
+  background: radial-gradient(60% 75% at 50% 48%, color-mix(in srgb, var(--scene-color, transparent) var(--glow), transparent), transparent) var(--color-canvas-bg);
+  --glow: 16%;
   touch-action: none;
 }
 
@@ -17,10 +18,9 @@
   align-items: center;
   gap: 2px;
   padding: 3px;
-  background: var(--color-panel);
-  border: 1px solid var(--color-border);
+  background: var(--color-panel-raised);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-float);
+  box-shadow: 0 0 0 1px var(--color-border), 0 8px 24px rgba(0, 0, 0, 0.18);
 }
 
 .zoomButton,

@@ -1,3 +1,4 @@
+import { NEUTRAL_ADJUST } from './layer-looks'
 import { createId } from '../utils/id'
 import { assemble, build } from './template-parts'
 import type { LayerSpec, Tracks } from './template-parts'
@@ -10,9 +11,9 @@ import type { Layer } from './types'
 
 /** Vertical templates for celebrations and small businesses, made to be filled with the user's photos. */
 
-const REEL = { width: 1080, height: 1920 }
-const SERIF = 'Georgia, Times New Roman, serif'
-const SCRIPT = 'Segoe Script, Bradley Hand, Snell Roundhand, cursive'
+export const REEL = { width: 1080, height: 1920 }
+export const SERIF = 'Georgia, Times New Roman, serif'
+export const SCRIPT = 'Segoe Script, Bradley Hand, Snell Roundhand, cursive'
 const HEAVY = 'Arial Black, Arial, sans-serif'
 const TALL = 'Impact, Haettenschweiler, sans-serif'
 
@@ -24,7 +25,7 @@ interface Frame {
 }
 
 /** A frame for one of the user's photos. */
-function photo(name: string, frame: Frame, spec: LayerSpec & { radius?: number } = {}): Layer {
+export function photo(name: string, frame: Frame, spec: LayerSpec & { radius?: number } = {}): Layer {
   const { radius = 0, animate, ...props } = spec
   const slot = { ...createImageLayer(PHOTO_SLOT, { name, ...frame }), crop: radius > 0 ? { left: 0, top: 0, right: 0, bottom: 0, radius } : null }
   // Animation is written for the frame first, so replacing the photo moves it along.
@@ -32,15 +33,15 @@ function photo(name: string, frame: Frame, spec: LayerSpec & { radius?: number }
   return { ...replacePicture({ ...slot, animation: animated.animation }, PHOTO_SLOT), name, ...props } as Layer
 }
 
-const text = (name: string, y: number, fontSize: number, content: string, spec: LayerSpec = {}) =>
+export const text = (name: string, y: number, fontSize: number, content: string, spec: LayerSpec = {}) =>
   build('text', name, { x: 90, y, width: 900, height: Math.ceil(fontSize * 1.2), fontSize, align: 'center', text: content, ...spec })
 
 /** Comes up into place from `frame` on. */
-const rise = (y: number, frame: number, distance = 70): Tracks => ({ y: [[frame, y + distance], [frame + 18, y]], opacity: [[frame, 0], [frame + 14, 1]] })
-const pop = (frame: number): Tracks => ({ scale: [[frame, 0.3, [0.34, 1.56, 0.64, 1]], [frame + 16, 1]], opacity: [[frame, 0], [frame + 6, 1]] })
-const drift = (from: number, to: number, start = 1, end = 1.1): Tracks => ({ scale: [[from, start, 'linear'], [to, end]] })
+export const rise = (y: number, frame: number, distance = 70): Tracks => ({ y: [[frame, y + distance], [frame + 18, y]], opacity: [[frame, 0], [frame + 14, 1]] })
+export const pop = (frame: number): Tracks => ({ scale: [[frame, 0.3, [0.34, 1.56, 0.64, 1]], [frame + 16, 1]], opacity: [[frame, 0], [frame + 6, 1]] })
+export const drift = (from: number, to: number, start = 1, end = 1.1): Tracks => ({ scale: [[from, start, 'linear'], [to, end]] })
 
-const cut = (id: TransitionId, frame: number, durationFrames: number, fill?: string): Layer[] =>
+export const cut = (id: TransitionId, frame: number, durationFrames: number, fill?: string): Layer[] =>
   createTransition(id, { frame, fps: 30, durationFrames, ...REEL }).map((layer) => (fill ? { ...layer, fill } : layer))
 
 /** A woven band across the canvas, after kente cloth. */
@@ -153,7 +154,7 @@ export const churchEvent = () => {
   const length = 180
   const light = '#ffe7ad'
   return assemble('Church event', length, '#101c3a', [
-    photo('Photo 1', { x: 0, y: 0, width: 1080, height: 1920 }, { adjust: { brightness: -10, contrast: 10, saturation: -30, warmth: 0, vignette: 30, blur: 0 }, animate: drift(0, length - 1, 1.12, 1) }),
+    photo('Photo 1', { x: 0, y: 0, width: 1080, height: 1920 }, { adjust: { ...NEUTRAL_ADJUST, brightness: -10, contrast: 10, saturation: -30, vignette: 30 }, animate: drift(0, length - 1, 1.12, 1) }),
     build('rectangle', 'Tint', { x: 0, y: 0, width: 1080, height: 1920, fill: '#101c3a', gradient: { type: 'linear', angle: 90, color: '#101c3a', startOpacity: 0.35, endOpacity: 0.97 } }),
     build('circle', 'Light', { x: 90, y: -520, width: 900, height: 900, fill: '#ffd98a', gradient: { type: 'radial', angle: 0, color: '#ffd98a', startOpacity: 0.75, endOpacity: 0 }, animate: { opacity: [[0, 0.3, 'easeInOut'], [90, 1, 'easeInOut'], [179, 0.5]] } }),
     text('Church', 210, 46, 'NAME OF YOUR CHURCH', { fontStyle: 'bold', fill: light, animate: rise(210, 2) }),

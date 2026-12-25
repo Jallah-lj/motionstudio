@@ -39,12 +39,21 @@ export type EncoderResponse =
 
 export const GIF_FPS_OPTIONS = [10, 15, 20, 25, 30] as const
 export const SCALE_OPTIONS = [0.25, 0.5, 0.75, 1] as const
-/** Standard sizes, by longest side. */
-export const VIDEO_SIZES = [
-  { label: 'Full HD', pixels: 1920 },
-  { label: '4K', pixels: 3840 },
-  { label: '8K', pixels: 7680 },
+/** Standard qualities. A video fits inside `long` by `short`, whichever way it is turned. */
+export const QUALITIES = [
+  { id: 'quick', name: 'Quick share', label: 'HD', long: 1280, short: 720 },
+  { id: 'high', name: 'High', label: 'Full HD', long: 1920, short: 1080 },
+  { id: '4k', name: '4K', label: '4K', long: 3840, short: 2160 },
+  { id: '8k', name: '8K', label: '8K', long: 7680, short: 4320 },
 ] as const
+export type Quality = (typeof QUALITIES)[number]
+
+/** Output scale that gives a project this quality. */
+export function qualityScale({ width, height }: { width: number; height: number }, { long, short }: Pick<Quality, 'long' | 'short'>): number {
+  const scale = Math.min(long / Math.max(width, height), short / Math.min(width, height))
+  // Rounding must not make 100% a size of its own.
+  return Math.abs(scale - 1) < 0.002 ? 1 : scale
+}
 /** GIFs get huge quickly; keep them at most this wide/high. */
 export const GIF_MAX_DIMENSION = 1280
 

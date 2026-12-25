@@ -1,3 +1,5 @@
+import { createEffect } from './effects'
+import type { EffectId } from './effects'
 import { applyPreset } from './presets'
 import type { PresetId } from './presets'
 import { createLayer } from './project-factory'
@@ -8,6 +10,8 @@ import type { Layer } from './types'
 export const PREVIEW_FPS = 30
 export const PRESET_STAGE = { width: 76, height: 40, durationFrames: 45 }
 export const TRANSITION_STAGE = { width: 130, height: 73, durationFrames: 45, coveredFrame: 22 }
+
+export const EFFECT_STAGE = { width: 130, height: 73, durationFrames: 90, stillFrame: 24 }
 
 /** A small sample layer with the preset applied, for thumbnails. */
 export function presetPreviewLayer(id: PresetId): Layer {
@@ -22,4 +26,10 @@ export function presetPreviewLayer(id: PresetId): Layer {
 export function transitionPreviewLayers(id: TransitionId): Layer[] {
   const { width, height, durationFrames, coveredFrame } = TRANSITION_STAGE
   return createTransition(id, { frame: coveredFrame, fps: PREVIEW_FPS, durationFrames, width, height })
+}
+
+export function effectPreviewLayers(id: EffectId): Layer[] {
+  const { width, height, durationFrames } = EFFECT_STAGE
+  // Pieces larger than they would really be on such a small stage, or nothing could be seen.
+  return createEffect(id, { frame: 0, fps: PREVIEW_FPS, durationFrames, width, height, unit: 0.17 })
 }

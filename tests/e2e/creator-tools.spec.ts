@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import type { Project, TextLayer } from '../../src/engine/types'
-import { createObject, openEditor, readStored, recordClip, setField } from './helpers'
+import { createObject, goToFrame, openEditor, readStored, recordClip, setField } from './helpers'
 
 /** The canvas colour at a point of the project. */
 const pixel = (page: Page, x: number, y: number) =>
@@ -80,15 +80,35 @@ test('makes a finished video from photos, a clip and a song', async ({ page }) =
   const [scene] = project.scenes
   expect(scene.durationFrames / project.fps).toBeGreaterThan(12)
   expect(scene.audio.length).toBeGreaterThan(0)
-  expect(new Set(scene.layers.map((layer) => layer.type))).toEqual(new Set(['image', 'video', 'text', 'rectangle']))
-  // Every new picture starts on a beat.
+  const types = new Set(scene.layers.map((layer) => layer.type))
+  for (const type of ['image', 'video', 'text'] as const) expect(types).toContain(type)
+  // A new picture may slide in just before the beat, but it is there when the beat comes.
   const starts = new Set(scene.layers.filter((layer) => layer.type === 'image' || layer.type === 'video').map((layer) => layer.inFrame))
-  const onBeat = [...starts].filter((frame) => scene.markers.some((marker) => Math.abs(marker - frame) <= 1))
+  const onBeat = [...starts].filter((frame) => scene.markers.some((marker) => marker - frame >= -1 && marker - frame <= project.fps * 0.6))
   expect(onBeat.length).toBeGreaterThanOrEqual(starts.size - 1)
 
   await page.reload()
   await expect(page.getByTestId('project-name')).toHaveValue('Our big day')
   await expectColour(page, 200, 400, (await pixel(page, 200, 400)))
+})
+
+test('tries another style with the same pictures, and keeps the first video', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('welcome-auto-edit').click()
+  await page.getByTestId('auto-edit-files').setInputFiles([await photo(page, 'one.png', '#2040a0', 720, 1280), await photo(page, 'two.png', '#20a040', 1600, 600)])
+  await expect(page.getByTestId('auto-edit-item')).toHaveCount(2)
+  await page.getByTestId('auto-edit-title').fill('Our big day')
+  await page.getByTestId('auto-edit-make').click()
+  await expect(page.getByTestId('project-name')).toHaveValue('Our big day')
+
+  await page.getByTestId('auto-edit-again-open').click()
+  await expect(page.getByTestId('auto-edit-item')).toHaveCount(2)
+  await expect(page.getByTestId('auto-edit-title')).toHaveValue('Our big day')
+  await page.getByTestId('auto-edit-style-luxury').click()
+  await page.getByTestId('auto-edit-make').click()
+  await expect(page.getByTestId('project-name')).toHaveValue('Our big day (Luxury)')
+  await page.getByTestId('project-menu').click()
+  await expect(page.getByRole('menuitem', { name: 'Our big day', exact: true })).toBeVisible()
 })
 
 test('makes copies in other sizes and leaves the original alone', async ({ page }) => {
@@ -143,8 +163,7 @@ test('lights up each caption word as it is spoken', async ({ page }) => {
   await expectColour(page, ...left, [255, 0, 0])
   await expectColour(page, ...right, [0, 0, 255])
   await page.getByTestId('timeline-ruler').focus()
-  const ruler = (await page.getByTestId('timeline-ruler').boundingBox())!
-  await page.mouse.click(ruler.x + 40 * 8 + 4, ruler.y + 20)
+  await goToFrame(page, 40)
   await expectColour(page, ...left, [0, 0, 255])
   await expectColour(page, ...right, [255, 0, 0])
 

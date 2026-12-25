@@ -3,9 +3,8 @@
   align-items: center;
   gap: 10px;
   height: 100%;
-  padding: 0 12px;
-  background: var(--color-panel);
-  border-bottom: 1px solid var(--color-border);
+  padding: 0 16px;
+  background: var(--color-bg);
   min-width: 0;
 }
 
@@ -45,13 +44,14 @@
   field-sizing: content;
   min-width: 60px;
   max-width: 280px;
-  height: 28px;
+  height: 32px;
   padding: 0 8px;
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   color: var(--color-text);
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 550;
   outline: none;
   text-overflow: ellipsis;
 }
@@ -144,7 +144,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: 36px;
   padding: 0 14px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -168,18 +168,19 @@
 .exportButton {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 16px;
-  border-radius: var(--radius-sm);
-  background: var(--color-gold);
+  gap: 7px;
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 9px;
+  background: var(--gradient-gold);
+  box-shadow: var(--shadow-gold);
   color: var(--color-on-gold);
   font-weight: 600;
   flex: none;
 }
 
 .exportButton:hover {
-  background: var(--color-gold-hover);
+  background: var(--gradient-gold-hover);
 }
 
 .menuRoot {

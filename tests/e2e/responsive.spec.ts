@@ -17,7 +17,7 @@ const outOfReach = (page: Page) =>
       let scrollsY = false
       for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
         const style = getComputedStyle(parent)
-        if (/auto|scroll/.test(style.overflowX) && parent.scrollWidth > parent.clientWidth && parent.dataset.testid === undefined && !parent.closest('[role=dialog]')) scrollsX = true
+        if (/auto|scroll/.test(style.overflowX) && parent.scrollWidth > parent.clientWidth && parent.dataset.testid === undefined && (!parent.closest('[role=dialog]') || parent.closest('[data-section]'))) scrollsX = true
         if (/auto|scroll/.test(style.overflowY) && parent.scrollHeight > parent.clientHeight) scrollsY = true
       }
       const name = element.dataset.testid ?? element.getAttribute('aria-label') ?? element.innerText

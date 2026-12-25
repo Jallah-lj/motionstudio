@@ -1,5 +1,7 @@
 import { useRef } from 'react'
+import { AutoEditAgain } from '../components/layout/AutoEditAgain'
 import { AutoEditDialog } from '../components/layout/AutoEditDialog'
+import { ReportDialog } from '../components/layout/ReportDialog'
 import { ResizeDialog } from '../components/layout/ResizeDialog'
 import { useEditorStore } from '../stores/editor-store'
 import { BottomTimeline } from '../components/layout/BottomTimeline'
@@ -46,6 +48,7 @@ export function EditorPage() {
       </div>
       <main className={styles.center} aria-label="Canvas">
         <AnimationCanvas />
+        <AutoEditAgain />
       </main>
       <div className={styles.right}>
         <RightPropertiesPanel />
@@ -72,6 +75,7 @@ function ProjectDialog() {
   const setDialog = useEditorStore((state) => state.setProjectDialog)
   const close = () => setDialog(null)
   if (dialog === 'auto-edit') return <AutoEditDialog onClose={close} />
+  if (dialog === 'report') return <ReportDialog onClose={close} />
   if (dialog === 'install') return <InstallDialog onClose={close} />
   return dialog === 'resize' ? <ResizeDialog onClose={close} /> : null
 }

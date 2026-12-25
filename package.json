@@ -19,6 +19,8 @@
     "test:desktop": "npm run desktop:build && playwright test --config playwright.desktop.config.ts"
   },
   "dependencies": {
+    "@fontsource-variable/bodoni-moda": "^6.0.0",
+    "@fontsource-variable/geist": "^6.0.0",
     "@huggingface/transformers": "^4.3.2",
     "firebase": "^13.5.1",
     "gifenc": "^1.0.3",

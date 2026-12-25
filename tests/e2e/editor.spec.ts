@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { canvasPoint, canvasScale, clickCanvas, createObject, dragCanvas, numberValue, openEditor, readStored, setField } from './helpers'
+import { canvasPoint, canvasScale, clickCanvas, createObject, dragCanvas, goToFrame, numberValue, openEditor, readStored, setField } from './helpers'
 
 test.describe('editor shell', () => {
   test('renders the full desktop layout', async ({ page }) => {
@@ -10,7 +10,7 @@ test.describe('editor shell', () => {
     await expect(page.getByTestId('canvas-container').locator('canvas').first()).toBeVisible()
     await expect(page.getByTestId('properties-panel')).toContainText('Resolution')
     await expect(page.getByTestId('timeline-ruler')).toBeVisible()
-    await expect(page.getByTestId('current-frame')).toContainText('Frame0')
+    await expect(page.getByTestId('current-frame')).toContainText('Frame 0')
     await expect(page.getByTestId('undo')).toBeDisabled()
   })
 
@@ -267,9 +267,7 @@ test.describe('playback and routing', () => {
   test('scrubbing the ruler moves the playhead', async ({ page }) => {
     await openEditor(page)
     const ruler = page.getByTestId('timeline-ruler')
-    const box = await ruler.boundingBox()
-    if (!box) throw new Error('ruler missing')
-    await page.mouse.click(box.x + 8 * 20 + 2, box.y + box.height / 2)
+    await goToFrame(page, 20)
     await expect(ruler).toHaveAttribute('aria-valuenow', '20')
   })
 

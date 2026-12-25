@@ -1,11 +1,11 @@
 import {
-  AudioWaveform,
+  AudioWaveform, Brush, Eraser, Mic, Palette,
   Bookmark,
   Captions,
-  ArrowLeft, AudioLines, Blend, Braces, Check, ChevronDown, ChevronRight, ChevronUp, Circle, CircleAlert, Cloud, CloudUpload, Copy, Diamond, Download, Eye, EyeOff, FilePlus,
+  ArrowLeft, ArrowRight, AudioLines, Blend, Braces, Check, ChevronDown, ChevronRight, ChevronUp, Circle, CircleAlert, Cloud, CloudUpload, Copy, Diamond, Download, Eye, EyeOff, FilePlus,
   FileDown, Film, FolderOpen, Group, Image, ImagePlay, Layers2, LibraryBig, Link, Lock, LockOpen, LogOut, Magnet, Mail, Maximize, Minus, Monitor, MonitorDown, Moon, MousePointer2, Music, PanelRight,
   ChevronsLeftRight, ChevronsRightLeft, Ellipsis, Shapes, SlidersHorizontal,
-  Pause, Play, Plus, Proportions, Redo2, RefreshCw, Save, Scissors, Search, SkipBack, Spline, Square, Share, Smartphone, Sticker, Sun, Trash2, Type, Undo2, Upload, User, Volume2, VolumeX, WandSparkles, X,
+  MessageSquareWarning, Pause, Play, Plus, Snowflake, Proportions, Redo2, RefreshCw, Save, Scissors, Search, SkipBack, Spline, Square, Share, Smartphone, Sticker, Sun, Trash2, Type, Undo2, Upload, User, Volume2, VolumeX, WandSparkles, X,
 } from 'lucide-react'
 import type { LucideIcon, LucideProps } from 'lucide-react'
 
@@ -36,7 +36,10 @@ export const Icons = {
   SoundEffect: icon(AudioLines),
   Transition: icon(Blend),
   Sticker: icon(Sticker),
+  Effect: icon(Snowflake),
   Search: icon(Search),
+  Microphone: icon(Mic),
+  Brand: icon(Palette),
 
   // Playback: solid, like the buttons on any player
   Play: icon(Play, { solid: true }),
@@ -52,6 +55,8 @@ export const Icons = {
   Duplicate: icon(Copy),
   Trash: icon(Trash2),
   Scissors: icon(Scissors),
+  Brush: icon(Brush),
+  Eraser: icon(Eraser),
   Group: icon(Group),
   Eye: icon(Eye),
   EyeOff: icon(EyeOff),
@@ -106,10 +111,12 @@ export const Icons = {
   SignOut: icon(LogOut),
 
   // General
+  Report: icon(MessageSquareWarning),
   Check: icon(Check),
   Alert: icon(CircleAlert),
   Close: icon(X),
   Back: icon(ArrowLeft),
+  ArrowRight: icon(ArrowRight),
   ChevronUp: icon(ChevronUp),
   ChevronDown: icon(ChevronDown),
   ChevronRight: icon(ChevronRight),

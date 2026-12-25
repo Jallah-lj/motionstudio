@@ -104,11 +104,123 @@
   font-weight: 600;
 }
 
+.under {
+  display: flex;
+  min-height: 0;
+}
+
+.under button {
+  margin-top: 8px;
+  padding: 6px 0;
+  color: var(--color-accent-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .styles {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
+  gap: 18px 12px;
+  margin-bottom: 24px;
+}
+
+.style {
+  display: block;
+  min-width: 0;
+  text-align: left;
+}
+
+.style:focus-visible {
+  outline: none;
+}
+
+.poster {
+  position: relative;
+  display: block;
+  margin-bottom: 9px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #14110b;
+  transition: box-shadow 180ms ease;
+}
+
+.poster em {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #f3dc9d;
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.style:hover .poster,
+.style:focus-visible .poster {
+  box-shadow: 0 0 0 2px var(--color-panel), 0 0 0 3px var(--color-accent-border);
+}
+
+.style[aria-checked='true'] .poster {
+  box-shadow: 0 0 0 2px var(--color-panel), 0 0 0 5px var(--color-accent);
+}
+
+.style strong {
+  display: block;
+  font-size: 14px;
+}
+
+.style[aria-checked='true'] strong {
+  color: var(--color-accent-text);
+}
+
+.style small {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* Over the canvas, after a video was made. */
+.again {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--color-accent-border);
+  border-radius: 12px;
+  background: var(--color-panel);
+  box-shadow: var(--shadow-float);
+}
+
+.again button {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 18px;
+  height: 38px;
+  padding: 0 4px 0 13px;
+  border-radius: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.again button:last-child {
+  padding: 0 11px;
+  color: var(--color-text-muted);
+}
+
+.again button:hover {
+  color: var(--color-accent-text);
+}
+
+.again svg {
+  width: 17px;
+  height: 17px;
 }
 
 .columns {
@@ -148,10 +260,38 @@
 }
 
 @media (max-width: 640px) {
+  /* One row to swipe through, with the next style peeking in. */
   .styles {
-    grid-template-columns: 1fr 1fr;
+    grid-auto-flow: column;
+    grid-auto-columns: 43%;
+    grid-template-columns: none;
+    margin: 0 -18px 20px;
+    padding: 5px 18px 8px;
+    overflow-x: auto;
+    scroll-padding: 18px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .styles[data-wide] {
+    grid-auto-columns: 72%;
+  }
+  .style {
+    scroll-snap-align: start;
   }
   .columns {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Undo and Fit are at the bottom there. */
+@media (max-width: 900px) {
+  .again {
+    top: 10px;
+    bottom: auto;
+    left: 50%;
+    translate: -50% 0;
+  }
+  .again button {
+    height: 42px;
   }
 }

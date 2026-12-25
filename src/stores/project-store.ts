@@ -7,6 +7,8 @@ import { applyPreset as applyPresetOp } from '../engine/presets'
 import type { PresetId } from '../engine/presets'
 import { replacePictures as replacePicturesOp } from '../engine/picture-frames'
 import { shiftLayerInTime } from '../engine/video-operations'
+import { createEffect } from '../engine/effects'
+import type { EffectId } from '../engine/effects'
 import { createTransition } from '../engine/transitions'
 import type { TransitionId } from '../engine/transitions'
 import type { BezierCurve } from '../utils/bezier'
@@ -145,6 +147,7 @@ export interface ProjectStoreState {
   addPreparedLayer: (layer: Layer) => Layer
   /** Adds shapes that cover and uncover the canvas, fully covering it at `frame`. */
   addTransition: (id: TransitionId, frame: number) => string[]
+  addEffect: (id: EffectId, frame: number) => string[]
 
   // ---- Sound slice ----
   addAudioClip: (asset: AudioAsset, startFrame: number) => AudioClip
@@ -600,6 +603,14 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
       const { width, height, fps } = get().project
       const { durationFrames } = selectActiveScene(get())
       const layers = createTransition(id, { frame, fps, durationFrames, width, height })
+      insertLayers(layers)
+      return layers.map((layer) => layer.id)
+    },
+
+    addEffect: (id, frame) => {
+      const { width, height, fps } = get().project
+      const { durationFrames } = selectActiveScene(get())
+      const layers = createEffect(id, { frame, fps, durationFrames, width, height })
       insertLayers(layers)
       return layers.map((layer) => layer.id)
     },

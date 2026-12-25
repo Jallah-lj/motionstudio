@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openEditor, recordClip } from './helpers'
+import { frameWidth, openEditor, recordClip } from './helpers'
 
 /** Reads the canvas pixel at the middle of the stage. */
 const middle = `(() => { const c = document.querySelector('[data-testid=canvas-container] canvas, canvas'); const x = c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data; return [x[0], x[1], x[2]] })()`
@@ -28,7 +28,7 @@ test('imports a video, shows it in time, moves it and exports it', async ({ page
   const box = (await bar.boundingBox())!
   await page.mouse.move(box.x + 60, box.y + 5)
   await page.mouse.down()
-  await page.mouse.move(box.x + 60 + 80, box.y + 5, { steps: 4 })
+  await page.mouse.move(box.x + 60 + 10 * (await frameWidth(page)), box.y + 5, { steps: 4 })
   await page.mouse.up()
   await expect(bar).toHaveAttribute('data-in', '10')
 

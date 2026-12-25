@@ -80,6 +80,59 @@ service cloud.firestore {
       }
     }
 
+    // Problem reports. Anyone can add one, also without an account, but nobody can
+    // read, change or delete them here: use the Firebase console. The id is the
+    // current hour and one of 100 places in it, which limits how many fit.
+    function isText(name, longest) {
+      return request.resource.data[name] is string && request.resource.data[name].size() <= longest;
+    }
+
+    match /reports/{reportId} {
+      allow create: if reportId.matches('^[0-9]{6}-[0-9]{1,2}$')
+        && int(reportId.split('-')[0]) >= request.time.toMillis() / 3600000 - 1
+        && int(reportId.split('-')[0]) <= request.time.toMillis() / 3600000 + 1
+        && request.resource.data.keys().hasOnly(['message', 'error', 'device', 'screen', 'version', 'sentAt'])
+        && isText('message', 1000)
+        && isText('error', 500)
+        && isText('device', 120)
+        && isText('screen', 40)
+        && isText('version', 40)
+        && request.resource.data.sentAt == request.time;
+    }
+
+    // Daily totals of visits, videos made and exports. Anyone can add one to a
+    // total of today, and nothing else; reading them needs the Firebase console.
+    function addsAtMostOne(name, before) {
+      return !(name in request.resource.data)
+        || (request.resource.data[name] is int
+          && request.resource.data[name] >= before.get(name, 0)
+          && request.resource.data[name] <= before.get(name, 0) + 1);
+    }
+
+    function validTotals(before) {
+      return request.resource.data.keys().hasOnly(['visits', 'newPeople', 'phones', 'computers', 'homeScreenApp', 'windowsApp', 'autoEdits', 'exports', 'exportsFailed'])
+        && request.resource.data.keys().hasAll(before.keys())
+        && addsAtMostOne('visits', before)
+        && addsAtMostOne('newPeople', before)
+        && addsAtMostOne('phones', before)
+        && addsAtMostOne('computers', before)
+        && addsAtMostOne('homeScreenApp', before)
+        && addsAtMostOne('windowsApp', before)
+        && addsAtMostOne('autoEdits', before)
+        && addsAtMostOne('exports', before)
+        && addsAtMostOne('exportsFailed', before);
+    }
+
+    function isToday(day) {
+      return day.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}$')
+        && timestamp.date(int(day.split('-')[0]), int(day.split('-')[1]), int(day.split('-')[2])) == request.time.date();
+    }
+
+    match /usage/{day} {
+      allow create: if isToday(day) && validTotals({});
+      allow update: if isToday(day) && validTotals(resource.data);
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

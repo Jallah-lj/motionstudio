@@ -54,6 +54,17 @@
   color: var(--color-text-faint);
 }
 
+.label {
+  margin: 4px 0 -4px;
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.collection .note {
+  margin-top: 8px;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -203,14 +214,14 @@
   height: 26px;
   padding: 0 10px;
   border-radius: var(--radius-sm);
-  background: var(--color-gold);
-  color: var(--color-on-gold);
+  background: var(--color-hover);
+  color: var(--color-text);
   font-size: 12px;
   font-weight: 600;
 }
 
 .add:hover:not(:disabled) {
-  background: var(--color-gold-hover);
+  background: var(--color-hover-strong);
 }
 
 .add:disabled {

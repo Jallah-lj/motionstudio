@@ -1,5 +1,6 @@
 import type Konva from 'konva'
 import { keyPicture } from './chroma-key'
+import { gradePicture } from './picture-grade'
 import { cropBox } from '../engine/layer-looks'
 import type { ImageLayer, PictureAdjust, VideoLayer } from '../engine/types'
 
@@ -20,8 +21,8 @@ function filterFor({ brightness, contrast, saturation }: PictureAdjust, blur: nu
 
 type Picture = CanvasImageSource & TexImageSource & { width: number; height: number }
 
-/** `width`/`height` are the picture's size on the output, in real pixels. */
-function prepare(source: Picture, layer: ImageLayer | VideoLayer, width: number, height: number): HTMLCanvasElement | null {
+/** `width`/`height` are the picture's size on the output, in real pixels; `density` is how many of them one project pixel gets. */
+function prepare(source: Picture, layer: ImageLayer | VideoLayer, width: number, height: number, density: number): HTMLCanvasElement | null {
   const { adjust, crop, key } = layer
   const picture = key ? keyPicture(source, key, width, height) : source
   if (!picture) return null
@@ -33,18 +34,20 @@ function prepare(source: Picture, layer: ImageLayer | VideoLayer, width: number,
   canvas.height = Math.max(1, Math.round(box.height))
   const context = canvas.getContext('2d')
   if (!context) return null
-  const blur = adjust ? (adjust.blur / 100) * MOST_BLUR * Math.min(width, height) : 0
+  const graded = adjust && gradePicture(picture, adjust, width, height, density)
+  // Without a graphics card the browser's own filters have to do, with the plain settings only.
+  const blur = adjust && !graded ? (adjust.blur / 100) * MOST_BLUR * Math.min(width, height) : 0
   // A blurred picture fades out at its edges, so it is drawn a little larger.
-  const draw = () => context.drawImage(picture, -box.x - blur * 2, -box.y - blur * 2, width + blur * 4, height + blur * 4)
+  const draw = () => context.drawImage(graded ?? picture, -box.x - blur * 2, -box.y - blur * 2, width + blur * 4, height + blur * 4)
   if (box.radius > 0) {
     context.beginPath()
     context.roundRect(0, 0, canvas.width, canvas.height, box.radius)
     context.clip()
   }
-  if (adjust) context.filter = filterFor(adjust, blur)
+  if (adjust && !graded) context.filter = filterFor(adjust, blur)
   draw()
   context.filter = 'none'
-  if (adjust?.warmth) {
+  if (!graded && adjust?.warmth) {
     context.globalCompositeOperation = 'soft-light'
     context.globalAlpha = Math.abs(adjust.warmth) / 130
     context.fillStyle = adjust.warmth > 0 ? '#ff9a1f' : '#1f8bff'
@@ -54,7 +57,7 @@ function prepare(source: Picture, layer: ImageLayer | VideoLayer, width: number,
     context.globalCompositeOperation = 'destination-in'
     draw()
   }
-  if (adjust?.vignette) {
+  if (!graded && adjust?.vignette) {
     const reach = Math.hypot(canvas.width, canvas.height) / 2
     const shade = context.createRadialGradient(canvas.width / 2, canvas.height / 2, reach * 0.35, canvas.width / 2, canvas.height / 2, reach)
     shade.addColorStop(0, 'rgba(0, 0, 0, 0)')
@@ -89,7 +92,7 @@ export function pictureAttrs(layer: ImageLayer | VideoLayer): Pick<Konva.ShapeCo
       if (!picture || (picture instanceof HTMLVideoElement && picture.readyState < 2)) return
       const matrix = context._context.getTransform()
       const density = Math.min(Math.hypot(matrix.a, matrix.b), MAX_SIDE / Math.max(layer.width, layer.height))
-      const prepared = prepare(picture, layer, Math.max(1, layer.width * density), Math.max(1, layer.height * density))
+      const prepared = prepare(picture, layer, Math.max(1, layer.width * density), Math.max(1, layer.height * density), density)
       const box = cropBox(layer.crop, layer.width, layer.height)
       if (prepared) context.drawImage(prepared, box.x, box.y, box.width, box.height)
     },

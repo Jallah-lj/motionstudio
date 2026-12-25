@@ -3,7 +3,7 @@ import { planClip } from '../../src/engine/audio-operations'
 import { resolveLayerAtFrame } from '../../src/engine/animation'
 import { detectBeats } from '../../src/engine/beats'
 import { createCaptionLayer, wordsToCaptions } from '../../src/engine/captions'
-import { cropBox, cropToAspect, sanitizeAdjust, sanitizeCaptions, sanitizeCrop } from '../../src/engine/layer-looks'
+import { cropBox, cropToAspect, NEUTRAL_ADJUST, sanitizeAdjust, sanitizeCaptions, sanitizeCrop } from '../../src/engine/layer-looks'
 import { createLayer, createProject } from '../../src/engine/project-factory'
 import { deserializeProject, serializeProject } from '../../src/engine/project-serializer'
 import type { TextLayer, VideoAsset, VideoLayer } from '../../src/engine/types'
@@ -45,8 +45,8 @@ describe('speed', () => {
 
 describe('colour, crop and gradient', () => {
   it('drops settings that change nothing and keeps the rest in range', () => {
-    expect(sanitizeAdjust({ brightness: 0, contrast: 0, saturation: 0, warmth: 0, vignette: 0, blur: 0 })).toBeNull()
-    expect(sanitizeAdjust({ brightness: 500, contrast: NaN, saturation: -500, warmth: 1.4, vignette: -5, blur: 0 })).toEqual({ brightness: 100, contrast: 0, saturation: -100, warmth: 1, vignette: 0, blur: 0 })
+    expect(sanitizeAdjust(NEUTRAL_ADJUST)).toBeNull()
+    expect(sanitizeAdjust({ ...NEUTRAL_ADJUST, brightness: 500, contrast: NaN, saturation: -500, warmth: 1.4, vignette: -5, skin: 140, shadows: -30, glow: -4 })).toEqual({ ...NEUTRAL_ADJUST, brightness: 100, saturation: -100, warmth: 1, skin: 100, shadows: -30 })
     expect(sanitizeCrop({ left: 0, top: 0, right: 0, bottom: 0, radius: 0 })).toBeNull()
     const crop = sanitizeCrop({ left: 0.9, top: 0, right: 0.9, bottom: 0, radius: 0 })!
     expect(crop.left + crop.right).toBeCloseTo(0.95)
@@ -61,7 +61,7 @@ describe('colour, crop and gradient', () => {
     const shape = store().addLayer('rectangle', { x: 0, y: 0 })
     store().addVideoLayer(asset, 0)
     const gradient = { type: 'linear' as const, angle: 90, color: '#FF0000', startOpacity: 1, endOpacity: 0 }
-    const adjust = { brightness: 10, contrast: 0, saturation: 0, warmth: 0, vignette: 0, blur: 0 }
+    const adjust = { ...NEUTRAL_ADJUST, brightness: 10 }
     const clip = scene().layers.find((layer) => layer.type === 'video')!
     store().updateLayers(new Map([[shape.id, { gradient, adjust }], [clip.id, { gradient, adjust }]]))
     const find = (id: string) => scene().layers.find((layer) => layer.id === id)

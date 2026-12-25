@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { resolveLayerAtFrame, upsertKeyframe } from '../../src/engine/animation'
-import { autoEdit, EDIT_STYLES, liveliestStart, planCuts } from '../../src/engine/auto-edit'
+import { autoEdit, liveliestStart, planCuts } from '../../src/engine/auto-edit'
 import type { EditItem } from '../../src/engine/auto-edit'
 import { createCaptionLayer, wordsToCaptions } from '../../src/engine/captions'
 import { edgeColor, keyPixels, keySettings } from '../../src/engine/chroma'
 import { captionState, captionWordStarts, cropBox } from '../../src/engine/layer-looks'
+import { splitLines } from '../../src/engine/edit-scenes'
+import { EDIT_STYLES } from '../../src/engine/edit-styles'
 import { photoSlots, replacePicture, replacePictures } from '../../src/engine/picture-frames'
 import { createImageLayer, createLayer, createProject } from '../../src/engine/project-factory'
 import { parseProjectData } from '../../src/engine/project-serializer'
@@ -24,6 +26,15 @@ const size = (id: string) => OUTPUT_SIZES.find((option) => option.id === id)!
 function expectValid(project: Project) {
   const result = parseProjectData(project)
   expect(result.ok ? null : result.error).toBeNull()
+}
+
+/** Whether what is left of the layer after cropping lies over a point. */
+function hides(layer: Layer, x: number, y: number): boolean {
+  const turn = (-layer.rotation * Math.PI) / 180
+  const [dx, dy] = [(x - layer.x - layer.width / 2) / layer.scale, (y - layer.y - layer.height / 2) / layer.scale]
+  const [u, v] = [dx * Math.cos(turn) - dy * Math.sin(turn) + layer.width / 2, dx * Math.sin(turn) + dy * Math.cos(turn) + layer.height / 2]
+  const crop = layer.crop ?? { left: 0, right: 0, top: 0, bottom: 0 }
+  return u >= crop.left * layer.width - 0.5 && u <= (1 - crop.right) * layer.width + 0.5 && v >= crop.top * layer.height - 0.5 && v <= (1 - crop.bottom) * layer.height + 0.5
 }
 
 /** What is seen of a layer at a frame. */
@@ -214,14 +225,11 @@ describe('auto edit', () => {
     const [scene] = project.scenes
     expect(scene.durationFrames / project.fps).toBeGreaterThan(12)
     expect(scene.durationFrames / project.fps).toBeLessThan(18)
-    // Something fills the canvas at every moment.
-    for (let frame = 0; frame < scene.durationFrames; frame += 7) {
-      const covered = scene.layers.some((layer) => {
-        if ((layer.type !== 'image' && layer.type !== 'video') || frame < layer.inFrame || frame >= (layer.outFrame ?? Infinity)) return false
-        const now = resolveLayerAtFrame(layer, frame)
-        return now.scale >= 0.999 && now.x <= 0.5 && now.y <= 0.5 && now.x + now.width >= 1079.5 && now.y + now.height >= 1919.5
-      })
-      expect(covered, `frame ${frame}`).toBe(true)
+    // Nothing empty shows at any moment, also while pictures move, turn and grow.
+    const spots = [2, 540, 1078].flatMap((x) => [2, 700, 1300, 1918].map((y) => [x, y]))
+    for (let frame = 0; frame < scene.durationFrames; frame += 1) {
+      const there = scene.layers.filter((layer) => (layer.type === 'image' || layer.type === 'video' || ['Backdrop', 'Table', 'Paper'].includes(layer.name)) && frame >= layer.inFrame && frame < (layer.outFrame ?? Infinity)).map((layer) => resolveLayerAtFrame(layer, frame))
+      for (const [x, y] of spots) expect(there.some((layer) => layer.opacity > 0.99 && hides(layer, x, y)), `frame ${frame} at ${x}, ${y}`).toBe(true)
     }
     // The loop is repeated to the end, without a gap.
     const played = scene.audio.reduce((sum, sound) => sum + sound.duration, 0)
@@ -237,6 +245,16 @@ describe('auto edit', () => {
 
   it('works with one photo, no music and a long title', () => {
     expectValid(autoEdit({ items: [items[0]], style: 'cinematic', width: 1920, height: 1080, seconds: null, music: null, title: 'A very long title that somebody typed for their video of the day', ending: 'Bye', keepSound: true }))
+  })
+
+  it('puts titles on lines of similar length without breaking words', () => {
+    expect(splitLines('Congratulations!')).toEqual(['Congratulations!'])
+    expect(splitLines('Our big day')).toEqual(['Our big day'])
+    const long = 'A very long title that somebody typed for their video'
+    const lines = splitLines(long)
+    expect(lines.join(' ')).toBe(long)
+    expect(lines).toHaveLength(4)
+    expect(Math.max(...lines.map((line) => line.length))).toBeLessThan(20)
   })
 
   it('skips a quiet opening', () => {

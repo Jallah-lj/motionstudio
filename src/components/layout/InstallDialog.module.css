@@ -36,7 +36,8 @@
   flex: none;
   padding: 9px 16px;
   border-radius: var(--radius-sm);
-  background: var(--color-gold);
+  background: var(--gradient-gold);
+  box-shadow: var(--shadow-gold);
   color: var(--color-on-gold);
   font-size: 13px;
   font-weight: 650;
@@ -128,7 +129,8 @@
   min-height: 44px;
   margin-top: 18px;
   border-radius: var(--radius-md);
-  background: var(--color-gold);
+  background: var(--gradient-gold);
+  box-shadow: var(--shadow-gold);
   color: var(--color-on-gold);
   font-weight: 600;
 }

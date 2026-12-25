@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { encodeWav } from '../../src/audio/audio-data'
 import { readFile } from 'node:fs/promises'
-import { createObject, openEditor, readStored, recordClip } from './helpers'
+import { createObject, goToFrame, openEditor, readStored, recordClip } from './helpers'
 
 /** The canvas colour at a fraction of the stage's width and height. */
 const pixel = (page: Page, x: number, y: number) =>
@@ -58,11 +58,83 @@ async function open(page: Page, section: string) {
   if ((await heading.getAttribute('aria-expanded')) === 'false') await heading.click()
 }
 
+test('fixes the light and smooths only skin', async ({ page }) => {
+  await openEditor(page)
+  await addPhoto(page, '#26221e')
+  await open(page, 'Light and colour')
+  const dark = await pixel(page, 640, 360)
+  await page.getByTestId('fix-light').click()
+  await expect.poll(async () => (await pixel(page, 640, 360))[0]).toBeGreaterThan(dark[0] + 8)
+  await page.getByTestId('look-none').click()
+  await expect.poll(() => pixel(page, 640, 360)).toEqual(dark)
+  await page.getByTestId('adjust-shadows').fill('80')
+  await page.getByTestId('adjust-shadows').press('Enter')
+  await expect.poll(async () => (await pixel(page, 640, 360))[0]).toBeGreaterThan(dark[0] + 8)
+  // Every look shows the photo itself.
+  await expect(page.locator('[data-testid^=look-] canvas')).toHaveCount(16)
+
+  const patches = await page.evaluate(async () => {
+    const load = async (paint: (x: number, y: number) => string) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 400 })
+      const context = canvas.getContext('2d')!
+      for (let i = 0; i < 10_000; i += 1) {
+        const [x, y] = [i % 100, Math.floor(i / 100)]
+        context.fillStyle = paint(x, y)
+        context.fillRect(x * 4, y * 4, 4, 4)
+      }
+      return canvas.toDataURL('image/png').split(',')[1]
+    }
+    const spots = (x: number, y: number) => (x + y) % 2 === 0
+    return [await load((x, y) => (spots(x, y) ? '#8a5a3e' : '#7c4e34')), await load((x, y) => (spots(x, y) ? '#3e6a8a' : '#345c7c'))]
+  })
+  const contrast = () => page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-testid=canvas-container] canvas')!
+    const { data } = canvas.getContext('2d')!.getImageData(canvas.width / 2 - 20, canvas.height / 2 - 20, 40, 40)
+    const reds = Array.from({ length: 1600 }, (_, index) => data[index * 4 + 1])
+    return Math.max(...reds) - Math.min(...reds)
+  })
+  const change = async (patch: string) => {
+    await page.getByTestId('image-input').setInputFiles({ name: 'patch.png', mimeType: 'image/png', buffer: Buffer.from(patch, 'base64') })
+    await expect(page.getByTestId('adjust-skin')).toBeVisible()
+    await expect.poll(contrast).toBeGreaterThan(5)
+    const before = await contrast()
+    await page.getByTestId('adjust-skin').fill('100')
+    await page.getByTestId('adjust-skin').press('Enter')
+    await page.waitForTimeout(300)
+    return (await contrast()) / before
+  }
+  expect(await change(patches[0])).toBeLessThan(0.7)
+  expect(await change(patches[1])).toBeGreaterThan(0.9)
+})
+
+test('never stores a photo the browser hands back empty', async ({ page }) => {
+  await page.addInitScript(() => {
+    // Like a phone out of memory: the first large picture is not drawn, and nothing says so.
+    const draw = CanvasRenderingContext2D.prototype.drawImage
+    let failed = false
+    CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...parts: unknown[]) {
+      if (!failed && parts[0] instanceof ImageBitmap && this.canvas.width >= 600) return void (failed = true)
+      return Reflect.apply(draw, this, parts)
+    } as typeof draw
+  })
+  await openEditor(page)
+  const jpeg = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 })
+    const context = canvas.getContext('2d')!
+    context.fillStyle = '#4060c0'
+    context.fillRect(0, 0, 1280, 720)
+    return canvas.toDataURL('image/jpeg', 1).split(',')[1]
+  })
+  await page.getByTestId('image-input').setInputFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') })
+  await expect(page.getByTestId('layer-count')).toHaveText('1')
+  await expect.poll(async () => (await pixel(page, 640, 360)).every((value, index) => Math.abs(value - [0x40, 0x60, 0xc0][index]) <= 4)).toBe(true)
+})
+
 test('colours and crops a photo, and undoes it', async ({ page }) => {
   await openEditor(page)
   await addPhoto(page, '#4060c0')
   await expect.poll(async () => near(await pixel(page, 640, 360), [0x40, 0x60, 0xc0])).toBe(true)
-  await open(page, 'Colour')
+  await open(page, 'Light and colour')
   await page.getByTestId('look-bw').click()
   await expect.poll(async () => new Set(await pixel(page, 640, 360)).size).toBe(1)
   await page.keyboard.press('Control+Z')
@@ -109,12 +181,11 @@ test('marks the beats of music and snaps to them', async ({ page }) => {
   for (const gap of gaps) expect(Math.abs(gap - project.fps / 2)).toBeLessThanOrEqual(1)
 
   // Clicking just beside a marker lands on it; with Alt it doesn't.
-  const ruler = (await page.getByTestId('timeline-ruler').boundingBox())!
   const frame = page.getByTestId('timeline-ruler')
-  await page.mouse.click(ruler.x + (markers[2] + 1) * 8 + 4, ruler.y + 20)
+  await goToFrame(page, markers[2] + 1)
   await expect(frame).toHaveAttribute('aria-valuenow', String(markers[2]))
   await page.keyboard.down('Alt')
-  await page.mouse.click(ruler.x + (markers[2] + 1) * 8 + 4, ruler.y + 20)
+  await goToFrame(page, markers[2] + 1)
   await page.keyboard.up('Alt')
   await expect(frame).toHaveAttribute('aria-valuenow', String(markers[2] + 1))
   await page.getByTestId('clear-markers').click()
@@ -188,6 +259,23 @@ test.describe('exported videos', () => {
       return { colours, duration: video.duration }
     }, times)
   }
+
+  test('blend neighbouring pictures in smooth slow motion', async ({ page }) => {
+    test.setTimeout(90_000)
+    await openEditor(page)
+    await page.getByTestId('image-input').setInputFiles({ name: 'clip.mp4', mimeType: 'video/mp4', buffer: await recordClip(page) })
+    await expect(page.getByTestId('prop-video-info')).toContainText('320 × 180')
+    await page.getByTestId('speed-0.25').click()
+    await expect(page.getByTestId('prop-smooth')).toBeChecked()
+    // Somewhere around 2.4 seconds red turns blue: with blending there are purple pictures in between.
+    const times = Array.from({ length: 21 }, (_, index) => 2 + index / 30)
+    const isPurple = ([red, , blue]: number[]) => red > 40 && blue > 40
+    await page.getByTestId('export-open').click()
+    expect((await exportAndWatch(page, times)).colours.some(isPurple)).toBe(true)
+    await page.getByTestId('prop-smooth').uncheck()
+    await page.getByTestId('export-open').click()
+    expect((await exportAndWatch(page, times)).colours.some(isPurple)).toBe(false)
+  })
 
   test('keep slow motion and colours', async ({ page }) => {
     test.setTimeout(90_000)

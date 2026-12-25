@@ -3,6 +3,8 @@ import { stopSoundPreview } from '../../audio/audio-player'
 import { importAudioFile, placeSound } from '../../services/audio-import'
 import { downloadTrack, loadTracks, searchMusic } from '../../services/music/music-archive'
 import type { MusicRelease, MusicTrack } from '../../services/music/music-archive'
+import { COLLECTION_ARTIST, collectionTracks, SONG_COLLECTIONS } from '../../services/music/song-collections'
+import type { SongCollection } from '../../services/music/song-collections'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { Icons } from '../icons'
@@ -16,9 +18,9 @@ type Results = { status: 'idle' } | { status: 'loading' } | { status: 'error' } 
 /** Enough to choose a good part of the song, even for a short animation. */
 const MIN_SECONDS = 90
 
-function sceneSeconds(): number {
+function keepSeconds(): number {
   const state = useProjectStore.getState()
-  return selectActiveScene(state).durationFrames / state.project.fps
+  return Math.max(MIN_SECONDS, selectActiveScene(state).durationFrames / state.project.fps + 30)
 }
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
@@ -30,6 +32,7 @@ export function MusicSearch({ onAdded }: { onAdded: () => void }) {
   const [searched, setSearched] = useState('')
   const [nonCommercial, setNonCommercial] = useState(false)
   const [results, setResults] = useState<Results>({ status: 'idle' })
+  const [collection, setCollection] = useState<{ id: string; tracks: MusicTrack[] } | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [tracks, setTracks] = useState<MusicTrack[] | 'loading' | 'error'>('loading')
@@ -61,6 +64,7 @@ export function MusicSearch({ onAdded }: { onAdded: () => void }) {
     searchRequest.current?.abort()
     const request = (searchRequest.current = new AbortController())
     setSearched(query)
+    setCollection(null)
     setOpenId(null)
     setLoadingMore(false)
     setResults({ status: 'loading' })
@@ -70,6 +74,17 @@ export function MusicSearch({ onAdded }: { onAdded: () => void }) {
     } catch {
       if (!request.signal.aborted) setResults({ status: 'error' })
     }
+  }
+
+  const openCollection = (chosen: SongCollection) => {
+    stop()
+    searchRequest.current?.abort()
+    trackRequest.current?.abort()
+    setTerms('')
+    setSearched('')
+    setOpenId(null)
+    setResults({ status: 'idle' })
+    setCollection(collection?.id === chosen.id ? null : { id: chosen.id, tracks: collectionTracks(chosen, keepSeconds()) })
   }
 
   const showMore = async () => {
@@ -97,7 +112,7 @@ export function MusicSearch({ onAdded }: { onAdded: () => void }) {
     setOpenId(release.id)
     setTracks('loading')
     try {
-      const found = await loadTracks(release, Math.max(MIN_SECONDS, sceneSeconds() + 30), request.signal)
+      const found = await loadTracks(release, keepSeconds(), request.signal)
       if (!request.signal.aborted) setTracks(found)
     } catch {
       if (!request.signal.aborted) setTracks('error')
@@ -155,6 +170,44 @@ export function MusicSearch({ onAdded }: { onAdded: () => void }) {
     }
   }
 
+  const trackRow = (track: MusicTrack) => (
+    <div key={track.url} className={styles.track} data-playing={playing === track.url || undefined}>
+      <IconButton
+        size="sm"
+        label={playing === track.url ? `Stop ${track.title}` : `Listen to ${track.title}`}
+        icon={playing === track.url ? <Icons.Stop /> : <Icons.Play />}
+        onClick={() => void togglePlay(track)}
+        data-testid="music-play"
+      />
+      <span>
+        {track.title}
+        <small>
+          {track.seconds ? clock(track.seconds) : ''}
+          {playing === track.url && buffering ? ' · loading…' : track.addedSeconds ? ` · adds the first ${clock(track.addedSeconds)}` : ''}
+        </small>
+      </span>
+      {adding?.url === track.url ? (
+        <button
+          type="button"
+          className={styles.cancel}
+          aria-label={`Cancel adding ${track.title}`}
+          title="Cancel"
+          onClick={() => {
+            addRequest.current?.abort()
+            setAdding(null)
+          }}
+          data-testid="music-cancel"
+        >
+          {adding.percent}% <Icons.Close />
+        </button>
+      ) : (
+        <button type="button" className={styles.add} disabled={adding !== null} aria-label={`Add ${track.title}`} onClick={() => void add(track)} data-testid="music-add">
+          Add
+        </button>
+      )}
+    </div>
+  )
+
   return (
     <section className={styles.search} aria-label="Find songs">
       <form
@@ -171,6 +224,21 @@ export function MusicSearch({ onAdded }: { onAdded: () => void }) {
           Search
         </button>
       </form>
+      <h3 className={styles.label}>Songs for an occasion</h3>
+      <div className={styles.chips}>
+        {SONG_COLLECTIONS.map((each) => (
+          <button key={each.id} type="button" aria-pressed={collection?.id === each.id} onClick={() => openCollection(each)} data-testid={`songs-${each.id}`}>
+            {each.label}
+          </button>
+        ))}
+      </div>
+      {collection && (
+        <div className={styles.collection} data-testid="song-collection">
+          {collection.tracks.map(trackRow)}
+          <p className={styles.note}>By {COLLECTION_ARTIST}. Free for any video, also for business, as long as you credit him. The export window has the text to copy.</p>
+        </div>
+      )}
+      <h3 className={styles.label}>Search by style</h3>
       <div className={styles.chips}>
         {STYLES.map((style) => (
           <button
@@ -200,7 +268,7 @@ export function MusicSearch({ onAdded }: { onAdded: () => void }) {
       </label>
 
       <div aria-live="polite">
-        {results.status === 'idle' && <p className={styles.note}>Openly licensed music from artists around the world, from the Internet Archive. Chart hits aren’t included, because they can’t be used without a paid licence.</p>}
+        {results.status === 'idle' && !collection && <p className={styles.note}>Openly licensed music from artists around the world, from the Internet Archive. Chart hits aren’t included, because they can’t be used without a paid licence.</p>}
         {results.status === 'loading' && <p className={styles.note}>Searching…</p>}
         {results.status === 'error' && <p className={styles.note}>The music archive didn’t answer. Check your connection and search again.</p>}
         {results.status === 'ready' && results.releases.length === 0 && <p className={styles.note}>Nothing found for “{searched}”. Try a style, a mood or an instrument.</p>}
@@ -226,43 +294,7 @@ export function MusicSearch({ onAdded }: { onAdded: () => void }) {
                   {tracks === 'error' && <p className={styles.note}>These songs could not be loaded.</p>}
                   {Array.isArray(tracks) && tracks.length === 0 && <p className={styles.note}>No MP3 songs here.</p>}
                   {Array.isArray(tracks) &&
-                    tracks.map((track) => (
-                      <div key={track.url} className={styles.track} data-playing={playing === track.url || undefined}>
-                        <IconButton
-                          size="sm"
-                          label={playing === track.url ? `Stop ${track.title}` : `Listen to ${track.title}`}
-                          icon={playing === track.url ? <Icons.Stop /> : <Icons.Play />}
-                          onClick={() => void togglePlay(track)}
-                          data-testid="music-play"
-                        />
-                        <span>
-                          {track.title}
-                          <small>
-                            {track.seconds ? clock(track.seconds) : ''}
-                            {playing === track.url && buffering ? ' · loading…' : track.addedSeconds ? ` · adds the first ${clock(track.addedSeconds)}` : ''}
-                          </small>
-                        </span>
-                        {adding?.url === track.url ? (
-                          <button
-                            type="button"
-                            className={styles.cancel}
-                            aria-label={`Cancel adding ${track.title}`}
-                            title="Cancel"
-                            onClick={() => {
-                              addRequest.current?.abort()
-                              setAdding(null)
-                            }}
-                            data-testid="music-cancel"
-                          >
-                            {adding.percent}% <Icons.Close />
-                          </button>
-                        ) : (
-                          <button type="button" className={styles.add} disabled={adding !== null} aria-label={`Add ${track.title}`} onClick={() => void add(track)} data-testid="music-add">
-                            Add
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                    tracks.map(trackRow)}
                 </div>
               )}
             </li>

@@ -10,11 +10,13 @@ interface ModalProps {
   testId?: string
   /** Prevent closing (e.g. while an export is running). */
   locked?: boolean
-  size?: 'normal' | 'wide'
+  size?: 'normal' | 'wide' | 'stage'
+  /** Leaves the title to the content; it is still read out. */
+  bare?: boolean
 }
 
 /** Accessible modal dialog: focus moves inside, Escape and backdrop clicks close it, keys don't reach editor shortcuts. */
-export function Modal({ title, onClose, children, testId, locked, size = 'normal' }: ModalProps) {
+export function Modal({ title, onClose, children, testId, locked, size = 'normal', bare }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -27,6 +29,7 @@ export function Modal({ title, onClose, children, testId, locked, size = 'normal
   return (
     <div
       className={styles.backdrop}
+      data-size={size}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget && !locked) onClose()
       }}
@@ -45,8 +48,8 @@ export function Modal({ title, onClose, children, testId, locked, size = 'normal
           event.stopPropagation()
         }}
       >
-        <header className={styles.header}>
-          <h2 className={styles.title}>{title}</h2>
+        <header className={styles.header} data-bare={bare || undefined}>
+          {!bare && <h2 className={styles.title}>{title}</h2>}
           <button type="button" className={styles.close} onClick={onClose} aria-label="Close" disabled={locked} data-close>
             <Icons.Close />
           </button>

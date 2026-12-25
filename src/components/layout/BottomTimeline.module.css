@@ -6,59 +6,90 @@
   height: 100%;
   min-height: 0;
   background: var(--color-panel);
-  border-top: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
 }
 
 .header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 16px;
-  height: 42px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--color-border);
+  height: 56px;
+  padding: 0 14px;
   flex: none;
 }
 
 .transport {
   display: flex;
+  align-items: center;
   gap: 2px;
+  min-width: 0;
 }
 
 .readout {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
+  margin-left: 12px;
+  color: var(--color-text-faint);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.readoutLabel {
-  color: var(--color-text-faint);
-  font-size: 11px;
-}
-
-.readoutValue {
-  min-width: 3ch;
+.readout b {
   color: var(--color-text);
-  font-weight: 600;
+  font-weight: 550;
 }
 
-.readoutTotal,
-.fps {
+.playback {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.time {
+  min-width: 46px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.total {
   color: var(--color-text-faint);
-  font-size: 12px;
+  text-align: left;
 }
 
-.timecode {
-  margin-left: 8px;
-  color: var(--color-accent-text);
-  font-family: var(--font-mono);
-  font-size: 12px;
+.play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: var(--color-text);
+  border-radius: 50%;
+  color: var(--color-bg);
+  transition: scale 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.play:hover {
+  scale: 1.06;
+}
+
+.play svg {
+  width: 18px;
+  height: 18px;
+}
+
+.side {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
 }
 
 .hint {
-  margin-left: auto;
   color: var(--color-text-faint);
-  font-size: 11px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .body {
@@ -69,13 +100,15 @@
 .scroller {
   height: 100%;
   overflow: auto;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
 .grid {
   position: relative;
   display: grid;
   grid-template-columns: var(--label-width) max-content;
-  grid-auto-rows: minmax(34px, auto);
+  grid-auto-rows: minmax(42px, auto);
+  grid-template-rows: 30px;
   align-content: start;
   min-height: 100%;
 }
@@ -87,10 +120,9 @@
   z-index: 7;
   display: flex;
   align-items: center;
-  padding: 0 12px;
+  padding: 0 16px;
   background: var(--color-panel);
   border-bottom: 1px solid var(--color-border);
-  border-right: 1px solid var(--color-border);
   color: var(--color-text-faint);
   font-size: 11px;
 }
@@ -99,7 +131,7 @@
   position: sticky;
   top: 0;
   z-index: 4;
-  height: 34px;
+  height: 30px;
   background: var(--color-panel);
   border-bottom: 1px solid var(--color-border);
   cursor: ew-resize;
@@ -127,7 +159,7 @@
   top: 4px;
   padding-left: 3px;
   color: var(--color-text-faint);
-  font-size: 10px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
@@ -145,13 +177,11 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 0 8px 0 4px;
+  padding: 0 10px 0 8px;
   overflow: hidden;
   background: var(--color-panel);
-  border-right: 1px solid var(--color-border);
-  border-bottom: 1px solid var(--color-border-subtle);
-  color: var(--color-text-muted);
-  font-size: 12px;
+  color: var(--color-text);
+  font-size: 13px;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -162,9 +192,8 @@
 }
 
 .rowContents[data-selected] .rowLabel {
-  background: var(--color-accent-soft-solid);
   color: var(--color-accent-text);
-  font-weight: 600;
+  font-weight: 550;
 }
 
 .rowContents[data-hidden] .rowLabel,
@@ -172,41 +201,84 @@
   opacity: 0.4;
 }
 
+/* What a clip holds decides its colour. */
+.rowContents {
+  --clip: var(--track-shape);
+  --clip-ink: var(--track-shape-ink);
+}
+
+.rowContents[data-kind='text'] {
+  --clip: var(--track-text);
+  --clip-ink: var(--track-text-ink);
+}
+
+.rowContents[data-kind='effect'] {
+  --clip: var(--track-effect);
+  --clip-ink: var(--track-effect-ink);
+}
+
+.rowContents[data-kind='media'] {
+  --clip: var(--track-media);
+}
+
+.rowContents[data-kind='audio'] {
+  --clip: var(--track-audio);
+  --clip-ink: var(--track-audio-ink);
+}
+
+.kindMark {
+  flex: none;
+  width: 3px;
+  height: 18px;
+  margin: 0 9px 0 4px;
+  background: var(--clip);
+  border-radius: 3px;
+}
+
+/* Stays in view while a long clip is scrolled. */
+.clipName {
+  position: sticky;
+  left: calc(var(--label-width) + 10px);
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 10px;
+  font-size: 12.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Keyframes run along the lower edge, so the name moves up for them. */
+.track:has(> .keyframe) .clipName {
+  height: 22px;
+}
+
 .track {
   position: relative;
-  border-bottom: 1px solid var(--color-border-subtle);
-  background-image: repeating-linear-gradient(to right, var(--color-tick-faint) 0 1px, transparent 1px var(--tick));
 }
 
 .trackBar {
   position: absolute;
-  top: 7px;
-  bottom: 7px;
-  border-radius: 5px;
-  background: var(--color-layer-bar);
+  top: 4px;
+  bottom: 4px;
+  overflow: clip;
+  background-color: var(--clip);
+  border-radius: 8px;
+  color: var(--clip-ink);
   cursor: grab;
-  box-shadow: inset 0 0 0 1px var(--color-edge);
 }
 
 .rowContents[data-selected] .trackBar {
-  background-color: var(--color-gold);
+  box-shadow: 0 0 0 2px var(--color-panel), 0 0 0 4px var(--color-accent);
 }
 
-.rowContents[data-media] .track {
-  min-height: 48px;
-}
 
 .trackBar[data-media] {
-  top: 6px;
-  bottom: 6px;
-  overflow: hidden;
   background-repeat: repeat-x;
   background-size: auto 100%;
 }
 
-.rowContents[data-selected] .trackBar[data-media] {
-  box-shadow: 0 0 0 2px var(--color-gold);
-}
 
 .thumbnails {
   position: absolute;
@@ -245,7 +317,7 @@
 
 .markerLine {
   position: absolute;
-  top: 34px;
+  top: 30px;
   bottom: 0;
   z-index: 1;
   width: 1px;
@@ -254,19 +326,6 @@
   pointer-events: none;
 }
 
-.rowContents[data-selected] .track {
-  background-color: var(--color-accent-soft);
-}
-
-/* The layer's own colour, since the bars no longer carry it. */
-.layerDot {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  margin: 0 7px 0 2px;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px var(--color-edge);
-}
 
 .trimHandle {
   position: absolute;
@@ -291,18 +350,18 @@
 }
 
 .audioTrack {
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 4px;
 }
 
 .clip {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
+  top: 4px;
+  bottom: 4px;
   overflow: hidden;
-  background: var(--color-clip);
-  color: var(--color-text-muted);
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 1px var(--color-edge);
+  background: var(--clip);
+  border-radius: 8px;
+  color: var(--clip-ink);
   cursor: grab;
   touch-action: none;
 }
@@ -312,8 +371,7 @@
 }
 
 .rowContents[data-selected] .clip {
-  background: var(--color-accent-soft-solid);
-  box-shadow: inset 0 0 0 1.5px var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-panel), 0 0 0 4px var(--color-accent);
 }
 
 .wave {
@@ -388,22 +446,33 @@
 }
 
 .propertyTrack {
-  background-color: var(--color-bg);
+  background-color: var(--color-canvas-bg);
 }
 
 .keyframe {
   position: absolute;
-  top: 50%;
+  top: calc(100% - 12px);
   /* Above the trim handles, so a keyframe on the first or last frame can still be grabbed. */
   z-index: 3;
-  width: 12px;
-  height: 12px;
-  margin-left: -6px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
   background: var(--color-key);
-  border: 1.5px solid var(--color-panel);
+  border: 1.5px solid var(--color-key-edge);
   border-radius: 2px;
   transform: translateY(-50%) rotate(45deg);
   cursor: ew-resize;
+}
+
+.propertyTrack .keyframe {
+  top: 50%;
+}
+
+/* Easier to hit than it is large. */
+.keyframe::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
 }
 
 .keyframe:hover {
@@ -476,30 +545,31 @@
 }
 
 /* Phones on their side and small tablets. */
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .hint,
-  .fps,
-  .readoutLabel {
-    display: none;
-  }
   .readout {
-    white-space: nowrap;
-  }
-  .zoom {
-    margin-left: auto;
+    display: none;
   }
 }
 
 @media (max-width: 720px) {
   .timeline {
-    --label-width: 108px;
+    --label-width: 92px;
   }
   .header {
-    gap: 6px;
-    padding: 0 6px;
+    gap: 8px;
+    padding: 0 10px;
   }
-  .timecode {
+  .header[data-keys] {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  .header[data-keys] .total {
     display: none;
+  }
+  .rowLabel,
+  .rowLabelEmpty {
+    padding: 0 4px;
+    font-size: 12px;
   }
   .keyTools {
     min-width: 0;
@@ -511,15 +581,15 @@
   .keyCount {
     display: none;
   }
-  .hint {
-    display: none;
-  }
 }
 
-/* The smallest phones: the frame number alone. */
-@media (max-width: 350px) {
-  .readoutTotal {
-    display: none;
+@media (max-height: 520px) {
+  .header {
+    height: 44px;
+  }
+  .play {
+    width: 34px;
+    height: 34px;
   }
 }
 
@@ -539,8 +609,5 @@
 @media (max-width: 700px) {
   .header .inMore {
     display: none;
-  }
-  .readout {
-    margin-left: 4px;
   }
 }

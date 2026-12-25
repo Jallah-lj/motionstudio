@@ -23,6 +23,7 @@ import type { User } from 'firebase/auth'
 import type { CollectionReference, DocumentReference, Firestore } from 'firebase/firestore/lite'
 import type * as FirestoreLiteModule from 'firebase/firestore/lite'
 import type { ProjectSummary } from '../../engine/types'
+import { reportId } from '../problem-report'
 import { CloudError, createShareId, isConflict, MAX_CLOUD_LENGTH, SHARE_ID_PATTERN, SyncConflictError } from './cloud-backend'
 import type { CloudBackend, CloudProjectRecord, CloudUser } from './cloud-backend'
 import type { FirebaseWebConfig } from './firebase-config'
@@ -43,6 +44,9 @@ import type { FirebaseWebConfig } from './firebase-config'
  *   shares/{shareId}                 ownerUid, projectId, name, updatedAt, savedAt, chunkCount, size
  *   shares/{shareId}/chunks/{index}  data
  *
+ *   reports/{hour}-{0..99}           message, error, device, screen, version, sentAt
+ *
+ * Anyone can add a report, but only the Firebase console can read them.
  * A share is a read-only snapshot: anyone with the (unguessable) id can read
  * it; only its owner can create, update, list or delete it.
  */
@@ -321,6 +325,23 @@ export function createFirebaseBackend({ googleSignIn, ...config }: FirebaseWebCo
         return entry ? { id: entry.id, projectId, updatedAt: String(entry.data().updatedAt) } : null
       } catch (error) {
         throw toCloudError(error, 'Could not check the share link.')
+      }
+    },
+
+    async sendReport(report) {
+      try {
+        const { fs, db } = await firestore()
+        // A place that is already taken is refused, so try a few others.
+        for (let attempt = 1; ; attempt += 1) {
+          try {
+            return await fs.setDoc(fs.doc(db, 'reports', reportId()), { ...report, sentAt: fs.serverTimestamp() })
+          } catch (error) {
+            if (attempt === 4 || toCloudError(error, '').code !== 'permission-denied') throw error
+          }
+        }
+      } catch (error) {
+        const { code } = toCloudError(error, '')
+        throw new CloudError(code === 'permission-denied' ? 'The report could not be accepted right now. Try again in an hour.' : 'The report could not be sent. Check your connection and try again.', code, { cause: error })
       }
     },
 

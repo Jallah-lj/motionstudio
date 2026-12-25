@@ -1,4 +1,5 @@
 import { birthday, churchEvent, graduation, shopPromo, wedding } from './event-templates'
+import { christmas, newYear } from './season-templates'
 import { assemble, build, OVERSHOOT } from './template-parts'
 import type { Project } from './types'
 
@@ -169,6 +170,8 @@ const quotePost = () =>
   )
 
 export const TEMPLATES: readonly ProjectTemplate[] = [
+  { id: 'new-year', name: 'New Year', description: '2 photos, countdown and fireworks', posterFrame: 176, photos: true, create: newYear },
+  { id: 'christmas', name: 'Christmas', description: '3 photos, tree of lights and snow', posterFrame: 60, photos: true, create: christmas },
   { id: 'birthday', name: 'Birthday', description: '3 photos, confetti and a wish', posterFrame: 50, photos: true, create: birthday },
   { id: 'graduation', name: 'Graduation', description: '2 photos with woven bands', posterFrame: 60, photos: true, create: graduation },
   { id: 'wedding', name: 'Wedding', description: '2 photos, invitation and date', posterFrame: 80, photos: true, create: wedding },

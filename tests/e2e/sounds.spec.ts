@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { ALL_FORMATS, BufferSource, Input } from 'mediabunny'
 import { encodeWav } from '../../src/audio/audio-data'
-import { createObject, openEditor, readStored, setField } from './helpers'
+import { createObject, frameWidth, goToFrame, openEditor, readStored, setField } from './helpers'
 
 async function addSound(page: Page, id: string, tab: 'music' | 'effects'): Promise<void> {
   await page.getByTestId('tool-library').click()
@@ -49,9 +49,9 @@ test.describe('sounds', () => {
     const clip = page.getByTestId('audio-clip')
     await expect(clip).toHaveAttribute('data-start', '0')
     await expect(clip.locator('canvas')).toHaveCount(1)
-    await dragBy(page, clip, 80)
+    await dragBy(page, clip, 10 * (await frameWidth(page)))
     await expect(clip).toHaveAttribute('data-start', '10')
-    await dragBy(page, page.getByTestId('audio-trim-start'), 40)
+    await dragBy(page, page.getByTestId('audio-trim-start'), 5 * (await frameWidth(page)))
     await expect(clip).toHaveAttribute('data-start', '15')
     await expect(clip).toHaveAttribute('data-duration', '1.033')
     await setField(page, 'audio-fade-out', '0.5')
@@ -159,12 +159,11 @@ test.describe('CapCut-style tools', () => {
     await page.getByTestId('timeline-expand').click()
     await expect(page.locator('[data-testid=keyframe][data-property=reveal]')).toHaveCount(2)
 
-    const ruler = (await page.getByTestId('timeline-ruler').boundingBox())!
-    await page.mouse.click(ruler.x + 60 * 8 + 4, ruler.y + ruler.height / 2)
+    await goToFrame(page, 60)
     await page.keyboard.press('s')
     await expect(page.getByTestId('layer-bar')).toHaveCount(2)
     await expect(page.getByTestId('layer-bar').first()).toHaveAttribute('data-in', '60')
-    await dragBy(page, page.getByTestId('layer-trim-end').first(), -80)
+    await dragBy(page, page.getByTestId('layer-trim-end').first(), -5 * (await frameWidth(page)))
     await expect(page.getByTestId('layer-bar').first()).toHaveAttribute('data-out', /^14\d$/)
 
     await page.getByTestId('library-tab-transitions').click()

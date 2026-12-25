@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react'
 import { Icons } from '../../components/icons'
 import { ColorField } from '../../components/ui/ColorField'
+import { LookGrid } from '../../components/ui/LookGrid'
 import { NumberField } from '../../components/ui/NumberField'
 import { Section } from '../../components/ui/Section'
+import { autoLight } from '../../engine/auto-light'
 import { CAPTION_MOTION_LABELS } from '../../engine/captions'
-import { cropToAspect, GRADIENTS, LOOKS, NEUTRAL_ADJUST } from '../../engine/layer-looks'
+import { cropToAspect, GRADIENTS, NEUTRAL_ADJUST, SIGNED } from '../../engine/layer-looks'
 import { LIMITS } from '../../engine/types'
 import type { CaptionCue, ImageLayer, Layer, LayerPatch, PictureAdjust, PictureCrop, TextLayer, VideoLayer } from '../../engine/types'
+import { usePictureSample } from '../../hooks/usePictureSample'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, selectLayers, useProjectStore } from '../../stores/project-store'
 import { formatClock } from '../../utils/format'
@@ -44,7 +47,7 @@ function SliderRow({ label, value, min, max, unit = '', onChange, testId }: Slid
 
 const SPEEDS = [0.25, 0.5, 1, 1.5, 2, 4]
 
-export function SpeedProperties({ layer }: { layer: VideoLayer }) {
+export function SpeedProperties({ layer, onUpdate }: { layer: VideoLayer; onUpdate: Update }) {
   const setVideoSpeed = useProjectStore((state) => state.setVideoSpeed)
   return (
     <Section id="speed" title="Speed">
@@ -59,6 +62,15 @@ export function SpeedProperties({ layer }: { layer: VideoLayer }) {
         <NumberField label="×" value={layer.speed} min={LIMITS.minSpeed} max={LIMITS.maxSpeed} decimals={2} onCommit={(speed) => setVideoSpeed(layer.id, speed)} testId="prop-speed" />
         <span className={styles.hint}>{layer.speed < 1 ? 'Slow motion' : layer.speed > 1 ? 'Faster' : 'Normal'}</span>
       </Row>
+      {layer.speed < 1 && (
+        <label className={styles.check}>
+          <input type="checkbox" checked={layer.smooth} onChange={(event) => onUpdate({ smooth: event.target.checked })} data-testid="prop-smooth" />
+          <span>
+            Smooth slow motion
+            <small>Blends the pictures in the exported video</small>
+          </span>
+        </label>
+      )}
     </Section>
   )
 }
@@ -73,8 +85,16 @@ const SHAPES: { label: string; aspect: number | null; radius?: number }[] = [
 ]
 const NO_CROP: PictureCrop = { left: 0, top: 0, right: 0, bottom: 0, radius: 0 }
 
-/** Colours and cropping of a photo or video. */
+const SLIDERS: { title: string; sliders: [keyof PictureAdjust, string][] }[] = [
+  { title: 'Skin', sliders: [['skin', 'Smooth skin']] },
+  { title: 'Light', sliders: [['brightness', 'Brightness'], ['contrast', 'Contrast'], ['highlights', 'Highlights'], ['shadows', 'Shadows']] },
+  { title: 'Colour', sliders: [['saturation', 'Saturation'], ['warmth', 'Warmth'], ['tint', 'Tint'], ['tone', 'Cinema tone']] },
+  { title: 'Finish', sliders: [['glow', 'Glow'], ['fade', 'Fade'], ['grain', 'Film grain'], ['vignette', 'Vignette'], ['blur', 'Blur']] },
+]
+
+/** Light, colours and cropping of a photo or video. */
 export function PictureProperties({ layer, onUpdate }: { layer: ImageLayer | VideoLayer; onUpdate: Update }) {
+  const project = useProjectStore((state) => state.project)
   const adjust = layer.adjust ?? NEUTRAL_ADJUST
   const crop = layer.crop ?? NO_CROP
   const setAdjust = (patch: Partial<PictureAdjust>) => onUpdate({ adjust: { ...adjust, ...patch } }, `adjust-${layer.id}`)
@@ -85,24 +105,28 @@ export function PictureProperties({ layer, onUpdate }: { layer: ImageLayer | Vid
     updateLayers(new Map(pictures.map((other) => [other.id, { adjust: layer.adjust }])))
     useEditorStore.getState().notify('success', `Used these colours on ${pictures.length} photo${pictures.length === 1 ? '' : 's'} and videos.`)
   }
-  const matches = (look: PictureAdjust | null) => JSON.stringify(look) === JSON.stringify(layer.adjust)
+  const sample = usePictureSample(project, layer)
+  const fixLight = () => {
+    const pixels = sample?.getContext('2d')?.getImageData(0, 0, sample.width, sample.height).data
+    // Finishing touches and smooth skin stay as they were.
+    if (pixels) onUpdate({ adjust: { ...autoLight(pixels), tone: adjust.tone, glow: adjust.glow, fade: adjust.fade, grain: adjust.grain, skin: adjust.skin, vignette: adjust.vignette, blur: adjust.blur } })
+  }
 
   return (
     <>
-      <Section id="colour" title="Colour">
-        <div className={styles.chips} role="group" aria-label="Filters">
-          {LOOKS.map((look) => (
-            <button key={look.id} type="button" aria-pressed={matches(look.adjust)} onClick={() => onUpdate({ adjust: look.adjust })} data-testid={`look-${look.id}`}>
-              {look.label}
-            </button>
-          ))}
-        </div>
-        <SliderRow label="Brightness" value={adjust.brightness} min={-100} max={100} onChange={(brightness) => setAdjust({ brightness })} testId="adjust-brightness" />
-        <SliderRow label="Contrast" value={adjust.contrast} min={-100} max={100} onChange={(contrast) => setAdjust({ contrast })} testId="adjust-contrast" />
-        <SliderRow label="Saturation" value={adjust.saturation} min={-100} max={100} onChange={(saturation) => setAdjust({ saturation })} testId="adjust-saturation" />
-        <SliderRow label="Warmth" value={adjust.warmth} min={-100} max={100} onChange={(warmth) => setAdjust({ warmth })} testId="adjust-warmth" />
-        <SliderRow label="Vignette" value={adjust.vignette} min={0} max={100} onChange={(vignette) => setAdjust({ vignette })} testId="adjust-vignette" />
-        <SliderRow label="Blur" value={adjust.blur} min={0} max={100} onChange={(blur) => setAdjust({ blur })} testId="adjust-blur" />
+      <Section id="colour" title="Light and colour">
+        <button type="button" className={styles.actionButton} style={{ width: '100%', marginBottom: 14 }} disabled={!sample} onClick={fixLight} data-testid="fix-light">
+          <Icons.AutoEdit /> Fix the light
+        </button>
+        <LookGrid sample={sample} value={layer.adjust} onChoose={(look) => onUpdate({ adjust: look })} />
+        {SLIDERS.map(({ title, sliders }) => (
+          <div key={title}>
+            <h4 className={styles.groupTitle}>{title}</h4>
+            {sliders.map(([name, label]) => (
+              <SliderRow key={name} label={label} value={adjust[name]} min={SIGNED.has(name) ? -100 : 0} max={100} onChange={(value) => setAdjust({ [name]: value })} testId={`adjust-${name}`} />
+            ))}
+          </div>
+        ))}
         <button type="button" className={styles.actionButton} style={{ width: '100%' }} onClick={applyToAll} data-testid="adjust-all">
           Use on all photos and videos
         </button>

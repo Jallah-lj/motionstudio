@@ -13,7 +13,7 @@ import { createId } from '../utils/id'
 const ACCEPTED_INPUT_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const
 export const IMAGE_ACCEPT_ATTRIBUTE = ACCEPTED_INPUT_TYPES.join(',')
 
-export type ImageImportResult = { ok: true; asset: ImageAsset } | { ok: false; error: string }
+export type ImageImportResult = { ok: true; asset: ImageAsset } | { ok: false; error: string; blank?: boolean }
 
 export function validateImageFile(file: Pick<File, 'type' | 'size' | 'name'>): string | null {
   if (!(ACCEPTED_INPUT_TYPES as readonly string[]).includes(file.type)) {
@@ -51,6 +51,8 @@ export async function importImageFile(file: File): Promise<ImageImportResult> {
   const invalid = validateImageFile(file)
   if (invalid) return { ok: false, error: invalid }
 
+  const name = imageNameFromFile(file.name)
+  const alpha = file.type !== 'image/jpeg'
   let bitmap: ImageBitmap
   try {
     bitmap = await createImageBitmap(file)
@@ -59,22 +61,45 @@ export async function importImageFile(file: File): Promise<ImageImportResult> {
   }
 
   try {
-    return encodePicture(bitmap, imageNameFromFile(file.name), file.type !== 'image/jpeg')
+    const result = encodePicture(bitmap, name, alpha)
+    if (result.ok || !result.blank) return result
   } finally {
     bitmap.close()
   }
+  // A browser short of memory can hand back an empty picture without saying so. The other way of decoding often still works.
+  const url = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    return encodePicture(image, name, alpha)
+  } catch {
+    return BLANK
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+const BLANK = { ok: false, blank: true, error: 'The photo came out empty. Close other apps or tabs and add it again.' } as const
+
+/** A photo covers its whole canvas, so a see-through spot in the middle means nothing was drawn. */
+function isBlank(context: CanvasRenderingContext2D, { width, height }: { width: number; height: number }): boolean {
+  return context.getImageData(Math.floor(width / 2), Math.floor(height / 2), 1, 1).data[3] === 0
 }
 
 /** Stores a picture, made smaller until the encoded result fits the per-asset storage budget. */
-export function encodePicture(source: ImageBitmap | HTMLCanvasElement, name: string, preferAlpha: boolean): ImageImportResult {
-  let size = fitWithin(source.width, source.height, LIMITS.maxImageDimension)
+export function encodePicture(source: ImageBitmap | HTMLCanvasElement | HTMLImageElement, name: string, preferAlpha: boolean): ImageImportResult {
+  const whole = source instanceof HTMLImageElement ? { width: source.naturalWidth, height: source.naturalHeight } : source
+  let size = fitWithin(whole.width, whole.height, LIMITS.maxImageDimension)
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const canvas = document.createElement('canvas')
     canvas.width = size.width
     canvas.height = size.height
-    const context = canvas.getContext('2d')
+    // Kept in normal memory, as it is read back at once.
+    const context = canvas.getContext('2d', { willReadFrequently: true })
     if (!context) return { ok: false, error: 'Image processing is not available in this browser.' }
     context.drawImage(source, 0, 0, size.width, size.height)
+    if (!preferAlpha && isBlank(context, size)) return BLANK
     const { url, mime } = encode(canvas, preferAlpha, 0.86)
     if (url.length <= LIMITS.maxAssetDataUrlLength && (IMAGE_MIME_TYPES as readonly string[]).includes(mime)) {
       return { ok: true, asset: { id: createId(), name, mimeType: mime, width: size.width, height: size.height, dataUrl: url } }

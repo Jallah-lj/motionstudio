@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { canvasPoint, clickCanvas, createObject, dragCanvas, numberValue, openEditor, setField } from './helpers'
+import { canvasPoint, clickCanvas, createObject, dragCanvas, goToFrame, numberValue, openEditor, setField } from './helpers'
 
 test.beforeEach(async ({ page }) => openEditor(page))
 
@@ -82,10 +82,9 @@ test.describe('animation features', () => {
     await createObject(page, 'rectangle', 640, 360)
     await setField(page, 'prop-fill', '#000000')
     await page.getByTestId('prop-fill-keyframe').click()
-    const ruler = (await page.getByTestId('timeline-ruler').boundingBox())!
-    await page.mouse.click(ruler.x + 20 * 8 + 4, ruler.y + 10)
+    await goToFrame(page, 20)
     await setField(page, 'prop-fill', '#ffffff')
-    await page.mouse.click(ruler.x + 10 * 8 + 4, ruler.y + 10)
+    await goToFrame(page, 10)
     await expect(page.getByTestId('prop-fill')).toHaveValue('#808080')
     expect((await swatch(page, 600, 330)).every((channel) => Math.abs(channel - 128) < 4)).toBe(true)
   })
@@ -117,8 +116,7 @@ test.describe('animation features', () => {
   test('ghost frames appear around the playhead only when switched on', async ({ page }) => {
     await createObject(page, 'rectangle', 640, 360)
     await page.getByTestId('preset-slideLeft').click()
-    const ruler = (await page.getByTestId('timeline-ruler').boundingBox())!
-    await page.mouse.click(ruler.x + 5 * 8 + 4, ruler.y + 10)
+    await goToFrame(page, 5)
     const canvas = page.getByTestId('canvas-container')
     const before = await canvas.screenshot()
     await page.getByTestId('onion-toggle').click()

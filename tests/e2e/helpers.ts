@@ -12,6 +12,19 @@ export async function canvasPoint(page: Page, x: number, y: number): Promise<{ x
   return { x: box.x + originX + x * scale, y: box.y + originY + y * scale }
 }
 
+/** Width of one frame in the timeline, which depends on the zoom. */
+export async function frameWidth(page: Page): Promise<number> {
+  return Number(await page.getByTestId('timeline-ruler').getAttribute('data-scale'))
+}
+
+/** Clicks the middle of a frame in the ruler. */
+export async function goToFrame(page: Page, frame: number): Promise<void> {
+  const ruler = page.getByTestId('timeline-ruler')
+  const box = await ruler.boundingBox()
+  if (!box) throw new Error('ruler missing')
+  await page.mouse.click(box.x + (frame + 0.5) * (await frameWidth(page)), box.y + 10)
+}
+
 export async function canvasScale(page: Page): Promise<number> {
   return Number(await page.getByTestId('canvas-container').getAttribute('data-scale'))
 }

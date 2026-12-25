@@ -11,9 +11,9 @@ import type { BezierCurve } from '../utils/bezier'
 /** Bump when the persisted shape changes; add a migration in project-serializer.ts. */
 export const CURRENT_SCHEMA_VERSION = 7
 
-export type LayerType = 'rectangle' | 'circle' | 'text' | 'image' | 'video'
+export type LayerType = 'rectangle' | 'circle' | 'shape' | 'text' | 'image' | 'video'
 /** Layer types that the drawing tools create directly. */
-export type ShapeLayerType = Exclude<LayerType, 'image' | 'video'>
+export type ShapeLayerType = Exclude<LayerType, 'shape' | 'image' | 'video'>
 
 /** Layer properties that the animation engine can interpolate. `fill` keys hold colours as numbers (utils/color.ts). */
 export const ANIMATABLE_PROPERTIES = ['x', 'y', 'width', 'height', 'rotation', 'opacity', 'fill', 'scale', 'reveal'] as const
@@ -58,6 +58,21 @@ export interface PictureAdjust {
   warmth: number
   vignette: number
   blur: number
+  /** Only the bright parts. */
+  highlights: number
+  /** Only the dark parts; above 0 brings out what is in them. */
+  shadows: number
+  /** Below 0 is greener, above 0 pinker. */
+  tint: number
+  /** Film colours: teal in the shadows, orange in the light. */
+  tone: number
+  /** Soft light around bright parts. */
+  glow: number
+  /** Lifts black to a soft grey. */
+  fade: number
+  grain: number
+  /** Evens out skin on faces and bodies; everything else stays sharp. */
+  skin: number
 }
 
 /** How much of each side is hidden, as fractions of the layer's box; radius 1 rounds the corners fully. */
@@ -175,6 +190,19 @@ export interface CircleLayer extends BaseLayer {
   type: 'circle'
 }
 
+/** Outlines drawn by shapes.ts. Saved in projects, so names must stay. */
+export const SHAPE_IDS = [
+  'triangle', 'right-triangle', 'diamond', 'pentagon', 'hexagon', 'octagon', 'parallelogram', 'star', 'sparkle', 'burst', 'heart', 'arrow', 'double-arrow',
+  'chevron', 'plus', 'check', 'speech', 'cloud', 'half-circle', 'drop', 'moon', 'bolt', 'ribbon', 'flower',
+] as const
+export type ShapeId = (typeof SHAPE_IDS)[number]
+
+/** Any other outline, stretched to fill the layer's box. */
+export interface OutlineLayer extends BaseLayer {
+  type: 'shape'
+  shape: ShapeId
+}
+
 export type TextAlign = 'left' | 'center' | 'right'
 
 export interface TextLayer extends BaseLayer {
@@ -214,12 +242,14 @@ export interface VideoLayer extends BaseLayer {
   startFrame: number
   /** 1 is normal, 0.5 half as fast. */
   speed: number
+  /** Blends neighbouring pictures in slow motion. */
+  smooth: boolean
   /** Loudness multiplier, 0..2. */
   volume: number
   muted: boolean
 }
 
-export type Layer = RectangleLayer | CircleLayer | TextLayer | ImageLayer | VideoLayer
+export type Layer = RectangleLayer | CircleLayer | OutlineLayer | TextLayer | ImageLayer | VideoLayer
 
 export const IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
 export type ImageMimeType = (typeof IMAGE_MIME_TYPES)[number]
@@ -306,7 +336,7 @@ export interface KeyframeRef {
 export type BaseLayerPatch = Partial<Omit<BaseLayer, 'id' | 'type' | 'animation'>>
 export type TextLayerPatch = Partial<Pick<TextLayer, 'text' | 'fontSize' | 'fontFamily' | 'fontStyle' | 'align' | 'captions' | 'captionStyle'>>
 export type RectangleLayerPatch = Partial<Pick<RectangleLayer, 'cornerRadius'>>
-export type VideoLayerPatch = Partial<Pick<VideoLayer, 'volume' | 'muted' | 'speed'>>
+export type VideoLayerPatch = Partial<Pick<VideoLayer, 'volume' | 'muted' | 'speed' | 'smooth'>>
 export type LayerPatch = BaseLayerPatch & TextLayerPatch & RectangleLayerPatch & VideoLayerPatch
 
 export interface Scene {

@@ -1,6 +1,6 @@
 import { createId } from '../utils/id'
 import { CURRENT_SCHEMA_VERSION } from './types'
-import type { CircleLayer, ImageAsset, ImageLayer, Layer, Project, RectangleLayer, Scene, ShapeLayerType, TextLayer, VideoAsset, VideoLayer } from './types'
+import type { CircleLayer, ImageAsset, ImageLayer, Layer, OutlineLayer, Project, RectangleLayer, Scene, ShapeId, ShapeLayerType, TextLayer, VideoAsset, VideoLayer } from './types'
 
 export const DEFAULT_PROJECT_SETTINGS = {
   name: 'Untitled Project',
@@ -112,6 +112,10 @@ export function createLayer(type: ShapeLayerType, options: CreateLayerOptions): 
   }
 }
 
+export function createShapeLayer(shape: ShapeId, options: Required<CreateLayerOptions>): OutlineLayer {
+  return { ...baseLayerFields(options), type: 'shape', shape, fill: options.fill, width: Math.max(1, options.width), height: Math.max(1, options.height) }
+}
+
 function baseLayerFields(options: CreateLayerOptions) {
   return {
     id: createId(),
@@ -158,6 +162,7 @@ export function createVideoLayer(asset: VideoAsset, name: string, startFrame: nu
     height,
     startFrame,
     speed: 1,
+    smooth: true,
     inFrame: startFrame,
     outFrame: startFrame + Math.max(1, Math.round(asset.durationSeconds * canvas.fps)),
     volume: 1,

@@ -4,7 +4,8 @@ import { previewSound, stopSoundPreview } from '../../audio/audio-player'
 import { builtInSound, SOUND_LIBRARY } from '../../audio/sound-library'
 import type { SoundCategory } from '../../audio/sound-library'
 import { createStyledText, createSticker, STICKERS, TEXT_STYLES } from '../../engine/text-styles'
-import { PREVIEW_FPS, TRANSITION_STAGE, transitionPreviewLayers } from '../../engine/preset-previews'
+import { EFFECTS } from '../../engine/effects'
+import { EFFECT_STAGE, effectPreviewLayers, PREVIEW_FPS, TRANSITION_STAGE, transitionPreviewLayers } from '../../engine/preset-previews'
 import { TRANSITIONS } from '../../engine/transitions'
 import type { Layer } from '../../engine/types'
 import { AUDIO_ACCEPT_ATTRIBUTE, importAndPlaceSound, placeSound } from '../../services/audio-import'
@@ -16,18 +17,25 @@ import { IconButton } from '../ui/IconButton'
 import { MotionPreview } from '../ui/MotionPreview'
 import { MusicSearch } from './MusicSearch'
 import { AutoCaptions } from './AutoCaptions'
+import { BrandPanel } from './BrandPanel'
+import { ShapeGrid } from './ShapeGrid'
+import { VoiceRecorder } from './VoiceRecorder'
 import styles from './LibraryPanel.module.css'
 
 const TABS = [
   { id: 'music', label: 'Music', icon: Icons.Music },
   { id: 'effects', label: 'Sounds', icon: Icons.SoundEffect },
   { id: 'text', label: 'Text', icon: Icons.Text },
+  { id: 'shapes', label: 'Shapes', icon: Icons.Shapes },
+  { id: 'decor', label: 'Effects', icon: Icons.Effect },
   { id: 'transitions', label: 'Transitions', icon: Icons.Transition },
   { id: 'stickers', label: 'Stickers', icon: Icons.Sticker },
+  { id: 'brand', label: 'Brand', icon: Icons.Brand },
 ] as const
-type TabId = (typeof TABS)[number]['id']
 
 const TRANSITION_PREVIEWS = Object.fromEntries(TRANSITIONS.map((transition) => [transition.id, transitionPreviewLayers(transition.id)]))
+
+const EFFECT_PREVIEWS = Object.fromEntries(EFFECTS.map((effect) => [effect.id, effectPreviewLayers(effect.id)]))
 
 /** Panel beside the canvas with ready-made things to add at the playhead. */
 export function LibraryPanel() {
@@ -39,7 +47,8 @@ export function LibraryPanel() {
 function Library() {
   const setOpen = useEditorStore((state) => state.setLibraryOpen)
   const notify = useEditorStore((state) => state.notify)
-  const [tab, setTab] = useState<TabId>('music')
+  const tab = useEditorStore((state) => state.libraryTab)
+  const setTab = useEditorStore((state) => state.openLibrary)
   const close = () => setOpen(false)
   /** On small screens the panel covers the canvas, so it steps aside to show the result. */
   const handleAdded = () => {
@@ -89,7 +98,7 @@ function Library() {
           </button>
         ))}
       </div>
-      <div role="tabpanel" className={styles.panel}>
+      <div key={tab} role="tabpanel" className={styles.panel}>
         {tab === 'music' && (
           <>
             <MusicSearch onAdded={handleAdded} />
@@ -122,10 +131,30 @@ function Library() {
           </div>
           </>
         )}
+        {tab === 'shapes' && <ShapeGrid onAdded={handleAdded} />}
+        {tab === 'decor' && (
+          <>
+            <p className={styles.lead}>One tap adds it on top of your video. Snow, lights and the frame cover all of it; fireworks and confetti start at the playhead. To remove one, tap its name in the timeline, then Delete.</p>
+            <div className={`${styles.grid} ${styles.stages}`}>
+              {EFFECTS.map((effect) => (
+                <button
+                  key={effect.id}
+                  type="button"
+                  className={styles.card}
+                  onClick={() => add(() => useProjectStore.getState().addEffect(effect.id, useEditorStore.getState().currentFrame))}
+                  data-testid={`effect-${effect.id}`}
+                >
+                  <MotionPreview layers={EFFECT_PREVIEWS[effect.id]} {...EFFECT_STAGE} fps={PREVIEW_FPS} dark fill />
+                  {effect.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {tab === 'transitions' && (
           <>
             <p className={styles.lead}>Covers the canvas at the playhead. Select layers and press S to split them at the same point.</p>
-            <div className={styles.grid}>
+            <div className={`${styles.grid} ${styles.stages}`}>
               {TRANSITIONS.map((transition) => (
                 <button
                   key={transition.id}
@@ -134,13 +163,14 @@ function Library() {
                   onClick={() => add(() => useProjectStore.getState().addTransition(transition.id, useEditorStore.getState().currentFrame))}
                   data-testid={`transition-${transition.id}`}
                 >
-                  <MotionPreview layers={TRANSITION_PREVIEWS[transition.id]} {...TRANSITION_STAGE} fps={PREVIEW_FPS} stillFrame={transition.id === 'flashWhite' ? TRANSITION_STAGE.coveredFrame : TRANSITION_STAGE.coveredFrame - 5} themed />
+                  <MotionPreview layers={TRANSITION_PREVIEWS[transition.id]} {...TRANSITION_STAGE} fps={PREVIEW_FPS} stillFrame={transition.id === 'flashWhite' ? TRANSITION_STAGE.coveredFrame : TRANSITION_STAGE.coveredFrame - 5} themed fill />
                   {transition.label}
                 </button>
               ))}
             </div>
           </>
         )}
+        {tab === 'brand' && <BrandPanel add={add} />}
         {tab === 'stickers' && (
           <>
             <div className={styles.stickers}>
@@ -205,6 +235,7 @@ function Sounds({ category, onAdded }: { category: SoundCategory; onAdded: () =>
           })
         }}
       />
+      <VoiceRecorder onAdded={onAdded} />
       <div className={styles.grid}>
         {SOUND_LIBRARY.filter((sound) => sound.category === category).map((sound) => (
           <div key={sound.id} className={styles.sound}>

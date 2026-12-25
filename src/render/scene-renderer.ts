@@ -65,7 +65,9 @@ export class SceneRenderer {
           ? new Konva.Rect(attrs)
           : kind === 'Ellipse'
             ? new Konva.Ellipse(attrs as Konva.EllipseConfig)
-            : kind === 'Text'
+            : kind === 'Path'
+              ? new Konva.Path(attrs)
+              : kind === 'Text'
               ? new Konva.Text(attrs)
               : new Konva.Image({ ...attrs, image: this.pictureOf(layer) })
       this.nodes.set(layer.id, node)

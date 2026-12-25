@@ -7,7 +7,7 @@
   height: 100%;
   min-height: 0;
   background: var(--color-panel);
-  border-left: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
 }
 
 .properties,
@@ -75,7 +75,8 @@
   }
   .sidebar {
     left: 0;
-    grid-template-rows: auto clamp(100px, var(--properties-share, 58%), max(100px, 100% - 184px)) minmax(0, 1fr);
+    /* Layers take the room they need and no more; the rest is for the controls. */
+    grid-template-rows: auto minmax(100px, 1fr) fit-content(38%);
     width: auto;
     padding-bottom: env(safe-area-inset-bottom);
     border-top: 1px solid var(--color-border);
@@ -89,7 +90,8 @@
   .sidebar[data-open] {
     transition: transform 200ms ease;
   }
-  /* The sheet always fills the width. */
+  /* The sheet always fills the width, and divides its height by itself. */
+  .properties > :last-child,
   .sidebar[data-open] > :last-child {
     display: none;
   }

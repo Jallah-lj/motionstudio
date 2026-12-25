@@ -8,12 +8,22 @@ import { Icons } from '../icons'
 import { PhoneToolbar } from './PhoneToolbar'
 import styles from './LeftToolbar.module.css'
 
+/** The parts of the library that people look for most. */
+const SHORTCUTS = [
+  { tab: 'music', name: 'Music', title: 'Songs, your own sounds and voice recordings', icon: Icons.Music },
+  { tab: 'shapes', name: 'Shapes', title: 'Stars, hearts, arrows, speech bubbles and more', icon: Icons.Shapes },
+  { tab: 'decor', name: 'Effects', title: 'Snow, lights, fireworks and more', icon: Icons.Effect },
+  { tab: 'brand', name: 'Brand', title: 'Your logo, colours and fonts', icon: Icons.Brand },
+] as const
+
 export function LeftToolbar() {
   const activeTool = useEditorStore((state) => state.activeTool)
   const setTool = useEditorStore((state) => state.setTool)
   const isPreviewing = useEditorStore((state) => state.isPreviewing)
   const setLibraryOpen = useEditorStore((state) => state.setLibraryOpen)
+  const openLibrary = useEditorStore((state) => state.openLibrary)
   const libraryOpen = useEditorStore((state) => state.libraryOpen)
+  const libraryTab = useEditorStore((state) => state.libraryTab)
   const imageInputRef = useRef<HTMLInputElement>(null)
   const phone = usePhoneLayout()
   const addMedia = () => imageInputRef.current?.click()
@@ -37,6 +47,7 @@ export function LeftToolbar() {
             onClick={() => setTool(tool.id)}
           >
             {tool.icon}
+            <span>{tool.label}</span>
           </button>
         ))}
       </div>
@@ -51,7 +62,27 @@ export function LeftToolbar() {
         onClick={addMedia}
       >
         <Icons.Image />
+        <span>Photos</span>
       </button>
+      {SHORTCUTS.map(({ tab, name, title, icon: Glyph }) => {
+        const active = libraryOpen && libraryTab === tab
+        return (
+          <button
+            key={tab}
+            type="button"
+            className={styles.tool}
+            disabled={isPreviewing}
+            title={title}
+            aria-pressed={active}
+            data-active={active || undefined}
+            data-testid={`tool-library-${tab}`}
+            onClick={() => (active ? setLibraryOpen(false) : openLibrary(tab))}
+          >
+            <Glyph />
+            <span>{name}</span>
+          </button>
+        )
+      })}
       <button
         type="button"
         className={styles.tool}
@@ -60,10 +91,11 @@ export function LeftToolbar() {
         title="Library (L) — sounds, text styles, transitions and stickers"
         data-testid="tool-library"
         aria-pressed={libraryOpen}
-        data-active={libraryOpen || undefined}
+        data-active={(libraryOpen && !SHORTCUTS.some(({ tab }) => tab === libraryTab)) || undefined}
         onClick={() => setLibraryOpen(!libraryOpen)}
       >
         <Icons.Library />
+        <span>Library</span>
       </button>
     </nav>}
       <input

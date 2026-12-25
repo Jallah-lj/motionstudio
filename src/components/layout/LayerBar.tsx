@@ -57,6 +57,7 @@ export function LayerBar({ layer, durationFrames, view }: { layer: Layer; durati
         data-out={end}
         {...(layer.locked ? {} : handlers('move'))}
       >
+        {!video && !image && <span className={styles.clipName}>{layer.name}</span>}
         {layer.type === 'video' && video && (
           <ClipThumbnails layer={mode === 'move' ? { ...layer, inFrame: layer.inFrame + start - range(null, 0).start, startFrame: layer.startFrame + start - range(null, 0).start } : { ...layer, inFrame: Math.min(layer.inFrame, start) }} asset={video} fps={fps} scale={scale} start={start} end={end} view={view} />
         )}

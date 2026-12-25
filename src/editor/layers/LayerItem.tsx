@@ -8,6 +8,7 @@ import styles from './LayerPanel.module.css'
 const TYPE_ICONS = {
   rectangle: <Icons.Rectangle />,
   circle: <Icons.Circle />,
+  shape: <Icons.Shapes />,
   text: <Icons.Text />,
   image: <Icons.Image />,
   video: <Icons.Video />,

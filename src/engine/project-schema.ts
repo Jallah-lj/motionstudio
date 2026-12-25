@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, CAPTION_MOTIONS, CURRENT_SCHEMA_VERSION, EASINGS, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES } from './types'
+import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, CAPTION_MOTIONS, CURRENT_SCHEMA_VERSION, EASINGS, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES, SHAPE_IDS } from './types'
 import type { AudioAsset, AudioClip, ImageAsset, KeyframeTracks, Layer, Project, ProjectSummary, VideoAsset } from './types'
 
 /**
@@ -66,7 +66,7 @@ const baseLayerShape = {
       offsetY: z.number().min(-LIMITS.maxShadowOffset).max(LIMITS.maxShadowOffset),
     })
     .nullable(),
-  adjust: z.object({ brightness: signedPercent, contrast: signedPercent, saturation: signedPercent, warmth: signedPercent, vignette: percent, blur: percent }).nullable(),
+  adjust: z.object({ brightness: signedPercent, contrast: signedPercent, saturation: signedPercent, warmth: signedPercent, vignette: percent, blur: percent, highlights: signedPercent.default(0), shadows: signedPercent.default(0), tint: signedPercent.default(0), tone: percent.default(0), glow: percent.default(0), fade: percent.default(0), grain: percent.default(0), skin: percent.default(0) }).nullable(),
   crop: z
     .object({ left: fraction, top: fraction, right: fraction, bottom: fraction, radius: fraction })
     .refine((crop) => crop.left + crop.right <= LIMITS.maxCrop + 1e-6 && crop.top + crop.bottom <= LIMITS.maxCrop + 1e-6, 'Nothing is left after cropping')
@@ -81,6 +81,7 @@ const baseLayerShape = {
 export const layerSchema: z.ZodType<Layer> = z.discriminatedUnion('type', [
   z.object({ ...baseLayerShape, type: z.literal('rectangle'), cornerRadius: z.number().min(0).max(LIMITS.maxCoordinate) }),
   z.object({ ...baseLayerShape, type: z.literal('circle') }),
+  z.object({ ...baseLayerShape, type: z.literal('shape'), shape: z.enum(SHAPE_IDS) }),
   z.object({
     ...baseLayerShape,
     type: z.literal('text'),
@@ -101,6 +102,7 @@ export const layerSchema: z.ZodType<Layer> = z.discriminatedUnion('type', [
     original,
     startFrame: z.number().min(-LIMITS.maxDurationFrames * LIMITS.maxSpeed).max(LIMITS.maxDurationFrames),
     speed: z.number().min(LIMITS.minSpeed).max(LIMITS.maxSpeed),
+    smooth: z.boolean().default(true),
     volume: z.number().min(0).max(LIMITS.maxVolume),
     muted: z.boolean(),
   }),

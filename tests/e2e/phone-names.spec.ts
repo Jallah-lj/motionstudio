@@ -15,8 +15,8 @@ test('the buttons of the editor have a visible name', async ({ page }) => {
     [...document.querySelectorAll('button')]
       .filter((button) => button.checkVisibility({ visibilityProperty: true }) && !button.innerText.trim())
       .map((button) => button.getAttribute('aria-label') ?? button.title)
-      // The logo, the account picture and the marks inside the timeline.
-      .filter((name) => !/^Start screen|^Sign in|^Expand|keyframe at frame/.test(name)),
+      // The logo, the account picture, the large play button and the marks inside the timeline.
+      .filter((name) => !/^Start screen|^Sign in|^Play|^Pause|^Expand|keyframe at frame/.test(name)),
   )
   expect(nameless).toEqual([])
 })

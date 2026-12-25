@@ -1,32 +1,34 @@
 /*
- * Classic gold: neutral black and white, one metallic gold.
+ * Classic gold: warm black and ivory, one metallic gold.
  * Light mode uses darker golds for lines and text, because bright gold is hard to see on white.
  */
 :root {
-  --color-bg: #0a0a0a;
-  --color-panel: #141414;
-  --color-panel-raised: #1c1c1c;
-  --color-canvas-bg: #050505;
-  --color-canvas-dot: #1d1d1d;
-  --color-input: #0d0d0d;
-  --color-border: #2b2b2b;
-  --color-border-subtle: #212121;
-  --color-hover: #232323;
-  --color-hover-strong: #333333;
-  --color-text: #f5f5f5;
-  --color-text-muted: #a8a8a8;
-  --color-text-faint: #8a8a8a;
+  --color-bg: #0b0a08;
+  --color-panel: #14120f;
+  --color-panel-raised: #1b1814;
+  --color-canvas-bg: #0b0a08;
+  --color-input: #1f1c17;
+  --color-border: #2f2a23;
+  --color-border-subtle: #221f1a;
+  --color-hover: #262219;
+  --color-hover-strong: #3a342a;
+  --color-text: #f6f1e6;
+  --color-text-muted: #ada594;
+  --color-text-faint: #918978;
   /* Lines, icons and focus rings. */
-  --color-accent: #d4af37;
+  --color-accent: #d9b95b;
   /* Gold words. */
-  --color-accent-text: #e0be50;
-  --color-accent-soft: rgba(212, 175, 55, 0.13);
-  --color-accent-soft-solid: #2a2412;
-  --color-accent-border: rgba(212, 175, 55, 0.5);
-  /* Filled buttons: gold with black text in both themes. */
-  --color-gold: #d4af37;
-  --color-gold-hover: #e5c558;
-  --color-on-gold: #0a0a0a;
+  --color-accent-text: #e3c672;
+  --color-accent-soft: rgba(217, 185, 91, 0.12);
+  --color-accent-soft-solid: #2b2516;
+  --color-accent-border: rgba(217, 185, 91, 0.5);
+  /* Filled buttons: metal with black text in both themes. */
+  --color-gold: #d9b95b;
+  --color-gold-hover: #e8cd7c;
+  --gradient-gold: linear-gradient(180deg, #ecd48a, #d2ac45 55%, #c39a33);
+  --gradient-gold-hover: linear-gradient(180deg, #f4e0a2, #dcb956 55%, #cda43c);
+  --shadow-gold: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 6px 18px rgba(190, 145, 40, 0.16);
+  --color-on-gold: #17120a;
   --color-success: #4fb96a;
   --color-success-text: #6fce87;
   --color-warning: #dd9a2e;
@@ -36,24 +38,35 @@
   --color-danger-text: #ff8c91;
   --color-danger-soft: rgba(239, 91, 98, 0.13);
   --color-danger-solid: #c5343d;
-  --color-keyframe: #d4af37;
+  --color-keyframe: #d9b95b;
   --color-key: #ffffff;
-  --color-playhead: #ffffff;
-  --color-layer-bar: #4a4a4a;
-  --color-clip: #2b2b2b;
-  --color-tick: #474747;
-  --color-tick-strong: #6b6b6b;
-  --color-tick-faint: #242424;
+  --color-key-edge: #14120f;
+  --color-playhead: #f6f1e6;
+  --color-tick: #4d463a;
+  --color-tick-strong: #6e6656;
+  --color-tick-faint: #1e1b17;
+  /* Timeline: each kind of clip has its own quiet colour. */
+  --track-text: #cdad53;
+  --track-text-ink: #17120a;
+  --track-shape: #5d564a;
+  --track-shape-ink: #f3ecdc;
+  --track-effect: #3b4b5e;
+  --track-effect-ink: #e6eef6;
+  --track-media: #2c4a3d;
+  --track-audio: #4a3626;
+  --track-audio-ink: #e9b98a;
   /* Hairline that separates a filled shape from what is behind it. */
   --color-edge: rgba(255, 255, 255, 0.16);
-  --color-backdrop: rgba(0, 0, 0, 0.72);
-  --color-scrollbar: #3a3a3a;
+  --color-backdrop: rgba(5, 4, 2, 0.76);
+  --color-scrollbar: #3d372d;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --shadow-float: 0 10px 32px rgba(0, 0, 0, 0.55);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-float: 0 18px 50px rgba(0, 0, 0, 0.5);
 
-  --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Geist Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Bodoni Moda Variable', Didot, 'Bodoni MT', Georgia, serif;
   --font-mono: 'Cascadia Code', 'JetBrains Mono', Consolas, ui-monospace, monospace;
 
   color-scheme: dark;
@@ -67,25 +80,24 @@
 }
 
 :root[data-theme='light'] {
-  --color-bg: #f5f5f5;
-  --color-panel: #ffffff;
-  --color-panel-raised: #ffffff;
-  --color-canvas-bg: #e9e9e9;
-  --color-canvas-dot: #d2d2d2;
-  --color-input: #f6f6f6;
-  --color-border: #dedede;
-  --color-border-subtle: #ececec;
-  --color-hover: #f0f0f0;
-  --color-hover-strong: #dcdcdc;
-  --color-text: #111111;
-  --color-text-muted: #575757;
-  --color-text-faint: #6b6b6b;
+  --color-bg: #f7f3eb;
+  --color-panel: #fffdf9;
+  --color-panel-raised: #fffdf9;
+  --color-canvas-bg: #f7f3eb;
+  --color-input: #f3eee4;
+  --color-border: #e0d8c8;
+  --color-border-subtle: #ece6d9;
+  --color-hover: #f0eadd;
+  --color-hover-strong: #ddd4c2;
+  --color-text: #17140e;
+  --color-text-muted: #5f584a;
+  --color-text-faint: #6f6757;
   --color-accent: #a67c00;
-  --color-accent-text: #7d5f00;
+  --color-accent-text: #765900;
   --color-accent-soft: rgba(212, 175, 55, 0.18);
-  --color-accent-soft-solid: #f8f0d6;
+  --color-accent-soft-solid: #f7edd0;
   --color-accent-border: rgba(166, 124, 0, 0.5);
-  --color-gold-hover: #c49e2a;
+  --shadow-gold: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 5px 14px rgba(150, 110, 20, 0.16);
   --color-success: #2b8a45;
   --color-success-text: #1f7337;
   --color-warning: #b26b00;
@@ -95,17 +107,24 @@
   --color-danger-text: #b3262f;
   --color-danger-soft: rgba(201, 50, 59, 0.09);
   --color-keyframe: #a67c00;
-  --color-key: #111111;
-  --color-playhead: #111111;
-  --color-layer-bar: #bdbdbd;
-  --color-clip: #e4e4e4;
-  --color-tick: #bcbcbc;
-  --color-tick-strong: #949494;
-  --color-tick-faint: #ebebeb;
+  --color-key: #17140e;
+  --color-key-edge: #fffdf9;
+  --color-playhead: #17140e;
+  --track-text: #e6cb7c;
+  --track-shape: #d5ccba;
+  --track-shape-ink: #2a251b;
+  --track-effect: #c6d3e1;
+  --track-effect-ink: #1f2c3a;
+  --track-media: #cfdfd6;
+  --track-audio: #ecd8c3;
+  --track-audio-ink: #8a5427;
+  --color-tick: #c7bda9;
+  --color-tick-strong: #a2977f;
+  --color-tick-faint: #f1ebdf;
   --color-edge: rgba(0, 0, 0, 0.16);
-  --color-backdrop: rgba(20, 20, 20, 0.45);
-  --color-scrollbar: #c4c4c4;
-  --shadow-float: 0 10px 32px rgba(0, 0, 0, 0.14);
+  --color-backdrop: rgba(40, 32, 18, 0.46);
+  --color-scrollbar: #cdc3b0;
+  --shadow-float: 0 18px 44px rgba(80, 60, 20, 0.16);
 
   color-scheme: light;
 }
@@ -143,6 +162,15 @@ button {
 
 button:disabled {
   cursor: not-allowed;
+}
+
+/* A press can be felt. */
+button {
+  transition: scale 120ms ease;
+}
+
+button:active:not(:disabled) {
+  scale: 0.97;
 }
 
 /* iPhones zoom the whole page into any field with letters smaller than 16px. */

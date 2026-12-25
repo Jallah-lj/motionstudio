@@ -1,4 +1,5 @@
 import { pivotOffset } from '../engine/geometry'
+import { shapePath } from '../engine/shapes'
 import type { Layer, TextLayer } from '../engine/types'
 import { withOpacity } from '../utils/color'
 import { captionScene } from './caption-paint'
@@ -10,7 +11,7 @@ import { pictureAttrs } from './picture-paint'
  * Layers store the top-left of the unrotated box; nodes sit on the layer's pivot
  * (via Konva's offset), so rotation turns around it.
  */
-export type ShapeKind = 'Rect' | 'Ellipse' | 'Text' | 'Image'
+export type ShapeKind = 'Rect' | 'Ellipse' | 'Path' | 'Text' | 'Image'
 
 export const TEXT_LINE_HEIGHT = 1.2
 export const IMAGE_PLACEHOLDER = { fill: '#d5d8de', stroke: '#9aa0ab', strokeWidth: 1, dash: [6, 4] } as const
@@ -21,6 +22,8 @@ export function shapeKind(layer: Layer, imageReady: boolean): ShapeKind {
       return 'Rect'
     case 'circle':
       return 'Ellipse'
+    case 'shape':
+      return 'Path'
     case 'text':
       return 'Text'
     case 'image':
@@ -129,6 +132,8 @@ export function geometryAttrs(layer: Layer, imageReady: boolean): Record<string,
       const radiusY = layer.height / 2
       return { radiusX, radiusY, offsetX: pivot.x - radiusX, offsetY: pivot.y - radiusY }
     }
+    case 'shape':
+      return { data: shapePath(layer.shape, layer.width, layer.height) }
     case 'text':
       return {
         width: layer.width,

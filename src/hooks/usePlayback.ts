@@ -29,6 +29,7 @@ export function usePlayback(): void {
       return { frame: frames % duration, loop: Math.floor(frames / duration), fps: project.fps }
     }
     const playAudio = () => {
+      if (useEditorStore.getState().silentPlayback) return
       const state = useProjectStore.getState()
       void audio.play(state.project, selectActiveScene(state), () => {
         const { frame, fps } = position()
@@ -48,6 +49,11 @@ export function usePlayback(): void {
       const now = position()
       if (now.loop !== loop) {
         loop = now.loop
+        if (useEditorStore.getState().silentPlayback) {
+          // Someone is speaking over the video: starting again would only confuse them.
+          useEditorStore.setState({ isPlaying: false, currentFrame: selectActiveScene(useProjectStore.getState()).durationFrames - 1 })
+          return
+        }
         playAudio()
       }
       shownFrame = Math.floor(now.frame)

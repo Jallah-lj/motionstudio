@@ -4,6 +4,20 @@
   overflow: hidden;
 }
 
+.stage[data-dark] {
+  background: #0b1626;
+}
+
+.fill {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+}
+
+.fill > .stage {
+  transform-origin: 0 0;
+}
+
 .shape {
   position: absolute;
   top: 0;

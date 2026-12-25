@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useBrandStore } from '../../stores/brand-store'
 import { KeyframeButton } from './KeyframeButton'
 import type { KeyframeControl } from './KeyframeButton'
 import styles from './fields.module.css'
@@ -19,6 +20,7 @@ const HEX = /^#?([0-9a-fA-F]{6})$/
 export function ColorField({ label, value, onCommit, disabled, testId, keyframe }: ColorFieldProps) {
   const [draft, setDraft] = useState<string | null>(null)
   const rgb = value.slice(0, 7)
+  const brandColors = useBrandStore((state) => state.colors)
 
   const commitText = (text: string) => {
     setDraft(null)
@@ -26,7 +28,7 @@ export function ColorField({ label, value, onCommit, disabled, testId, keyframe 
     if (match) onCommit(`#${match[1].toLowerCase()}`)
   }
 
-  return (
+  const field = (
     <div className={styles.colorField} data-animated={keyframe && keyframe.state !== 'none' ? true : undefined}>
       <input
         type="color"
@@ -58,6 +60,17 @@ export function ColorField({ label, value, onCommit, disabled, testId, keyframe 
         }}
       />
       {keyframe && <KeyframeButton label={label} control={keyframe} disabled={disabled} testId={testId} />}
+    </div>
+  )
+  if (brandColors.length === 0) return field
+  return (
+    <div className={styles.colorStack}>
+      {field}
+      <div className={styles.brandColors} role="group" aria-label={`${label}: your brand colours`}>
+        {brandColors.map((color, index) => (
+          <button key={index} type="button" style={{ background: color }} disabled={disabled} aria-pressed={color === rgb.toLowerCase()} aria-label={`Brand colour ${index + 1}, ${color}`} onClick={() => onCommit(color)} data-testid="brand-swatch" />
+        ))}
+      </div>
     </div>
   )
 }

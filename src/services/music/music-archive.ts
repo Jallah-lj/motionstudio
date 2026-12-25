@@ -110,6 +110,22 @@ export async function searchMusic(terms: string, options: { includeNonCommercial
   return { releases, hasMore: options.page * PAGE_SIZE < response.numFound }
 }
 
+/** Describes one file of a release. The archive can be slow, so only `keepSeconds` of it are fetched. */
+export function archiveTrack(
+  { release, file, size, seconds, keepSeconds }: { release: string; file: string; size: number; seconds: number | null; keepSeconds: number },
+  credit: Omit<AudioCredit, 'sourceUrl'>,
+): MusicTrack {
+  const bytes = Math.min(size, MAX_SONG_BYTES, seconds ? Math.ceil((size * keepSeconds) / seconds) + ARTWORK_BYTES : MAX_SONG_BYTES)
+  return {
+    title: credit.title,
+    url: `${HOST}/download/${release}/${file.split('/').map(encodeURIComponent).join('/')}`,
+    seconds,
+    bytes,
+    addedSeconds: seconds && bytes < size ? Math.min(keepSeconds, (seconds * bytes) / size) : null,
+    credit: { ...credit, sourceUrl: `${HOST}/details/${release}` },
+  }
+}
+
 /** The archive can be slow, so only `keepSeconds` of each song are fetched. */
 export async function loadTracks(release: MusicRelease, keepSeconds: number, signal: AbortSignal): Promise<MusicTrack[]> {
   const { files } = metadataSchema.parse(await getJson(`${HOST}/metadata/${release.id}`, signal))
@@ -117,19 +133,12 @@ export async function loadTracks(release: MusicRelease, keepSeconds: number, sig
   // Smaller copies of the same songs are listed next to the originals.
   const originals = songs.filter((file) => !/_(64kb|vbr|sample)\.mp3$/i.test(file.name))
   return (originals.length > 0 ? originals : songs).slice(0, MAX_TRACKS).map((file) => {
-    const seconds = parseLength(file.length)
-    const size = Number(file.size) || MAX_SONG_BYTES
-    const bytes = Math.min(size, MAX_SONG_BYTES, seconds ? Math.ceil((size * keepSeconds) / seconds) + ARTWORK_BYTES : MAX_SONG_BYTES)
     const fileTitle = file.name.split('/').pop()!.replace(/\.mp3$/i, '').replace(/_/g, ' ')
     const title = clip(file.title ?? '') || clip(fileTitle)
-    return {
-      title,
-      url: `${HOST}/download/${release.id}/${file.name.split('/').map(encodeURIComponent).join('/')}`,
-      seconds,
-      bytes,
-      addedSeconds: seconds && bytes < size ? Math.min(keepSeconds, (seconds * bytes) / size) : null,
-      credit: { title, artist: clip(file.artist ?? file.creator ?? '') || release.artist, license: release.license, licenseUrl: release.licenseUrl, sourceUrl: `${HOST}/details/${release.id}` },
-    }
+    return archiveTrack(
+      { release: release.id, file: file.name, size: Number(file.size) || MAX_SONG_BYTES, seconds: parseLength(file.length), keepSeconds },
+      { title, artist: clip(file.artist ?? file.creator ?? '') || release.artist, license: release.license, licenseUrl: release.licenseUrl },
+    )
   })
 }
 

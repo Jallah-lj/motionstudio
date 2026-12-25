@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { DragEvent as ReactDragEvent } from 'react'
+import { FOLD_FROM } from '../../engine/layer-rows'
+import type { CSSProperties, DragEvent as ReactDragEvent } from 'react'
 import type Konva from 'konva'
 import { Group, Layer as KonvaLayer, Line, Rect, Stage } from 'react-konva'
 import { resolveLayerAtFrame } from '../../engine/animation'
@@ -373,6 +374,8 @@ export function AnimationCanvas() {
     [zoomBy, panBy, canvasSize],
   )
 
+  // Snow or lights would disappear behind their own outlines; their row in the timeline shows the selection.
+  const manySmallPieces = selectedIds.length >= FOLD_FROM && resolvedLayers.every((layer) => layer.locked || !selectedIds.includes(layer.id))
   const selectedLayers = editing
     ? selectedIds.map((id) => layersById.get(id)).filter((layer): layer is Layer => layer !== undefined && layer.visible)
     : []
@@ -391,7 +394,7 @@ export function AnimationCanvas() {
       data-origin-x={origin.x.toFixed(2)}
       data-origin-y={origin.y.toFixed(2)}
       data-guides={guides.length}
-      style={{ cursor: creationType ? 'crosshair' : 'default' }}
+      style={{ cursor: creationType ? 'crosshair' : 'default', '--scene-color': scene.background } as CSSProperties}
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes('Files')) event.preventDefault()
       }}
@@ -416,8 +419,8 @@ export function AnimationCanvas() {
               height={project.height}
               fill={scene.background}
               shadowColor="#000000"
-              shadowBlur={24}
-              shadowOpacity={0.3}
+              shadowBlur={60}
+              shadowOpacity={0.35}
               shadowForStrokeEnabled={false}
               listening={false}
             />
@@ -455,7 +458,7 @@ export function AnimationCanvas() {
               listening={false}
             />
             {/* Selection outlines (also shown for locked layers, which get no transform handles) */}
-            {selectedLayers.map((layer) => (
+            {(manySmallPieces ? [] : selectedLayers).map((layer) => (
               <Rect
                 key={`outline-${layer.id}`}
                 {...boxAttrs(layer)}

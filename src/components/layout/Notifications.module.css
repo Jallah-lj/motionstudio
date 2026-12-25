@@ -46,3 +46,10 @@
   background: var(--color-hover);
   color: var(--color-text);
 }
+
+.report {
+  flex: none;
+  padding: 2px 4px;
+  color: var(--color-accent-text);
+  font-weight: 600;
+}

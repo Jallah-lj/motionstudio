@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
+import { foldLayers } from '../../engine/layer-rows'
+import type { LayerRow } from '../../engine/layer-rows'
 import { listKeyframes } from '../../engine/keyframe-operations'
 import { DEFAULT_BEZIER, EASINGS } from '../../engine/types'
 import type { AnimatableProperty, EasingName, KeyframeRef, Layer } from '../../engine/types'
@@ -8,7 +10,7 @@ import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import type { BezierCurve } from '../../utils/bezier'
-import { formatClock, formatTimecode } from '../../utils/format'
+import { formatClock, formatSeconds } from '../../utils/format'
 import { Icons } from '../icons'
 import { splitSelection } from '../../services/clipboard'
 import { BezierEditor } from '../ui/BezierEditor'
@@ -56,6 +58,9 @@ interface KeyDrag {
 
 const VIEW_STEP = 400
 
+/** Decides the colour of a clip. */
+const kindOf = ({ type }: Layer) => (type === 'text' ? 'text' : type === 'image' || type === 'video' ? 'media' : 'shape')
+
 function labelWidth(scroller: HTMLElement): number {
   return scroller.querySelector<HTMLElement>('[data-corner]')?.offsetWidth ?? 0
 }
@@ -79,6 +84,7 @@ export function BottomTimeline() {
   const selectedAudioId = useSelectionStore((state) => state.selectedAudioId)
   const selectedKeyframes = useSelectionStore((state) => state.selectedKeyframes)
   const select = useSelectionStore((state) => state.select)
+  const setSelection = useSelectionStore((state) => state.setSelection)
   const selectKeyframes = useSelectionStore((state) => state.selectKeyframes)
   const clearKeyframeSelection = useSelectionStore((state) => state.clearKeyframeSelection)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -96,6 +102,10 @@ export function BottomTimeline() {
   const scale = clampScale(useEditorStore((state) => state.timelineScale), duration)
   const trackWidth = duration * scale
   const layers = useMemo(() => [...scene.layers].sort((a, b) => b.zIndex - a.zIndex), [scene.layers])
+  const rows = useMemo(
+    () => foldLayers(layers).flatMap((row): LayerRow[] => ('fold' in row && expanded.has(row.fold.id) ? [row, ...row.fold.layers.map((layer) => ({ layer }))] : [row])),
+    [layers, expanded],
+  )
   const step = labelStep(scale, fps)
   const labels = useMemo(() => {
     const result: number[] = []
@@ -180,10 +190,17 @@ export function BottomTimeline() {
     return () => scroller.removeEventListener('wheel', handleWheel)
   }, [scale, zoomTo])
 
-  const projectId = useProjectStore((state) => state.project.id)
-  useEffect(() => {
-    if (scrollerRef.current) scrollerRef.current.scrollLeft = 0
-  }, [projectId])
+  // Not the project's id: a template takes over the one of an untouched empty project.
+  const sceneId = scene.id
+  // A video opens with all of it in view, unless its clips would become too small to grab.
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current
+    if (!scroller) return
+    scroller.scrollLeft = 0
+    const { durationFrames } = selectActiveScene(useProjectStore.getState())
+    const fit = (scroller.clientWidth - labelWidth(scroller) - 12) / durationFrames
+    setTimelineScale(Math.min(8, Math.max(1, fit)))
+  }, [sceneId, setTimelineScale])
 
   // Turn the page when playback runs out of view.
   useEffect(() => {
@@ -278,17 +295,8 @@ export function BottomTimeline() {
 
   return (
     <section className={styles.timeline} aria-label="Timeline">
-      <header className={styles.header}>
+      <header className={styles.header} data-keys={selectedKeyframes.length > 0 || undefined}>
         <div className={styles.transport}>
-          <IconButton className={styles.inMore} label="Go to start" icon={<Icons.SkipBack />} onClick={() => setFrame(0, duration)} />
-          <IconButton
-            label={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
-            icon={isPlaying ? <Icons.Pause /> : <Icons.Play />}
-            active={isPlaying}
-            phoneName={isPlaying ? 'Pause' : 'Play'}
-            onClick={togglePlaying}
-            data-testid="timeline-play"
-          />
           <IconButton
             label="Split at playhead (S)"
             phoneName="Split"
@@ -306,18 +314,23 @@ export function BottomTimeline() {
             data-testid="toggle-marker"
           />
           {scene.markers.length > 0 && (
-            <button type="button" className={styles.clearMarkers} onClick={() => updateActiveScene({ markers: [] })} data-testid="clear-markers">
+            <button type="button" className={`${styles.clearMarkers} ${styles.inMore}`} onClick={() => updateActiveScene({ markers: [] })} data-testid="clear-markers">
               Clear {scene.markers.length} marker{scene.markers.length === 1 ? '' : 's'}
             </button>
           )}
+          <div className={styles.readout} data-testid="current-frame">
+            <span>Frame</span> <b>{currentFrame}</b> <span>/ {duration - 1}</span>
+          </div>
         </div>
-        <div className={styles.readout} data-testid="current-frame">
-          <span className={styles.readoutLabel}>Frame</span>
-          <span className={styles.readoutValue}>{currentFrame}</span>
-          <span className={styles.readoutTotal}>/ {duration - 1}</span>
-          <span className={styles.timecode}>{formatTimecode(currentFrame, fps)}</span>
-          <span className={styles.fps}>{fps} fps</span>
+        <div className={styles.playback}>
+          <IconButton className={styles.inMore} label="Go to start" icon={<Icons.SkipBack />} onClick={() => setFrame(0, duration)} />
+          <span className={styles.time} data-testid="current-time">{formatSeconds(currentFrame / fps)}</span>
+          <button type="button" className={styles.play} aria-label={isPlaying ? 'Pause (Space)' : 'Play (Space)'} title={isPlaying ? 'Pause (Space)' : 'Play (Space)'} aria-pressed={isPlaying} onClick={togglePlaying} data-testid="timeline-play">
+            {isPlaying ? <Icons.Pause /> : <Icons.Play />}
+          </button>
+          <span className={`${styles.time} ${styles.total}`}>{formatSeconds(duration / fps)}</span>
         </div>
+        <div className={styles.side}>
         {selectedKeyframes.length > 0 ? (
           <div className={styles.keyTools} data-testid="keyframe-tools">
             <span className={styles.keyCount}>
@@ -379,6 +392,7 @@ export function BottomTimeline() {
           <IconButton label="Show the whole timeline" icon={<Icons.Fit />} onClick={zoomToFit} data-testid="timeline-fit" />
           <IconButton label="Zoom timeline in (Ctrl + scroll)" icon={<Icons.Plus />} onClick={() => zoomBy(1.6)} data-testid="timeline-zoom-in" />
         </div>
+        </div>
       </header>
 
       <div className={styles.body}>
@@ -392,6 +406,7 @@ export function BottomTimeline() {
               onPointerDown={handleScrubStart}
               onPointerMove={handleScrubMove}
               data-testid="timeline-ruler"
+              data-scale={scale}
               role="slider"
               aria-label="Playhead"
               aria-valuemin={0}
@@ -406,7 +421,7 @@ export function BottomTimeline() {
               <div ref={contentRef} className={styles.rulerTicks} />
               {labels.map((frame) => (
                 <span key={frame} className={styles.rulerLabel} style={{ left: frame * scale }}>
-                  {step >= fps ? formatClock(frame / fps) : frame}
+                  {frame % fps === 0 ? formatClock(frame / fps) : `${frame % fps}f`}
                 </span>
               ))}
               {markers.map((frame) => (
@@ -414,7 +429,34 @@ export function BottomTimeline() {
               ))}
             </div>
 
-            {layers.map((layer) => {
+            {rows.map((row) => {
+              if ('fold' in row) {
+                const { fold } = row
+                const isOpen = expanded.has(fold.id)
+                const start = Math.min(...fold.layers.map(({ inFrame }) => inFrame))
+                const end = Math.max(...fold.layers.map(({ outFrame }) => Math.min(outFrame ?? duration, duration)))
+                return (
+                  <div key={fold.id} className={styles.rowGroup}>
+                    <div className={styles.rowContents} data-kind="effect" data-selected={fold.layers.every(({ id }) => selectedIds.includes(id)) || undefined} data-hidden={fold.layers.every(({ visible }) => !visible) || undefined}>
+                      <div className={styles.rowLabel}>
+                        <button type="button" className={styles.expander} data-expanded={isOpen || undefined} aria-label={isOpen ? `Collapse ${fold.name}` : `Expand ${fold.name}`} aria-expanded={isOpen} onClick={() => toggleExpanded(fold.id)}>
+                          <Icons.ChevronRight />
+                        </button>
+                        <span className={styles.kindMark} aria-hidden="true" />
+                        <button type="button" className={styles.rowName} onClick={() => setSelection(fold.layers.map(({ id }) => id))} data-testid="timeline-fold">
+                          {fold.name} ({fold.layers.length})
+                        </button>
+                      </div>
+                      <div className={styles.track} style={{ width: trackWidth }} onPointerDown={handleScrubStart} onPointerMove={handleScrubMove}>
+                        <div className={styles.trackBar} style={{ left: start * scale, width: Math.max(0, end - start) * scale, cursor: 'inherit' }}>
+                          <span className={styles.clipName}>{fold.name}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )
+              }
+              const { layer } = row
               const selected = selectedIds.includes(layer.id)
               const keys = listKeyframes(layer)
               const isExpanded = expanded.has(layer.id) && keys.length > 0
@@ -427,7 +469,7 @@ export function BottomTimeline() {
               const properties = [...new Set(keys.map((key) => key.property))]
               return (
                 <div key={layer.id} className={styles.rowGroup}>
-                  <div className={styles.rowContents} data-selected={selected || undefined} data-hidden={!layer.visible || undefined} data-media={layer.type === 'video' || layer.type === 'image' || undefined}>
+                  <div className={styles.rowContents} data-selected={selected || undefined} data-hidden={!layer.visible || undefined} data-kind={kindOf(layer)}>
                     <div className={styles.rowLabel}>
                       {keys.length > 0 ? (
                         <button
@@ -444,7 +486,7 @@ export function BottomTimeline() {
                       ) : (
                         <span className={styles.expanderSpacer} />
                       )}
-                      <span className={styles.layerDot} style={{ background: layer.type === 'image' || layer.type === 'video' ? 'var(--color-text-faint)' : layer.fill }} aria-hidden="true" />
+                      <span className={styles.kindMark} aria-hidden="true" />
                       <button
                         type="button"
                         className={styles.rowName}

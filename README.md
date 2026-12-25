@@ -16,6 +16,8 @@ video export.
 ## Features
 
 - **Workspace**: top bar (project name, New, Save, Projects menu, save indicator, undo/redo, Preview), tool bar, canvas with zoom / fit-to-screen, properties + layers inspector, timeline with frame ruler, scrubbable playhead, layer rows and current-frame readout.
+- **Home**: a full page with *Start with my photos*, blank canvases, unfinished projects and moving template posters. On phones the offer to install the app comes first.
+- **Shapes**: 29 ready shapes in Library → Shapes (on phones: the Shapes button), from triangles, stars and hearts to arrows, speech bubbles and ribbons. They are real outlines (`engine/shapes.ts`): resizing, colours, gradients, outlines, shadows and keyframes all work, and they stay sharp in every export.
 - **Canvas** (react-konva): create rectangles, circles/ellipses and text by clicking or dragging; select (Shift/Ctrl for multi-select), drag, resize and rotate with the Konva Transformer; delete; nudge with the arrow keys. The canvas resolution is configurable (default 1280×720) and scales to fit the window.
 - **Layers**: rename (double-click), delete, hide/show, lock/unlock, reorder (buttons or drag-and-drop), select from the list or the timeline.
 - **Properties**: X/Y, width/height, rotation, opacity, fill colour, visibility, lock, corner radius, and text content/size/style/alignment. With nothing selected you get the project settings: resolution, background, fps and duration.
@@ -26,7 +28,9 @@ video export.
 - **Image layers** (Milestone 2): import PNG, JPEG, WebP or GIF with the Image tool (`I`) or by dropping a file on the canvas. Images are decoded and re-encoded in the browser (at most 2048 px), so only clean bitmap data is stored. Images live in a project asset library shared by duplicated layers, and unused images are removed when their layers are deleted.
 - **Video clips**: import MP4, MOV or WebM (any size, several at once) with the same tool or by dropping files on the canvas. Trim, split, move in time, animate and layer them like anything else; their sound has a volume and mute. MP4 export decodes the exact picture for every frame.
 - **Speed** (Milestone 7): play a video at 0.25× to 4×, with its sound. The clip gets longer or shorter so the same part is shown.
-- **Colour and crop** (Milestone 7): six filters, plus brightness, contrast, saturation, warmth and vignette, for photos and videos, with one button to use the same colours on all of them. Crop by side or to a shape, with rounded corners.
+- **Light and colour**: 15 cinema looks shown on the user's own picture, one-tap **Fix the light**, and sliders for skin smoothing, brightness, contrast, highlights, shadows, saturation, warmth, tint, cinema tone, glow, fade, film grain, vignette and blur. They work on photos and videos, with one button to use the same on all of them, and look the same in Safari on iPhones, which has no canvas filters: the work is done on the graphics card (`render/picture-grade.ts`). Skin smoothing goes by colour, so it finds skin from very light to very dark but can also soften things of the same colour, such as sand or wood.
+- **Crop** (Milestone 7): by side or to a shape, with rounded corners.
+- **Smooth slow motion**: below normal speed, exported videos blend neighbouring pictures. The preview shows the plain pictures.
 - **Gradients** (Milestone 7): straight or round gradients with transparency for shapes and text.
 - **Beat markers** (Milestone 7): **Mark the beats** finds the beat of a sound and puts markers on the ruler; `M` adds one by hand. Clips, keyframes and the playhead snap to them (hold `Alt` to ignore them).
 - **Automatic captions** (Milestone 7): Library → Text turns speech into captions you can edit, in 19 languages. Speech recognition runs on the user's computer; the 77 MB model is downloaded from Hugging Face the first time.
@@ -38,16 +42,23 @@ video export.
 - **Light and dark mode**: a black, white and gold design with a Light / Dark / System switch in the top bar (in the **Projects** menu on phones). The choice is remembered on the device.
 - **Text styles, transitions and stickers** (Milestone 6): eight text styles, seven full-canvas transitions placed at the playhead, and emoji stickers, all from the Library. Any layer can have an outline, a shadow or glow, and a scale.
 - **Clip timing** (Milestone 6): drag the ends of a layer's bar to choose when it appears and disappears, and press `S` to split the selected layers or sound at the playhead.
-- **Export** (Milestone 4): **Export** in the top bar renders the scene to **MP4** with sound (using the browser's WebCodecs encoder, up to **8K**, 7680 px on the longest side), **GIF** (10–30 fps, up to 1280 px) or **Lottie JSON** (vector, plays in lottie-web and the iOS/Android Lottie players). Video is rendered frame by frame in a Web Worker with a progress bar and Cancel, and nothing is uploaded.
+- **Export** (Milestone 4): **Export** in the top bar renders the scene to **MP4** with sound (using the browser's WebCodecs encoder, up to **8K**, 7680 px on the longest side), **GIF** (10–30 fps, up to 1280 px) or **Lottie JSON** (vector, plays in lottie-web and the iOS/Android Lottie players). Video is rendered frame by frame in a Web Worker with a progress bar and Cancel, and nothing is uploaded. The export screen plays the finished video and asks where it is going (Reel or Status, Post, Feed post, YouTube); choosing another shape changes only the exported file. *Quick share*, *High*, *4K* and *8K* set the quality, and the exact size can still be picked.
 - **Share links** (Milestone 4): signed in, **Share** publishes a read-only snapshot of the open project and gives you a link (`/share/<id>`). Anyone with the link can watch it with play/pause and a scrubber, without an account and without seeing the editor or your other projects. **Update to current version** republishes your latest edits to the same link, and **Stop sharing** revokes it immediately.
-- **Auto edit** (Milestone 8): photos, clips and a song become a finished video. Cuts fall on the beat, songs start at their liveliest part, and pictures of another shape are shown whole on a blurred copy. The result is made of ordinary layers, so all of it can be changed.
+- **Auto edit** (Milestone 8): photos, clips and a song become a finished video. Cuts fall on the beat, songs start at their liveliest part, and pictures of another shape are shown whole on a blurred copy. There are eight styles with their own movements, titles and extras, previewed with the user's own pictures; **Try another style** keeps the pictures, song and words for the next version. The result is made of ordinary layers, so all of it can be changed.
 - **Other sizes**: Projects → Make other sizes copies a project into Reel, Portrait, Square or Wide. Pictures refill the canvas, titles stay together and inside it, and animations move along. The original is not touched.
 - **Moving captions**: the word being spoken changes colour, gets a box, grows, or appears as it is said.
 - **Background removal**: finds people in photos and video on the user's computer. The model is downloaded once: 7 MB (MODNet), or 44 MB (ORMBG) for photos where hats, bags and flowers should stay. Both are Apache 2.0. A video takes roughly 6 seconds of work per second on an 8-thread laptop. **Green screen** removes one colour live.
+- **Cut-out brush**: paint parts of a photo away or back in after its background was removed, or cut out anything by hand, such as a product. Two fingers zoom and move on a phone; each stroke can be undone.
+- **Voice recording**: Library → Music or Sounds → **Record your voice** adds a voice-over at the playhead while the video plays silently. Up to 10 minutes; the recording stays on the device.
+- **Songs for an occasion**: 53 songs by Kevin MacLeod (CC BY 4.0), sorted by Christmas, New Year, birthday, wedding, church, graduation, business and more. The credit is added like for searched songs.
+- **My brand**: Library → Brand keeps a name, logo, up to eight colours and two fonts on the device. The colours appear under every colour setting, and one tap adds the logo, a title or the fonts to a video.
+- **One-tap effects**: snow, twinkling lights, fireworks, confetti and a gold frame. Effects made of many pieces fold into one row in the layer list and timeline.
+- **Visitor totals**: once a day per device the app adds one to that day's totals in Firestore (`usage/{date}`): visits, new people, phones, computers, home screen and Windows app, and each video made, exported or failed. No names, ids or addresses, nothing for people who send Do Not Track or Global Privacy Control, and nothing on localhost (`services/usage-counts.ts`). The totals are readable only in the Firebase console, and need the rules in `firestore.rules` to be published. Anyone can add to them, so read them as a guide, not as exact figures.
+- **Report a problem**: in the Projects menu, under More on phones, and next to errors. It sends the message, the last error, the type of device and the app version; never media, the project or an email address.
 - **Phones and tablets**: tapping with the text tool opens the keyboard at once, and a bar with Edit text, Adjust, Copy and Delete appears for whatever is selected.
 - **Named phone buttons**: on phones every main button has its name (Photos, Text, Library, Shapes, Adjust, More), rarely used ones wait in the **More** sheet, and three short tips lead through the first video.
 - **Home screen app**: phones can install the website (**Install** on the start screen and under the top bar), with picture steps where the browser can't ask by itself. It opens full screen and without internet. `src/service-worker.js` keeps the app's files; `vite.config.ts` writes it to `/sw.js` with the file list of each build. Pages are always loaded fresh when there is internet, so updates arrive by themselves.
-- **Start screen**: blank landscape, square and portrait canvases, ten animated templates (birthday, graduation, wedding, shop promo and church event to fill with your own photos, plus title reveal, logo intro, lower third, bouncing dots and quote post) and recent projects. It opens on the first visit and from **New** or the logo.
+- **Start screen**: blank landscape, square and portrait canvases, twelve animated templates (New Year, Christmas, birthday, graduation, wedding, shop promo and church event to fill with your own photos, plus title reveal, logo intro, lower third, bouncing dots and quote post) and recent projects. It opens on the first visit and from **New** or the logo.
 - **Selecting and grouping**: drag a box on empty canvas to select several objects; group them with `Ctrl+G` so a click selects them together (double-click picks one). Objects rotate around their centre, or their corner if you choose it in the properties panel.
 - **Animation tools**: colour keyframes, a custom easing curve editor, onion skin (ghosts of nearby frames), and 22 presets that start at the playhead, grouped into entrances (including a typewriter for text), exits and effects.
 - **Windows app** (Milestone 5): the same editor in its own window, with an installer. It opens and saves `.motionstudio` files directly, and `Ctrl+S` keeps writing the project's file once it has one.
@@ -80,7 +91,7 @@ video export.
 
 ## Technology stack
 
-React 19 · TypeScript (strict) · Vite 8 · Konva + react-konva · Zustand · Zod · CSS Modules · Vitest · Playwright · Cloudflare Pages · Electron (Windows app).
+React 19 · TypeScript (strict) · Vite 8 · Konva + react-konva · Zustand · Zod · CSS Modules · Geist and Bodoni Moda (self-hosted) · Vitest · Playwright · Cloudflare Pages · Electron (Windows app).
 
 ## Architecture
 
@@ -279,6 +290,9 @@ If someone signs in with Google using the address of an existing password accoun
 
 ## Current limitations
 
+- My brand is kept on one device and doesn't sync. It uses the fonts in the list; your own font files can't be added.
+- The cut-out brush works on photos, not on video.
+- Problem reports have no inbox in the app; read them in the Firebase console under `reports`. The rules in `firestore.rules` must be published there before reports can be sent.
 - One scene per project in the UI. The data model already supports several.
 - Text can be typed out but its wording can't change over time, and colour keyframes need a plain fill colour.
 - Snapping works when dragging a single object, not a multi-selection or while resizing.
@@ -299,6 +313,7 @@ If someone signs in with Google using the address of an existing password accoun
 - Background removal is made for people; other things need a plain background and Green screen. It handles 60 seconds of video at a time, at up to 1280 pixels, and needs a browser that can save VP9 (Chrome, Edge or the Windows app). Auto edit doesn't look at what is in a picture, so check how faces are framed.
 - Music search has no commercial chart music, which needs paid licences. Licences come from the people who uploaded the songs and are not checked by MotionStudio. Search words are sent to archive.org, and downloads from there can be slow.
 - GIF uses a separate 256-colour palette per frame without dithering, so smooth gradients and photos band.
+- Projects with the newer shapes can't be opened by Windows app 0.5.0 or older; update the app first.
 - Lottie: text uses the font by name, so players need that font installed (the dialog warns). Corner radius on animated-size rectangles is fixed, and the Lottie file is not re-imported into MotionStudio.
 - A share link is a snapshot: later edits are not visible until you press **Update to current version**. Each project has one link at a time.
 
@@ -315,3 +330,4 @@ If someone signs in with Google using the address of an existing password accoun
 - **Milestone 6: Sound and ready-made effects** (done). Sound library and import, text styles, transitions, stickers, clip timing, splitting.
 - **Milestone 7: Video editing** (done). Projects of any size, speed, colour, cropping, gradients, timeline zoom with thumbnails, beat markers, automatic captions.
 - **Milestone 8: Creator tools** (done). Auto edit, other sizes, moving captions, background removal, green screen and templates for celebrations and small businesses.
+- **Milestone 9: Season pack and creator identity** (done). New Year and Christmas templates, one-tap effects, problem reports, cut-out brush, voice recording, songs by occasion, My brand.

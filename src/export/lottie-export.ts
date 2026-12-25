@@ -1,3 +1,4 @@
+import { shapeVertices } from '../engine/shapes'
 import { keyframeValueOf, resolveLayerAtFrame, sampleTrack } from '../engine/animation'
 import { sortByZIndex } from '../engine/layer-operations'
 import { DEFAULT_BEZIER } from '../engine/types'
@@ -162,13 +163,36 @@ function baseLayer(layer: Layer, index: number, scene: Scene) {
   return { ddd: 0, ind: index, nm: layer.name, sr: 1, ao: 0, ip: layer.inFrame, op: Math.max(layer.inFrame + 1, layer.outFrame ?? scene.durationFrames), st: 0, bm: 0, ...(layer.visible ? {} : { hd: true }) }
 }
 
-function shapeLayer(layer: Extract<Layer, { type: 'rectangle' | 'circle' }>, index: number, scene: Scene) {
+const single = ({ o, i }: BezierHandles) => ({ o: { x: o.x[0], y: o.y[0] }, i: { x: i.x[0], y: i.y[0] } })
+
+/** The outline at one size or, when the size is animated, at every size keyframe. */
+function outlineProperty(layer: Extract<Layer, { type: 'shape' }>) {
+  const at = (width: number, height: number) => {
+    const vertices = shapeVertices(layer.shape, width, height)
+    return { c: true, v: vertices.map(({ v }) => v), i: vertices.map(({ i }) => i), o: vertices.map(({ o }) => o) }
+  }
+  const keys = sizeKeys(layer, (width, height) => [width, height])
+  if (!keys) return { a: 0, k: at(layer.width, layer.height) }
+  return {
+    a: 1,
+    k: keys.map((key, index) => ({
+      t: key.frame,
+      s: [at(key.value[0], key.value[1])],
+      // Outlines have one timing curve, not one for each side.
+      ...(index === keys.length - 1 ? {} : key.easing === 'hold' ? { h: 1 } : single(handles(key, 1))),
+    })),
+  }
+}
+
+function shapeLayer(layer: Extract<Layer, { type: 'rectangle' | 'circle' | 'shape' }>, index: number, scene: Scene) {
   const size = lottieProperty(sizeKeys(layer, (w, h) => [w, h]), [layer.width, layer.height])
   const centre = lottieProperty(sizeKeys(layer, (w, h) => [w / 2, h / 2]), [layer.width / 2, layer.height / 2])
   const geometry =
     layer.type === 'rectangle'
       ? { ty: 'rc', nm: 'Rectangle', d: 1, s: size, p: centre, r: { a: 0, k: layer.cornerRadius } }
-      : { ty: 'el', nm: 'Ellipse', d: 1, s: size, p: centre }
+      : layer.type === 'circle'
+        ? { ty: 'el', nm: 'Ellipse', d: 1, s: size, p: centre }
+        : { ty: 'sh', nm: 'Shape', d: 1, ks: outlineProperty(layer) }
   return {
     ...baseLayer(layer, index, scene),
     ty: 4,
@@ -278,7 +302,7 @@ export function projectToLottie(project: Project, sceneIndex = 0): LottieExportR
   const ordered = [...sortByZIndex(scene.layers)].reverse()
   ordered.forEach((layer, position) => {
     const index = position + 1
-    if (layer.type === 'rectangle' || layer.type === 'circle') layers.push(shapeLayer(layer, index, scene))
+    if (layer.type === 'rectangle' || layer.type === 'circle' || layer.type === 'shape') layers.push(shapeLayer(layer, index, scene))
     else if (layer.type === 'video') warnings.push(`"${layer.name}" was skipped: Lottie files can't hold video. Export an MP4 to keep it.`)
     else if (layer.type === 'image') {
       const asset = assetsById.get(layer.assetId)

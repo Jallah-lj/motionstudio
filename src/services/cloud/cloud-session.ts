@@ -9,6 +9,7 @@ import type { CloudBackend, ShareInfo } from './cloud-backend'
 import { CloudError, MAX_CLOUD_LENGTH, SHARE_ID_PATTERN } from './cloud-backend'
 import { loadPortable, serializePortable } from '../portable-project'
 import type { Project } from '../../engine/types'
+import type { ProblemReport } from '../problem-report'
 import { readFirebaseConfig } from './firebase-config'
 
 /**
@@ -195,6 +196,17 @@ export async function signOut(): Promise<void> {
 /** Uploads the open project now (used by the account menu's "Sync now"). */
 export async function syncNow(): Promise<boolean> {
   return repository ? repository.pushToCloud(useProjectStore.getState().project) : false
+}
+
+/** Returns what went wrong, or null when the report was sent. */
+export async function sendReport(report: ProblemReport): Promise<string | null> {
+  if (!backend) return 'Reports cannot be sent from this version.'
+  try {
+    await backend.sendReport(report)
+    return null
+  } catch (error) {
+    return messageOf(error, 'The report could not be sent.')
+  }
 }
 
 // ---- Share links ----

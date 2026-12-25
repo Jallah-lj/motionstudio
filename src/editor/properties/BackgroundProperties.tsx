@@ -9,6 +9,7 @@ import type { CutoutModel } from '../../services/cutout/cutout-messages'
 import type { CutoutProgress } from '../../services/cutout/remove-background'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
+import { EdgeBrushDialog } from './EdgeBrushDialog'
 import styles from './PropertiesPanel.module.css'
 
 /** Removing what is behind someone: found by itself, or by the colour of a screen. */
@@ -17,6 +18,7 @@ export function BackgroundProperties({ layer, onUpdate }: { layer: ImageLayer | 
   const scene = useProjectStore(selectActiveScene)
   const notify = useEditorStore((state) => state.notify)
   const [progress, setProgress] = useState<CutoutProgress | null>(null)
+  const [brushing, setBrushing] = useState(false)
   const running = useRef<AbortController | null>(null)
   useEffect(() => () => running.current?.abort(), [])
   const asset = layer.type === 'image' ? project.assets.find(({ id }) => id === layer.assetId) : project.videoAssets.find(({ id }) => id === layer.assetId)
@@ -49,6 +51,14 @@ export function BackgroundProperties({ layer, onUpdate }: { layer: ImageLayer | 
     }
   }
 
+  const photo = layer.type === 'image' ? project.assets.find(({ id }) => id === (layer.original?.assetId ?? layer.assetId)) : undefined
+  const brushButton = (label: string) =>
+    photo && (
+      <button type="button" className={styles.actionButton} style={{ width: '100%', marginBottom: layer.original ? 6 : 0, marginTop: layer.original ? 0 : 6 }} disabled={layer.locked} onClick={() => setBrushing(true)} data-testid="open-brush">
+        {label}
+      </button>
+    )
+
   const { key } = layer
   const setKey = (patch: Partial<ChromaKey>) => key && onUpdate({ key: { ...key, ...patch } }, `key-${layer.id}`)
   const switchKey = async (on: boolean) => {
@@ -66,6 +76,7 @@ export function BackgroundProperties({ layer, onUpdate }: { layer: ImageLayer | 
 
   return (
     <Section id="background" title="Background">
+      {brushing && photo && 'dataUrl' in asset && <EdgeBrushDialog layerId={layer.id} photo={photo} cutout={layer.original ? asset : null} onClose={() => setBrushing(false)} />}
       {progress ? (
         <div className={styles.working} role="status" data-testid="cutout-progress">
           <progress value={progress.done ?? undefined} max={1} aria-label="Background removal progress" />
@@ -77,9 +88,12 @@ export function BackgroundProperties({ layer, onUpdate }: { layer: ImageLayer | 
           </button>
         </div>
       ) : layer.original ? (
-        <button type="button" className={styles.actionButton} style={{ width: '100%' }} onClick={() => useProjectStore.getState().restoreBackground(layer.id)} data-testid="restore-background">
-          Bring the background back
-        </button>
+        <>
+          {brushButton('Fix the edges with a brush')}
+          <button type="button" className={styles.actionButton} style={{ width: '100%' }} onClick={() => useProjectStore.getState().restoreBackground(layer.id)} data-testid="restore-background">
+            Bring the background back
+          </button>
+        </>
       ) : (
         <>
           <button type="button" className={styles.actionButton} style={{ width: '100%' }} disabled={layer.locked} onClick={() => void remove('quick')} data-testid="remove-background">
@@ -90,10 +104,11 @@ export function BackgroundProperties({ layer, onUpdate }: { layer: ImageLayer | 
               Keep hats, bags and flowers too
             </button>
           )}
+          {brushButton('Cut out by hand')}
           <p className={styles.hint}>
             {layer.type === 'video'
               ? 'Finds people, on this device. Expect a few seconds of work for every second of video. First use downloads 7 MB.'
-              : 'Finds people, on this device. First use downloads 7 MB, or 44 MB for the second button, which is slower.'}
+              : 'The first two find people, on this device. First use downloads 7 MB, or 44 MB for the second, which is slower. For products and other things, cut out by hand.'}
           </p>
         </>
       )}

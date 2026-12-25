@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BLANK_SIZES, TEMPLATES } from '../../engine/templates'
 import type { ProjectTemplate } from '../../engine/templates'
 import type { SummaryWithLocation } from '../../services/persistence/synced-repository'
@@ -9,19 +9,33 @@ import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { isPhone } from '../../utils/download'
 import { Icons } from '../icons'
-import { Modal } from '../ui/Modal'
+import { Logo } from '../ui/Logo'
+import { ThemeMenu } from '../ui/ThemeSwitch'
+import { AccountMenu } from './AccountMenu'
+import { usePhoneLayout } from '../../hooks/usePhoneLayout'
 import { InstallOffer } from './InstallDialog'
 import { TemplatePreview } from './TemplatePreview'
 import { canInstallDesktopApp, WINDOWS_INSTALLER } from '../../services/desktop'
 import styles from './WelcomeDialog.module.css'
 
 /** More are behind a button, so the templates stay close. */
-const RECENT_LIMIT = 3
+const RECENT_LIMIT = 4
 
-/** Start screen: unfinished projects, blank canvases and templates. */
+const template = (id: string) => TEMPLATES.find((item) => item.id === id)!
+/** The three posters at the top; the last one lies in front. */
+const FAN = ['wedding', 'new-year', 'christmas'].map(template)
+const front = FAN[FAN.length - 1]
+/** Posters for occasions come first, and what is left follows. */
+const OCCASIONS = ['christmas', 'new-year', 'wedding', 'birthday', 'graduation'].map(template)
+const OTHERS = TEMPLATES.filter((item) => !OCCASIONS.includes(item))
+const SHORT_NAMES: Record<string, string> = { Landscape: 'Wide', Square: 'Square', Portrait: 'Tall' }
+
+const isHolidaySeason = () => [10, 11, 0].includes(new Date().getMonth())
+
+/** Home: unfinished projects, automatic editing, blank canvases and templates. */
 export function WelcomeDialog() {
-  // Steps aside for the install steps and is there again when they close.
-  const open = useEditorStore((state) => state.welcomeOpen && state.projectDialog !== 'install')
+  // Steps aside for the install steps and automatic editing, and is there again when they are cancelled.
+  const open = useEditorStore((state) => state.welcomeOpen && state.projectDialog === null)
   return open ? <Welcome /> : null
 }
 
@@ -34,8 +48,32 @@ function Welcome() {
   // A project nobody has touched yet is nothing to continue.
   const started = useProjectStore((state) => state.project.scenes.some((scene) => scene.layers.length > 0))
   const shown = recent.filter((item) => item.id !== currentId || started)
+  /** The front poster builds itself up when the page opens. */
+  const [intro, setIntro] = useState(true)
   const [playingId, setPlayingId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const phone = usePhoneLayout()
+  const offer = (
+    <div className={styles.offer}>
+      <InstallOffer />
+    </div>
+  )
+  const pageRef = useRef<HTMLDivElement>(null)
+  const close = () => {
+    if (!busy) setOpen(false)
+  }
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null
+    pageRef.current?.focus()
+    return () => previous?.focus?.()
+  }, [])
+
+  useEffect(() => {
+    const { fps } = front.create()
+    const stop = setTimeout(() => setIntro(false), (front.posterFrame / fps) * 1000 + 400)
+    return () => clearTimeout(stop)
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -66,40 +104,127 @@ function Welcome() {
       useEditorStore.getState().setFrame(frame, project.scenes[0].durationFrames)
     })
 
-  const card = (template: ProjectTemplate) => (
+  const play = (id: string) => ({
+    onPointerEnter: () => setPlayingId(id),
+    onPointerLeave: () => setPlayingId(null),
+    onFocus: () => setPlayingId(id),
+    onBlur: () => setPlayingId(null),
+  })
+  const card = (item: ProjectTemplate) => (
     <button
-      key={template.id}
+      key={item.id}
       type="button"
       className={styles.template}
       disabled={busy}
-      onClick={() => start(template.create(), template.posterFrame)}
-      onPointerEnter={() => setPlayingId(template.id)}
-      onPointerLeave={() => setPlayingId(null)}
-      onFocus={() => setPlayingId(template.id)}
-      onBlur={() => setPlayingId(null)}
-      data-testid={`template-${template.id}`}
+      onClick={() => start(item.create(), item.posterFrame)}
+      {...play(item.id)}
+      data-testid={`template-${item.id}`}
     >
-      <TemplatePreview template={template} playing={playingId === template.id} />
-      <strong>{template.name}</strong>
-      <small>{template.description}</small>
+      <TemplatePreview template={item} playing={playingId === item.id} />
+      <strong>{item.name}</strong>
+      <small>{item.description}</small>
     </button>
   )
+  const goTo = (section: string) => pageRef.current?.querySelector(`[data-section="${section}"]`)?.scrollIntoView({ behavior: 'smooth' })
 
   return (
-    <Modal title="Start something new" onClose={() => setOpen(false)} testId="welcome-dialog" size="wide" locked={busy}>
+    <div
+      ref={pageRef}
+      className={styles.page}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Home"
+      tabIndex={-1}
+      data-testid="welcome-dialog"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') close()
+        // The editor underneath must not react.
+        event.stopPropagation()
+      }}
+    >
+      <header className={styles.bar}>
+        <Logo size={32} />
+        <strong className={styles.brand}>MotionStudio</strong>
+        <nav className={styles.nav} aria-label="Home">
+          {shown.length > 0 && (
+            <button type="button" onClick={() => goTo('projects')}>
+              Projects
+            </button>
+          )}
+          <button type="button" onClick={() => goTo('templates')}>
+            Templates
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              close()
+              useEditorStore.getState().openLibrary('brand')
+            }}
+            data-testid="home-brand"
+          >
+            My brand
+          </button>
+        </nav>
+        <span className={styles.spacer} />
+        <ThemeMenu />
+        <AccountMenu />
+        <button type="button" className={styles.close} onClick={close} disabled={busy} aria-label="Close" title="Back to the editor">
+          <Icons.Close />
+        </button>
+      </header>
+
+      {/* People on phones look for it, so there it comes first. */}
+      {phone && offer}
+
+      <section className={styles.hero}>
+        <div className={styles.fan}>
+          {FAN.map((item) => (
+            <button key={item.id} type="button" disabled={busy} aria-label={`Use the ${item.name} template`} onClick={() => start(item.create(), item.posterFrame)} {...play(`fan-${item.id}`)}>
+              <TemplatePreview template={item} playing={playingId === `fan-${item.id}` || (intro && item === front && 'intro')} />
+            </button>
+          ))}
+        </div>
+        <div className={styles.pitch}>
+          <h1>Make something worth keeping.</h1>
+          <p>Bring your photos, clips and a song. MotionStudio cuts them to the beat, and you make it yours.</p>
+          <button type="button" className={styles.autoEdit} disabled={busy} onClick={() => setProjectDialog('auto-edit')} data-testid="welcome-auto-edit">
+            Start with my photos
+            <Icons.ArrowRight />
+          </button>
+          <div className={styles.blanks} role="group" aria-label="Blank canvas">
+            <span>Blank canvas</span>
+            {[...BLANK_SIZES].reverse().map((size) => (
+              <button
+                key={size.id}
+                type="button"
+                disabled={busy}
+                title={`${size.width} × ${size.height}`}
+                onClick={() => start(createProject({ width: size.width, height: size.height }))}
+                data-testid={`template-${size.id}`}
+              >
+                <i style={{ aspectRatio: `${size.width} / ${size.height}` }} aria-hidden="true" />
+                {SHORT_NAMES[size.name] ?? size.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {shown.length > 0 && (
-        <section className={styles.continue}>
-          <h3 className={styles.heading}>Continue a project</h3>
-          <p>{shown.some(({ location }) => location === 'cloud') ? 'Saved on this device or in your account.' : isPhone() ? 'Saved on this phone. Tap one to carry on.' : 'Saved on this device.'}</p>
+        <section className={styles.section} data-section="projects">
+          <header>
+            <h2>Carry on</h2>
+            <p>{shown.some(({ location }) => location === 'cloud') ? 'Saved on this device or in your account' : `Saved on this ${isPhone() ? 'phone' : 'device'}`}</p>
+          </header>
           <ul className={styles.recent}>
             {(showAll ? shown : shown.slice(0, RECENT_LIMIT)).map((project) => (
               <li key={project.id}>
                 <button type="button" disabled={busy} onClick={() => void run(async () => project.id === currentId || openProject(project.id))} data-testid="recent-project">
-                  <Icons.Projects />
                   <span className={styles.recentName}>{project.name}</span>
-                  {project.id === currentId && <small>Open now</small>}
-                  {project.location !== 'local' && <Icons.Cloud />}
-                  <time dateTime={project.updatedAt}>{new Date(project.updatedAt).toLocaleDateString()}</time>
+                  <span className={styles.recentMeta}>
+                    {project.id === currentId ? <b>Open now</b> : <time dateTime={project.updatedAt}>{new Date(project.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}</time>}
+                    {project.location !== 'local' && <Icons.Cloud />}
+                  </span>
                 </button>
               </li>
             ))}
@@ -111,62 +236,34 @@ function Welcome() {
           )}
         </section>
       )}
-      <button
-        type="button"
-        className={styles.autoEdit}
-        disabled={busy}
-        onClick={() => {
-          setOpen(false)
-          setProjectDialog('auto-edit')
-        }}
-        data-testid="welcome-auto-edit"
-      >
-        <Icons.AutoEdit />
-        <span>
-          <strong>Auto edit</strong>
-          <small>Add photos, clips and a song. Get a finished video, cut to the beat.</small>
-        </span>
-      </button>
-      <InstallOffer />
-      <h3 className={styles.heading}>Start empty</h3>
-      <div className={styles.blanks}>
-        {BLANK_SIZES.map((size) => (
-          <button
-            key={size.id}
-            type="button"
-            className={styles.blank}
-            disabled={busy}
-            onClick={() => start(createProject({ width: size.width, height: size.height }))}
-            data-testid={`template-${size.id}`}
-          >
-            <span className={styles.blankShape} style={{ aspectRatio: `${size.width} / ${size.height}` }} aria-hidden="true">
-              <Icons.Plus />
-            </span>
-            <span>
-              <strong>{size.name}</strong>
-              <small>
-                {size.width} × {size.height}
-              </small>
-            </span>
-          </button>
-        ))}
-      </div>
 
-      <h3 className={styles.heading}>Celebrations and business</h3>
-      <div className={`${styles.templates} ${styles.upright}`}>{TEMPLATES.filter(({ photos }) => photos).map(card)}</div>
-      <h3 className={styles.heading}>Titles and loops</h3>
-      <div className={styles.templates}>{TEMPLATES.filter(({ photos }) => !photos).map(card)}</div>
+      {!phone && offer}
+
+      <section className={styles.section} data-section="templates">
+        <header>
+          <h2>{isHolidaySeason() ? 'For the season' : 'For the big days'}</h2>
+          <p>Put in your own photos and words</p>
+        </header>
+        <div className={styles.posters}>{OCCASIONS.map(card)}</div>
+      </section>
+      <section className={styles.section} data-section="work">
+        <header>
+          <h2>For work and every day</h2>
+          <p>Adverts, events, titles and loops</p>
+        </header>
+        <div className={styles.strip}>{OTHERS.map(card)}</div>
+      </section>
 
       {canInstallDesktopApp() && (
-        <aside className={styles.download}>
+        <footer className={styles.download}>
           <a href={WINDOWS_INSTALLER.url} rel="noopener" data-testid="download-windows">
             Download for Windows
           </a>
           <p>
             The same editor as an app, version {WINDOWS_INSTALLER.version} (125 MB). Windows warns about an unknown publisher because the installer isn’t signed yet: choose <b>More info</b>, then <b>Run anyway</b>. On a phone, open this website there and choose <b>Install</b>.
           </p>
-        </aside>
+        </footer>
       )}
-    </Modal>
+    </div>
   )
 }

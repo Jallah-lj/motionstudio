@@ -27,6 +27,13 @@ export function toSafeFilename(name: string, extension: string): string {
   return `${base || 'project'}.${extension}`
 }
 
+/** 0:03.2: short enough to read while it runs. */
+export function formatSeconds(seconds: number): string {
+  const tenths = Math.max(0, Math.floor(seconds * 10 + 1e-6))
+  const minutes = Math.floor(tenths / 600)
+  return `${minutes}:${String(Math.floor((tenths % 600) / 10)).padStart(2, '0')}.${tenths % 10}`
+}
+
 /** 0:05, 12:30 or 1:02:03. */
 export function formatClock(seconds: number): string {
   const whole = Math.max(0, Math.round(seconds))

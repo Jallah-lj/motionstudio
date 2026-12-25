@@ -96,6 +96,7 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
   } else if (layer.type === 'video') {
     if (patch.volume !== undefined) next.volume = clamp(finite(patch.volume, layer.volume), 0, LIMITS.maxVolume)
     if (patch.muted !== undefined) next.muted = patch.muted
+    if (patch.smooth !== undefined) next.smooth = patch.smooth
     if (patch.speed !== undefined) {
       const speed = sanitizeSpeed(patch.speed)
       const change = layer.speed / speed
@@ -182,7 +183,7 @@ export function moveLayerToIndex(layers: readonly Layer[], id: string, targetInd
   return ordered.map((layer, z) => (layer.zIndex === z ? layer : { ...layer, zIndex: z }))
 }
 
-const TYPE_LABELS: Record<LayerType, string> = { rectangle: 'Rectangle', circle: 'Circle', text: 'Text', image: 'Image', video: 'Video' }
+const TYPE_LABELS: Record<LayerType, string> = { rectangle: 'Rectangle', circle: 'Circle', shape: 'Shape', text: 'Text', image: 'Image', video: 'Video' }
 
 export function layerTypeLabel(type: LayerType): string {
   return TYPE_LABELS[type]
