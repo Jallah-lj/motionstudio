@@ -1,4 +1,8 @@
 /// <reference lib="webworker" />
+// Imported up front, so the build puts everything in this one file. As separate files they
+// import this one back, and Safari then runs it a second time.
+import { GIFEncoder, applyPalette, quantize } from 'gifenc'
+import { AudioSample, AudioSampleSource, BufferTarget, canEncodeAudio, canEncodeVideo, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, StreamTarget } from 'mediabunny'
 import { VIDEO_CODECS } from './export-types'
 import type { AudioFormat, EncoderRequest, EncoderResponse, VideoCodecName } from './export-types'
 
@@ -8,7 +12,7 @@ import type { AudioFormat, EncoderRequest, EncoderResponse, VideoCodecName } fro
  * MP4: H.264 through the browser's WebCodecs encoder, muxed by Mediabunny.
  * Sizes H.264 can't reach (8K, usually) fall back to newer codecs in the same MP4 file.
  */
-declare const self: DedicatedWorkerGlobalScope
+declare const self: DedicatedWorkerGlobalScope & { encoderReady?: boolean }
 
 interface Encoder {
   codec: VideoCodecName | null
@@ -34,8 +38,7 @@ function drawToCanvas(canvas: OffscreenCanvas, bitmap: ImageBitmap) {
   return context
 }
 
-async function createGifEncoder(width: number, height: number, fps: number): Promise<Encoder> {
-  const { GIFEncoder, quantize, applyPalette } = await import('gifenc')
+function createGifEncoder(width: number, height: number, fps: number): Encoder {
   const gif = GIFEncoder()
   const canvas = new OffscreenCanvas(width, height)
   const delay = Math.round(1000 / fps)
@@ -57,7 +60,6 @@ async function createGifEncoder(width: number, height: number, fps: number): Pro
 }
 
 async function findVideoCodec(width: number, height: number): Promise<VideoCodecName | null> {
-  const { canEncodeVideo, QUALITY_HIGH } = await import('mediabunny')
   for (const codec of VIDEO_CODECS) if (await canEncodeVideo(codec, { width, height, bitrate: QUALITY_HIGH })) return codec
   return null
 }
@@ -86,7 +88,6 @@ async function works(trial: () => Promise<void>): Promise<boolean> {
 
 /** Browsers may promise a format and then fail to encode it, so a few real frames are encoded first. */
 async function findWorkingVideo(canvas: OffscreenCanvas, fps: number) {
-  const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, canEncodeVideo, QUALITY_HIGH } = await import('mediabunny')
   const { width, height } = canvas
   for (const codec of VIDEO_CODECS) {
     for (const hardwareAcceleration of ACCELERATION) {
@@ -106,7 +107,6 @@ async function findWorkingVideo(canvas: OffscreenCanvas, fps: number) {
 }
 
 async function findWorkingAudio({ channelCount, sampleRate }: AudioFormat) {
-  const { Output, Mp4OutputFormat, BufferTarget, AudioSample, AudioSampleSource, canEncodeAudio } = await import('mediabunny')
   for (const codec of ['aac', 'opus'] as const) {
     if (!(await canEncodeAudio(codec, { numberOfChannels: channelCount, sampleRate, bitrate: AUDIO_BITRATE }))) continue
     const ok = await works(async () => {
@@ -158,7 +158,6 @@ class BlobCollector {
 }
 
 async function createMp4Encoder(width: number, height: number, fps: number, frames: number, audio: AudioFormat | null): Promise<Encoder> {
-  const { Output, Mp4OutputFormat, BufferTarget, StreamTarget, CanvasSource, QUALITY_HIGH, AudioSample, AudioSampleSource } = await import('mediabunny')
   const canvas = new OffscreenCanvas(width, height)
   if (!canvas.getContext('2d', { willReadFrequently: true })) throw new Error('2D canvas is not available in this browser.')
   const video = await findWorkingVideo(canvas, fps)
@@ -218,7 +217,7 @@ async function createMp4Encoder(width: number, height: number, fps: number, fram
 
 const stopped = () => new Error(failure ?? 'The video encoder stopped.')
 
-self.onmessage = async (event: MessageEvent<EncoderRequest>) => {
+async function handle(event: MessageEvent<EncoderRequest>): Promise<void> {
   const message = event.data
   try {
     if (message.type === 'probe') {
@@ -226,7 +225,7 @@ self.onmessage = async (event: MessageEvent<EncoderRequest>) => {
     } else if (message.type === 'start') {
       encoder =
         message.format === 'gif'
-          ? await createGifEncoder(message.width, message.height, message.fps)
+          ? createGifEncoder(message.width, message.height, message.fps)
           : await createMp4Encoder(message.width, message.height, message.fps, message.frames, message.audio)
       post({ type: 'ready', codec: encoder.codec, hasAudio: encoder.hasAudio })
     } else if (message.type === 'audio') {
@@ -248,4 +247,10 @@ self.onmessage = async (event: MessageEvent<EncoderRequest>) => {
     failure = error instanceof Error && error.message ? error.message : 'Encoding failed.'
     post({ type: 'error', message: failure })
   }
+}
+
+// A second copy of this file would take over the messages without knowing the encoder that was started.
+if (!self.encoderReady) {
+  self.encoderReady = true
+  self.onmessage = (event: MessageEvent<EncoderRequest>) => void handle(event)
 }

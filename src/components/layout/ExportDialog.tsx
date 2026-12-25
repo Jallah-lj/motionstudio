@@ -76,6 +76,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       else setWarnings(notes)
       return
     }
+    // Playing at the same time would slow the export down, most of all on phones.
+    useEditorStore.getState().setPlaying(false)
     const controller = new AbortController()
     abortRef.current = controller
     setStatus({ kind: 'running', done: 0, total: frames })

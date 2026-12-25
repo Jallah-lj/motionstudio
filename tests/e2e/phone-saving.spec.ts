@@ -101,3 +101,39 @@ test('a project can be saved to the phone as a file and opened again', async ({ 
   // iPhones can't pick files with an unknown ending when a list of endings is given.
   await expect(page.getByTestId('import-input')).not.toHaveAttribute('accept')
 })
+
+test('exports even when the browser loads the encoder a second time', async ({ page }) => {
+  // Safari can run a worker's file again when something it loads refers back to it.
+  await page.route('**/encoder.worker*.js*', async (route) => {
+    if (route.request().url().endsWith('?again')) return route.continue()
+    const response = await route.fetch()
+    const again = `\nself.addEventListener('message', () => import(${JSON.stringify(route.request().url() + '?again')}), { once: true })`
+    await route.fulfill({ response, body: (await response.text()) + again })
+  })
+  await openTemplate(page)
+  await page.getByTestId('export-open').tap()
+  await page.getByTestId('export-scale').selectOption('0.25')
+  const download = page.waitForEvent('download')
+  await page.getByTestId('export-start').tap()
+  const outcome = await Promise.race([download.then(() => 'saved'), page.getByTestId('export-error').innerText({ timeout: 30_000 })])
+  expect(outcome).toBe('saved')
+})
+
+test('the encoder is a single file, so nothing it loads can refer back to it', async ({ page }) => {
+  const scripts: string[] = []
+  await openTemplate(page)
+  page.on('request', (request) => {
+    if (request.url().endsWith('.js')) scripts.push(new URL(request.url()).pathname)
+  })
+  await page.context().route('**/*.js', (route) => {
+    scripts.push(new URL(route.request().url()).pathname)
+    return route.continue()
+  })
+  await page.getByTestId('export-open').tap()
+  await page.getByTestId('export-format-gif').tap()
+  await page.getByTestId('export-scale').selectOption('0.25')
+  const download = page.waitForEvent('download')
+  await page.getByTestId('export-start').tap()
+  await download
+  expect([...new Set(scripts)].filter((path) => !path.includes('encoder.worker'))).toEqual([])
+})
