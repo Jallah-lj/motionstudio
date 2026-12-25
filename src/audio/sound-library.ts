@@ -285,6 +285,8 @@ const SOUNDS: readonly SoundDefinition[] = [
 
 export const SOUND_LIBRARY: readonly { id: string; label: string; category: SoundCategory }[] = SOUNDS
 
+export const isBuiltInSound = (asset: AudioAsset) => asset.id.startsWith('builtin-')
+
 const made = new Map<string, AudioAsset>()
 
 /** The built-in sound as a project asset. Its fixed id lets repeated uses share one copy. */

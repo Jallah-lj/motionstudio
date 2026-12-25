@@ -20,6 +20,8 @@ export interface EditorStoreState {
   rightPanelOpen: boolean
   /** Start screen with templates and recent projects. */
   welcomeOpen: boolean
+  /** A tool that works on or makes a whole project. */
+  projectDialog: 'auto-edit' | 'resize' | null
   /** Sounds, text styles, stickers and transitions to add. */
   libraryOpen: boolean
   notifications: EditorNotification[]
@@ -36,6 +38,7 @@ export interface EditorStoreState {
   stopPreview: () => void
   toggleRightPanel: () => void
   setWelcomeOpen: (open: boolean) => void
+  setProjectDialog: (dialog: EditorStoreState['projectDialog']) => void
   setLibraryOpen: (open: boolean) => void
   requestTextFocus: () => void
   setTimelineScale: (scale: number) => void
@@ -51,6 +54,7 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   // On narrow screens the inspector overlays the canvas, so it starts closed there.
   rightPanelOpen: typeof window === 'undefined' || window.innerWidth > 900,
   welcomeOpen: false,
+  projectDialog: null,
   libraryOpen: false,
   notifications: [],
   textFocusRequest: 0,
@@ -65,6 +69,7 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   stopPreview: () => set({ isPreviewing: false, isPlaying: false }),
   toggleRightPanel: () => set((state) => ({ rightPanelOpen: !state.rightPanelOpen })),
   setWelcomeOpen: (welcomeOpen) => set({ welcomeOpen }),
+  setProjectDialog: (projectDialog) => set({ projectDialog }),
   setLibraryOpen: (libraryOpen) => set({ libraryOpen }),
   setTimelineScale: (timelineScale) => set({ timelineScale }),
   requestTextFocus: () => set((state) => ({ textFocusRequest: state.textFocusRequest + 1 })),

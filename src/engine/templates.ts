@@ -1,9 +1,6 @@
-import type { BezierCurve } from '../utils/bezier'
-import { colorToNumber } from '../utils/color'
-import { upsertKeyframe } from './animation'
-import { addLayer } from './layer-operations'
-import { createLayer, createProject } from './project-factory'
-import type { AnimatableProperty, EasingName, Layer, Project, ShapeLayerType, TextLayer } from './types'
+import { birthday, churchEvent, graduation, shopPromo, wedding } from './event-templates'
+import { assemble, build, OVERSHOOT } from './template-parts'
+import type { Project } from './types'
 
 /** Starting points for new projects. They are built from ordinary layers and keyframes, so everything is editable. */
 export interface ProjectTemplate {
@@ -12,37 +9,9 @@ export interface ProjectTemplate {
   description: string
   /** Frame shown in the still thumbnail. */
   posterFrame: number
+  /** Whether it is meant to be filled with the user's photos. */
+  photos?: true
   create: () => Project
-}
-
-type KeySpec = [frame: number, value: number | string, easing?: EasingName | BezierCurve]
-type Tracks = Partial<Record<AnimatableProperty, KeySpec[]>>
-type LayerSpec = Partial<Omit<TextLayer, 'type' | 'animation'>> & { cornerRadius?: number; animate?: Tracks }
-
-const OVERSHOOT: BezierCurve = [0.34, 1.56, 0.64, 1]
-
-function build(type: ShapeLayerType, name: string, { animate = {}, ...props }: LayerSpec): Layer {
-  let layer = { ...createLayer(type, { name, x: 0, y: 0 }), ...props } as Layer
-  for (const [property, keys] of Object.entries(animate) as [AnimatableProperty, KeySpec[]][]) {
-    for (const [frame, value, easing = 'easeOut'] of keys) {
-      const custom = Array.isArray(easing)
-      layer = upsertKeyframe(
-        layer,
-        property,
-        frame,
-        typeof value === 'string' ? colorToNumber(value) : value,
-        custom ? 'custom' : easing,
-        custom ? easing : undefined,
-      )
-    }
-  }
-  return layer
-}
-
-function assemble(name: string, durationFrames: number, background: string, layers: Layer[], size = { width: 1280, height: 720 }): Project {
-  const project = createProject({ name, durationFrames, background, ...size })
-  project.scenes[0].layers = layers.reduce<Layer[]>((stack, layer) => addLayer(stack, layer), [])
-  return project
 }
 
 const titleReveal = () =>
@@ -200,6 +169,11 @@ const quotePost = () =>
   )
 
 export const TEMPLATES: readonly ProjectTemplate[] = [
+  { id: 'birthday', name: 'Birthday', description: '3 photos, confetti and a wish', posterFrame: 50, photos: true, create: birthday },
+  { id: 'graduation', name: 'Graduation', description: '2 photos with woven bands', posterFrame: 60, photos: true, create: graduation },
+  { id: 'wedding', name: 'Wedding', description: '2 photos, invitation and date', posterFrame: 80, photos: true, create: wedding },
+  { id: 'shop-promo', name: 'Shop promo', description: '2 products, price and WhatsApp', posterFrame: 70, photos: true, create: shopPromo },
+  { id: 'church-event', name: 'Church event', description: '1 photo, theme, time and place', posterFrame: 100, photos: true, create: churchEvent },
   { id: 'title-reveal', name: 'Title reveal', description: 'Openers and section titles', posterFrame: 60, create: titleReveal },
   { id: 'logo-intro', name: 'Logo intro', description: 'A mark that pops in, then a name', posterFrame: 60, create: logoIntro },
   { id: 'lower-third', name: 'Lower third', description: 'Name tags for video', posterFrame: 60, create: lowerThird },

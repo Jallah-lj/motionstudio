@@ -76,6 +76,21 @@ const MIGRATIONS: Record<number, (data: Record<string, unknown>) => Record<strin
     }))
     return { ...data, schemaVersion: 6, scenes, videoAssets, media }
   },
+  /** v6 → v7: green screen, removed backgrounds and captions that follow the words; blur. */
+  6: (data) => ({
+    ...data,
+    schemaVersion: 7,
+    scenes: mapRecords(data.scenes, (scene) => ({
+      ...scene,
+      layers: mapRecords(scene.layers, (layer) => ({
+        ...layer,
+        ...(isRecord(layer.adjust) ? { adjust: { ...layer.adjust, blur: 0 } } : {}),
+        key: null,
+        ...(layer.type === 'text' ? { captionStyle: null } : {}),
+        ...(layer.type === 'image' || layer.type === 'video' ? { original: null } : {}),
+      })),
+    })),
+  }),
 }
 
 export function serializeProject(project: Project): string {

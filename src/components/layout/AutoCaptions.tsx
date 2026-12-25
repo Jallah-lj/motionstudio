@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { CAPTION_LANGUAGES, makeCaptions } from '../../services/captions/make-captions'
 import type { CaptionProgress, CaptionSource } from '../../services/captions/make-captions'
+import { CAPTION_MOTION_LABELS } from '../../engine/captions'
+import type { CaptionMotion } from '../../engine/types'
 import { videoSoundClips } from '../../engine/video-operations'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
@@ -18,6 +20,10 @@ export function AutoCaptions({ onAdded }: { onAdded: () => void }) {
   const [chosen, setChosen] = useState<CaptionSource | null>(null)
   const source = chosen ?? (hasVideoSound ? 'videos' : 'sounds')
   const [language, setLanguage] = useState('en')
+  const [look, setLook] = useState<CaptionMotion | 'none'>('color')
+  const [chosenLines, setLines] = useState<'short' | 'full' | null>(null)
+  // Upright videos are watched on phones, where a few large words read best.
+  const lines = chosenLines ?? (project.height > project.width ? 'short' : 'full')
   const [progress, setProgress] = useState<CaptionProgress | null>(null)
   const running = useRef<AbortController | null>(null)
   useEffect(() => () => running.current?.abort(), [])
@@ -26,7 +32,7 @@ export function AutoCaptions({ onAdded }: { onAdded: () => void }) {
     const controller = new AbortController()
     running.current = controller
     try {
-      const layer = await makeCaptions(project, scene, { source, language }, setProgress, controller.signal)
+      const layer = await makeCaptions(project, scene, { source, language, short: lines === 'short', style: look === 'none' ? null : { motion: look, color: '#ffd54a' } }, setProgress, controller.signal)
       if (useProjectStore.getState().project.id !== project.id) return
       if (!layer) return notify('info', 'No speech was found.')
       const added = useProjectStore.getState().addPreparedLayer(layer)
@@ -68,6 +74,24 @@ export function AutoCaptions({ onAdded }: { onAdded: () => void }) {
             <option value="videos">Videos</option>
             <option value="sounds">Sounds</option>
             <option value="all">Everything</option>
+          </select>
+        </label>
+        <label>
+          Spoken word
+          <select value={look} onChange={(event) => setLook(event.target.value as CaptionMotion | 'none')} disabled={progress !== null} data-testid="caption-look">
+            {CAPTION_MOTION_LABELS.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+            <option value="none">Not marked</option>
+          </select>
+        </label>
+        <label>
+          Length
+          <select value={lines} onChange={(event) => setLines(event.target.value as 'short' | 'full')} disabled={progress !== null} data-testid="caption-lines">
+            <option value="short">A few words</option>
+            <option value="full">Whole sentences</option>
           </select>
         </label>
       </div>

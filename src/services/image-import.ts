@@ -59,27 +59,27 @@ export async function importImageFile(file: File): Promise<ImageImportResult> {
   }
 
   try {
-    let size = fitWithin(bitmap.width, bitmap.height, LIMITS.maxImageDimension)
-    const preferAlpha = file.type !== 'image/jpeg'
-    // Shrink until the encoded result fits the per-asset storage budget.
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      const canvas = document.createElement('canvas')
-      canvas.width = size.width
-      canvas.height = size.height
-      const context = canvas.getContext('2d')
-      if (!context) return { ok: false, error: 'Image processing is not available in this browser.' }
-      context.drawImage(bitmap, 0, 0, size.width, size.height)
-      const { url, mime } = encode(canvas, preferAlpha, 0.86)
-      if (url.length <= LIMITS.maxAssetDataUrlLength && (IMAGE_MIME_TYPES as readonly string[]).includes(mime)) {
-        return {
-          ok: true,
-          asset: { id: createId(), name: imageNameFromFile(file.name), mimeType: mime, width: size.width, height: size.height, dataUrl: url },
-        }
-      }
-      size = fitWithin(size.width, size.height, Math.round(Math.max(size.width, size.height) * 0.7))
-    }
-    return { ok: false, error: 'The image is too detailed to store. Try a smaller image.' }
+    return encodePicture(bitmap, imageNameFromFile(file.name), file.type !== 'image/jpeg')
   } finally {
     bitmap.close()
   }
+}
+
+/** Stores a picture, made smaller until the encoded result fits the per-asset storage budget. */
+export function encodePicture(source: ImageBitmap | HTMLCanvasElement, name: string, preferAlpha: boolean): ImageImportResult {
+  let size = fitWithin(source.width, source.height, LIMITS.maxImageDimension)
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const canvas = document.createElement('canvas')
+    canvas.width = size.width
+    canvas.height = size.height
+    const context = canvas.getContext('2d')
+    if (!context) return { ok: false, error: 'Image processing is not available in this browser.' }
+    context.drawImage(source, 0, 0, size.width, size.height)
+    const { url, mime } = encode(canvas, preferAlpha, 0.86)
+    if (url.length <= LIMITS.maxAssetDataUrlLength && (IMAGE_MIME_TYPES as readonly string[]).includes(mime)) {
+      return { ok: true, asset: { id: createId(), name, mimeType: mime, width: size.width, height: size.height, dataUrl: url } }
+    }
+    size = fitWithin(size.width, size.height, Math.round(Math.max(size.width, size.height) * 0.7))
+  }
+  return { ok: false, error: 'The image is too detailed to store. Try a smaller image.' }
 }

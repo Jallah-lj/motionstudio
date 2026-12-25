@@ -1,6 +1,7 @@
 import { pivotOffset } from '../engine/geometry'
 import type { Layer, TextLayer } from '../engine/types'
 import { withOpacity } from '../utils/color'
+import { captionScene } from './caption-paint'
 import { pictureAttrs } from './picture-paint'
 
 /**
@@ -141,6 +142,8 @@ export function geometryAttrs(layer: Layer, imageReady: boolean): Record<string,
         height: layer.captions ? layer.height : undefined,
         verticalAlign: layer.captions ? 'bottom' : 'top',
         lineHeight: TEXT_LINE_HEIGHT,
+        // Undefined keeps Konva's own drawing.
+        sceneFunc: layer.captions && layer.captionStyle ? captionScene(layer, layer.captionStyle) : undefined,
       }
     case 'image':
     case 'video':

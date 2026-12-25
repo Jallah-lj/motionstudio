@@ -1,4 +1,5 @@
 import type Konva from 'konva'
+import { keyPicture } from './chroma-key'
 import { cropBox } from '../engine/layer-looks'
 import type { ImageLayer, PictureAdjust, VideoLayer } from '../engine/types'
 
@@ -10,15 +11,20 @@ import type { ImageLayer, PictureAdjust, VideoLayer } from '../engine/types'
 
 let spare: HTMLCanvasElement | null = null
 
-function filterFor({ brightness, contrast, saturation }: PictureAdjust): string {
-  return `brightness(${1 + brightness / 125}) contrast(${1 + contrast / 125}) saturate(${1 + saturation / 100})`
+/** Full blur, as a share of the picture's shorter side. */
+const MOST_BLUR = 0.06
+
+function filterFor({ brightness, contrast, saturation }: PictureAdjust, blur: number): string {
+  return `${blur > 0 ? `blur(${blur}px) ` : ''}brightness(${1 + brightness / 125}) contrast(${1 + contrast / 125}) saturate(${1 + saturation / 100})`
 }
 
-type Picture = CanvasImageSource & { width: number; height: number }
+type Picture = CanvasImageSource & TexImageSource & { width: number; height: number }
 
 /** `width`/`height` are the picture's size on the output, in real pixels. */
-function prepare(picture: Picture, layer: ImageLayer | VideoLayer, width: number, height: number): HTMLCanvasElement | null {
-  const { adjust, crop } = layer
+function prepare(source: Picture, layer: ImageLayer | VideoLayer, width: number, height: number): HTMLCanvasElement | null {
+  const { adjust, crop, key } = layer
+  const picture = key ? keyPicture(source, key, width, height) : source
+  if (!picture) return null
   const box = cropBox(crop, width, height)
   spare ??= document.createElement('canvas')
   const canvas = spare
@@ -27,13 +33,15 @@ function prepare(picture: Picture, layer: ImageLayer | VideoLayer, width: number
   canvas.height = Math.max(1, Math.round(box.height))
   const context = canvas.getContext('2d')
   if (!context) return null
-  const draw = () => context.drawImage(picture, -box.x, -box.y, width, height)
+  const blur = adjust ? (adjust.blur / 100) * MOST_BLUR * Math.min(width, height) : 0
+  // A blurred picture fades out at its edges, so it is drawn a little larger.
+  const draw = () => context.drawImage(picture, -box.x - blur * 2, -box.y - blur * 2, width + blur * 4, height + blur * 4)
   if (box.radius > 0) {
     context.beginPath()
     context.roundRect(0, 0, canvas.width, canvas.height, box.radius)
     context.clip()
   }
-  if (adjust) context.filter = filterFor(adjust)
+  if (adjust) context.filter = filterFor(adjust, blur)
   draw()
   context.filter = 'none'
   if (adjust?.warmth) {
@@ -72,7 +80,7 @@ const MAX_SIDE = 8192
 
 /** Konva drawing functions for a picture layer; undefined keeps Konva's own, which is faster. */
 export function pictureAttrs(layer: ImageLayer | VideoLayer): Pick<Konva.ShapeConfig, 'sceneFunc' | 'hitFunc'> {
-  if (!layer.crop && !layer.adjust) return { sceneFunc: undefined, hitFunc: undefined }
+  if (!layer.crop && !layer.adjust && !layer.key) return { sceneFunc: undefined, hitFunc: undefined }
   return {
     sceneFunc(context, shape) {
       if (shape.hasStroke()) outline(context, shape, layer)

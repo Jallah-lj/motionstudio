@@ -1,10 +1,10 @@
 import { clamp } from '../utils/math'
 import { LIMITS } from './types'
-import type { CaptionCue, Gradient, PictureAdjust, PictureCrop } from './types'
+import type { CaptionCue, CaptionStyle, ChromaKey, Gradient, PictureAdjust, PictureCrop } from './types'
 
 /** Rules and ready-made settings for picture colours, cropping, gradients and captions. */
 
-export const NEUTRAL_ADJUST: PictureAdjust = { brightness: 0, contrast: 0, saturation: 0, warmth: 0, vignette: 0 }
+export const NEUTRAL_ADJUST: PictureAdjust = { brightness: 0, contrast: 0, saturation: 0, warmth: 0, vignette: 0, blur: 0 }
 
 const adjust = (values: Partial<PictureAdjust>): PictureAdjust => ({ ...NEUTRAL_ADJUST, ...values })
 
@@ -37,6 +37,7 @@ export function sanitizeAdjust(value: PictureAdjust): PictureAdjust | null {
     saturation: signed(value.saturation),
     warmth: signed(value.warmth),
     vignette: Math.max(0, signed(value.vignette)),
+    blur: Math.max(0, signed(value.blur)),
   }
   return Object.values(next).some((amount) => amount !== 0) ? next : null
 }
@@ -83,7 +84,7 @@ export function sanitizeGradient(gradient: Gradient): Gradient {
 export function sanitizeCaptions(cues: readonly CaptionCue[]): CaptionCue[] {
   const frame = (value: number) => Math.round(clamp(number(value, 0), 0, LIMITS.maxDurationFrames))
   const sorted = cues
-    .map((cue) => ({ start: frame(cue.start), end: frame(cue.end), text: cue.text.slice(0, LIMITS.captionLength) }))
+    .map((cue) => ({ start: frame(cue.start), end: frame(cue.end), text: cue.text.slice(0, LIMITS.captionLength), ...(cue.words ? { words: cue.words.map(frame) } : {}) }))
     .filter((cue) => cue.text.trim() !== '' && cue.end > cue.start)
     .sort((a, b) => a.start - b.start)
     .slice(0, LIMITS.captionsPerLayer)
@@ -98,8 +99,47 @@ export function captionBoxHeight(fontSize: number): number {
   return Math.ceil(fontSize * 3.6)
 }
 
-export function captionAt(cues: readonly CaptionCue[], frame: number): string {
-  return cues.find((cue) => frame >= cue.start && frame < cue.end)?.text ?? ''
+export function captionAt(cues: readonly CaptionCue[], frame: number): CaptionCue | undefined {
+  return cues.find((cue) => frame >= cue.start && frame < cue.end)
+}
+
+export const captionWords = (text: string): string[] => text.match(/\S+/g) ?? []
+
+/** The frame each word starts at. Without known times, longer words get more of the caption's time. */
+export function captionWordStarts(cue: CaptionCue): number[] {
+  const words = captionWords(cue.text)
+  if (cue.words?.length === words.length) return cue.words
+  // One extra per word for the gap after it.
+  const total = words.reduce((sum, word) => sum + word.length + 1, 0)
+  let before = 0
+  return words.map((word) => {
+    const start = cue.start + Math.round(((cue.end - cue.start) * before) / total)
+    before += word.length + 1
+    return start
+  })
+}
+
+/** What a caption layer shows at a frame. */
+export function captionState(cues: readonly CaptionCue[], style: CaptionStyle | null, frame: number): { text: string; spoken?: { word: number; since: number } } {
+  const cue = captionAt(cues, frame)
+  if (!cue || !style) return { text: cue?.text ?? '' }
+  const starts = captionWordStarts(cue)
+  const word = Math.max(0, starts.findLastIndex((start) => start <= frame))
+  const since = Math.max(0, frame - (starts[word] ?? cue.start))
+  return style.motion === 'single' ? { text: captionWords(cue.text)[word] ?? '', spoken: { word: 0, since } } : { text: cue.text, spoken: { word, since } }
+}
+
+export function sanitizeCaptionStyle(style: CaptionStyle): CaptionStyle {
+  return { motion: style.motion, color: hex(style.color, '#ffd54a') }
+}
+
+const hex = (color: string, fallback: string) => (/^#[0-9a-fA-F]{6}$/.test(color) ? color.toLowerCase() : fallback)
+
+export const GREEN_SCREEN: ChromaKey = { color: '#00b140', tolerance: 40, softness: 20 }
+
+export function sanitizeKey(key: ChromaKey): ChromaKey {
+  const percent = (value: number, fallback: number) => Math.round(clamp(number(value, fallback), 0, 100))
+  return { color: hex(key.color, GREEN_SCREEN.color), tolerance: percent(key.tolerance, GREEN_SCREEN.tolerance), softness: percent(key.softness, GREEN_SCREEN.softness) }
 }
 
 /** Smallest speed step worth storing. */

@@ -53,7 +53,7 @@ export function shiftLayerInTime(layer: Layer, deltaFrames: number, durationFram
   const moved = { ...layer, inFrame: layer.inFrame + delta, outFrame, animation: { tracks } }
   if (moved.type === 'video') return { ...moved, startFrame: moved.startFrame + delta }
   if (moved.type === 'text' && moved.captions) {
-    return { ...moved, captions: sanitizeCaptions(moved.captions.map((cue) => ({ ...cue, start: cue.start + delta, end: cue.end + delta }))) }
+    return { ...moved, captions: sanitizeCaptions(moved.captions.map((cue) => ({ ...cue, start: cue.start + delta, end: cue.end + delta, ...(cue.words ? { words: cue.words.map((start) => start + delta) } : {}) }))) }
   }
   return moved
 }

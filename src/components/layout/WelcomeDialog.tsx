@@ -23,6 +23,7 @@ export function WelcomeDialog() {
 
 function Welcome() {
   const setOpen = useEditorStore((state) => state.setWelcomeOpen)
+  const setProjectDialog = useEditorStore((state) => state.setProjectDialog)
   const currentId = useProjectStore((state) => state.project.id)
   const [recent, setRecent] = useState<SummaryWithLocation[]>([])
   const [playingId, setPlayingId] = useState<string | null>(null)
@@ -57,9 +58,44 @@ function Welcome() {
       useEditorStore.getState().setFrame(frame, project.scenes[0].durationFrames)
     })
 
+  const card = (template: ProjectTemplate) => (
+    <button
+      key={template.id}
+      type="button"
+      className={styles.template}
+      disabled={busy}
+      onClick={() => start(template.create(), template.posterFrame)}
+      onPointerEnter={() => setPlayingId(template.id)}
+      onPointerLeave={() => setPlayingId(null)}
+      onFocus={() => setPlayingId(template.id)}
+      onBlur={() => setPlayingId(null)}
+      data-testid={`template-${template.id}`}
+    >
+      <TemplatePreview template={template} playing={playingId === template.id} />
+      <strong>{template.name}</strong>
+      <small>{template.description}</small>
+    </button>
+  )
+
   return (
     <Modal title="Start something new" onClose={() => setOpen(false)} testId="welcome-dialog" size="wide" locked={busy}>
-      <p className={styles.lead}>Pick a canvas size, or open a template and make it yours.</p>
+      <button
+        type="button"
+        className={styles.autoEdit}
+        disabled={busy}
+        onClick={() => {
+          setOpen(false)
+          setProjectDialog('auto-edit')
+        }}
+        data-testid="welcome-auto-edit"
+      >
+        <Icons.AutoEdit />
+        <span>
+          <strong>Auto edit</strong>
+          <small>Add photos, clips and a song. Get a finished video, cut to the beat.</small>
+        </span>
+      </button>
+      <h3 className={styles.heading}>Start empty</h3>
       <div className={styles.blanks}>
         {BLANK_SIZES.map((size) => (
           <button
@@ -83,27 +119,10 @@ function Welcome() {
         ))}
       </div>
 
-      <h3 className={styles.heading}>Templates</h3>
-      <div className={styles.templates}>
-        {TEMPLATES.map((template: ProjectTemplate) => (
-          <button
-            key={template.id}
-            type="button"
-            className={styles.template}
-            disabled={busy}
-            onClick={() => start(template.create(), template.posterFrame)}
-            onPointerEnter={() => setPlayingId(template.id)}
-            onPointerLeave={() => setPlayingId(null)}
-            onFocus={() => setPlayingId(template.id)}
-            onBlur={() => setPlayingId(null)}
-            data-testid={`template-${template.id}`}
-          >
-            <TemplatePreview template={template} playing={playingId === template.id} />
-            <strong>{template.name}</strong>
-            <small>{template.description}</small>
-          </button>
-        ))}
-      </div>
+      <h3 className={styles.heading}>Celebrations and business</h3>
+      <div className={`${styles.templates} ${styles.upright}`}>{TEMPLATES.filter(({ photos }) => photos).map(card)}</div>
+      <h3 className={styles.heading}>Titles and loops</h3>
+      <div className={styles.templates}>{TEMPLATES.filter(({ photos }) => !photos).map(card)}</div>
 
       {recent.length > 0 && (
         <>

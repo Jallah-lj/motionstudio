@@ -32,6 +32,7 @@ export const DEFAULT_LAYER_EFFECTS = {
   shadow: null,
   adjust: null,
   crop: null,
+  key: null,
   gradient: null,
   inFrame: 0,
   outFrame: null,
@@ -104,6 +105,7 @@ export function createLayer(type: ShapeLayerType, options: CreateLayerOptions): 
         fontStyle: 'normal',
         align: 'left',
         captions: null,
+        captionStyle: null,
       } satisfies TextLayer
   }
 }
@@ -132,6 +134,7 @@ export function createImageLayer(asset: ImageAsset, options: CreateLayerOptions)
     ...baseLayerFields(options),
     type: 'image',
     assetId: asset.id,
+    original: null,
     fill: '#808080',
     width: Math.max(1, options.width ?? asset.width),
     height: Math.max(1, options.height ?? asset.height),
@@ -147,6 +150,7 @@ export function createVideoLayer(asset: VideoAsset, name: string, startFrame: nu
     ...baseLayerFields({ name, x: Math.round((canvas.width - width) / 2), y: Math.round((canvas.height - height) / 2) }),
     type: 'video',
     assetId: asset.id,
+    original: null,
     fill: '#808080',
     width,
     height,

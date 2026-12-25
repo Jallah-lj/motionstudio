@@ -45,8 +45,8 @@ describe('speed', () => {
 
 describe('colour, crop and gradient', () => {
   it('drops settings that change nothing and keeps the rest in range', () => {
-    expect(sanitizeAdjust({ brightness: 0, contrast: 0, saturation: 0, warmth: 0, vignette: 0 })).toBeNull()
-    expect(sanitizeAdjust({ brightness: 500, contrast: NaN, saturation: -500, warmth: 1.4, vignette: -5 })).toEqual({ brightness: 100, contrast: 0, saturation: -100, warmth: 1, vignette: 0 })
+    expect(sanitizeAdjust({ brightness: 0, contrast: 0, saturation: 0, warmth: 0, vignette: 0, blur: 0 })).toBeNull()
+    expect(sanitizeAdjust({ brightness: 500, contrast: NaN, saturation: -500, warmth: 1.4, vignette: -5, blur: 0 })).toEqual({ brightness: 100, contrast: 0, saturation: -100, warmth: 1, vignette: 0, blur: 0 })
     expect(sanitizeCrop({ left: 0, top: 0, right: 0, bottom: 0, radius: 0 })).toBeNull()
     const crop = sanitizeCrop({ left: 0.9, top: 0, right: 0.9, bottom: 0, radius: 0 })!
     expect(crop.left + crop.right).toBeCloseTo(0.95)
@@ -61,7 +61,7 @@ describe('colour, crop and gradient', () => {
     const shape = store().addLayer('rectangle', { x: 0, y: 0 })
     store().addVideoLayer(asset, 0)
     const gradient = { type: 'linear' as const, angle: 90, color: '#FF0000', startOpacity: 1, endOpacity: 0 }
-    const adjust = { brightness: 10, contrast: 0, saturation: 0, warmth: 0, vignette: 0 }
+    const adjust = { brightness: 10, contrast: 0, saturation: 0, warmth: 0, vignette: 0, blur: 0 }
     const clip = scene().layers.find((layer) => layer.type === 'video')!
     store().updateLayers(new Map([[shape.id, { gradient, adjust }], [clip.id, { gradient, adjust }]]))
     const find = (id: string) => scene().layers.find((layer) => layer.id === id)

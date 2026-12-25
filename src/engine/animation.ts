@@ -2,7 +2,7 @@ import { cubicBezier } from '../utils/bezier'
 import type { BezierCurve } from '../utils/bezier'
 import { colorToNumber, mixColors, numberToColor } from '../utils/color'
 import { createId } from '../utils/id'
-import { captionAt } from './layer-looks'
+import { captionState } from './layer-looks'
 import { ANIMATABLE_PROPERTIES, DEFAULT_BEZIER, LIMITS } from './types'
 import type { AnimatableProperty, EasingName, Keyframe, Layer } from './types'
 
@@ -83,7 +83,7 @@ export function isOnScreen(layer: Pick<Layer, 'inFrame' | 'outFrame'>, frame: nu
 /** Returns the layer as it appears at `frame`. Unanimated layers on screen are returned as-is (same reference). */
 export function resolveLayerAtFrame<T extends Layer>(source: T, frame: number): T {
   const shown = source.visible && !isOnScreen(source, frame) ? { ...source, visible: false } : source
-  const layer = shown.type === 'text' && shown.captions ? { ...shown, text: captionAt(shown.captions, frame) } : shown
+  const layer = shown.type === 'text' && shown.captions ? { ...shown, spoken: undefined, ...captionState(shown.captions, shown.captionStyle, frame) } : shown
   if (!hasAnimation(layer)) return layer
   const resolved: T = { ...layer }
   for (const property of ANIMATABLE_PROPERTIES) {

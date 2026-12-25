@@ -40,7 +40,11 @@ video export.
 - **Clip timing** (Milestone 6): drag the ends of a layer's bar to choose when it appears and disappears, and press `S` to split the selected layers or sound at the playhead.
 - **Export** (Milestone 4): **Export** in the top bar renders the scene to **MP4** with sound (using the browser's WebCodecs encoder, up to **8K**, 7680 px on the longest side), **GIF** (10–30 fps, up to 1280 px) or **Lottie JSON** (vector, plays in lottie-web and the iOS/Android Lottie players). Video is rendered frame by frame in a Web Worker with a progress bar and Cancel, and nothing is uploaded.
 - **Share links** (Milestone 4): signed in, **Share** publishes a read-only snapshot of the open project and gives you a link (`/share/<id>`). Anyone with the link can watch it with play/pause and a scrubber, without an account and without seeing the editor or your other projects. **Update to current version** republishes your latest edits to the same link, and **Stop sharing** revokes it immediately.
-- **Start screen**: blank landscape, square and portrait canvases, five animated templates (title reveal, logo intro, lower third, bouncing dots, quote post) and recent projects. It opens on the first visit and from **New** or the logo.
+- **Auto edit** (Milestone 8): photos, clips and a song become a finished video. Cuts fall on the beat, songs start at their liveliest part, and pictures of another shape are shown whole on a blurred copy. The result is made of ordinary layers, so all of it can be changed.
+- **Other sizes**: Projects → Make other sizes copies a project into Reel, Portrait, Square or Wide. Pictures refill the canvas, titles stay together and inside it, and animations move along. The original is not touched.
+- **Moving captions**: the word being spoken changes colour, gets a box, grows, or appears as it is said.
+- **Background removal**: finds people in photos and video on the user's computer. The model is downloaded once: 7 MB (MODNet), or 44 MB (ORMBG) for photos where hats, bags and flowers should stay. Both are Apache 2.0. A video takes roughly 6 seconds of work per second on an 8-thread laptop. **Green screen** removes one colour live.
+- **Start screen**: blank landscape, square and portrait canvases, ten animated templates (birthday, graduation, wedding, shop promo and church event to fill with your own photos, plus title reveal, logo intro, lower third, bouncing dots and quote post) and recent projects. It opens on the first visit and from **New** or the logo.
 - **Selecting and grouping**: drag a box on empty canvas to select several objects; group them with `Ctrl+G` so a click selects them together (double-click picks one). Objects rotate around their centre, or their corner if you choose it in the properties panel.
 - **Animation tools**: colour keyframes, a custom easing curve editor, onion skin (ghosts of nearby frames), and 22 presets that start at the playhead, grouped into entrances (including a typewriter for text), exits and effects.
 - **Windows app** (Milestone 5): the same editor in its own window, with an installer. It opens and saves `.motionstudio` files directly, and `Ctrl+S` keeps writing the project's file once it has one.
@@ -220,7 +224,7 @@ npm run deploy:pages          # builds and uploads dist/ to the "motionstudio" P
 ### SPA routing and headers
 
 - There is no `404.html`, so Cloudflare Pages serves `index.html` for unknown paths (SPA mode). `src/app/routes.tsx` then decides what to render.
-- `public/_headers` sets the Content-Security-Policy (`script-src 'self'` plus Google's sign-in script, `object-src 'none'`, `frame-ancestors 'none'`, …), `X-Content-Type-Options`, `Referrer-Policy` and long-lived caching for hashed assets. `vite preview` and the E2E suite use the same headers, so CSP regressions get caught in tests.
+- `public/_headers` sets the Content-Security-Policy (`script-src 'self'` plus Google's sign-in script, `worker-src 'self' blob:` for the helpers that read and write see-through video, `object-src 'none'`, `frame-ancestors 'none'`, …), `X-Content-Type-Options`, `Referrer-Policy` and long-lived caching for hashed assets. `vite preview` and the E2E suite use the same headers, so CSP regressions get caught in tests.
 
 ### Environment configuration
 
@@ -289,6 +293,7 @@ If someone signs in with Google using the address of an existing password accoun
 - 8K depends on the computer's encoder and is slow: about 0.4 s per frame on the development PC. It normally uses VP9, H.265 or AV1, which some players can't open. Imported images are stored at up to 2048 px, so they look softer at 8K than shapes and text.
 - Projects over about 9 MB don't sync or share. How much a browser stores for the website depends on free disk space; the Windows app also saves projects as files. GIF and Lottie have no sound, and Lottie leaves out videos and shadows.
 - Automatic captions can mishear words, especially over loud music, and need one download. Changing the speed of a video changes the pitch of its sound. Lottie files leave out gradients, colour changes and cropping.
+- Background removal is made for people; other things need a plain background and Green screen. It handles 60 seconds of video at a time, at up to 1280 pixels, and needs a browser that can save VP9 (Chrome, Edge or the Windows app). Auto edit doesn't look at what is in a picture, so check how faces are framed.
 - Music search has no commercial chart music, which needs paid licences. Licences come from the people who uploaded the songs and are not checked by MotionStudio. Search words are sent to archive.org, and downloads from there can be slow.
 - GIF uses a separate 256-colour palette per frame without dithering, so smooth gradients and photos band.
 - Lottie: text uses the font by name, so players need that font installed (the dialog warns). Corner radius on animated-size rectangles is fixed, and the Lottie file is not re-imported into MotionStudio.
@@ -306,3 +311,4 @@ If someone signs in with Google using the address of an existing password accoun
 - **Milestone 5.5: Desktop polish.** Automatic updates (done). Still open: code signing, Google sign-in through the default browser.
 - **Milestone 6: Sound and ready-made effects** (done). Sound library and import, text styles, transitions, stickers, clip timing, splitting.
 - **Milestone 7: Video editing** (done). Projects of any size, speed, colour, cropping, gradients, timeline zoom with thumbnails, beat markers, automatic captions.
+- **Milestone 8: Creator tools** (done). Auto edit, other sizes, moving captions, background removal, green screen and templates for celebrations and small businesses.

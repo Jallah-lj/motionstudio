@@ -44,9 +44,10 @@ export async function openVideoFrames(project: Project, scene: Scene, frames: re
         const track = await input.getPrimaryVideoTrack()
         if (!track || !(await track.canDecode())) throw new Error('No decodable video.')
         const first = await track.getFirstTimestamp()
+        // Clips with a removed background are WebM, the only format here that can be see-through.
         // Half a frame in, so rounding never picks the picture before.
         const halfFrame = 0.5 / project.fps
-        readers.set(layer, new CanvasSink(track, { poolSize: 3 }).canvasesAtTimestamps(times.map((time) => first + time + halfFrame)))
+        readers.set(layer, new CanvasSink(track, { poolSize: 3, alpha: asset.mimeType === 'video/webm' }).canvasesAtTimestamps(times.map((time) => first + time + halfFrame)))
       } catch {
         failed.push(layer.name)
       }

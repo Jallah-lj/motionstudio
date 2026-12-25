@@ -1,6 +1,6 @@
 import { clamp } from '../utils/math'
 import { dissolveSingletons } from './group-operations'
-import { captionBoxHeight, sanitizeAdjust, sanitizeCaptions, sanitizeCrop, sanitizeGradient, sanitizeSpeed } from './layer-looks'
+import { captionBoxHeight, sanitizeAdjust, sanitizeCaptions, sanitizeCaptionStyle, sanitizeCrop, sanitizeGradient, sanitizeKey, sanitizeSpeed } from './layer-looks'
 import { LIMITS } from './types'
 import type { Layer, LayerPatch, LayerShadow, LayerType } from './types'
 
@@ -67,6 +67,7 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
   if (layer.type === 'image' || layer.type === 'video') {
     if (patch.adjust !== undefined) next.adjust = patch.adjust && sanitizeAdjust(patch.adjust)
     if (patch.crop !== undefined) next.crop = patch.crop && sanitizeCrop(patch.crop)
+    if (patch.key !== undefined) next.key = patch.key && sanitizeKey(patch.key)
   } else if (patch.gradient !== undefined) next.gradient = patch.gradient && sanitizeGradient(patch.gradient)
   if (patch.inFrame !== undefined || patch.outFrame !== undefined) {
     const start = Math.round(clamp(finite(patch.inFrame, layer.inFrame), 0, LIMITS.maxDurationFrames - 1))
@@ -90,6 +91,7 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
       next.height = height
       next.y = layer.y + layer.height - height
     }
+    if (patch.captionStyle !== undefined) next.captionStyle = patch.captionStyle && sanitizeCaptionStyle(patch.captionStyle)
     if (patch.captions !== undefined) next.captions = patch.captions && sanitizeCaptions(patch.captions)
   } else if (layer.type === 'video') {
     if (patch.volume !== undefined) next.volume = clamp(finite(patch.volume, layer.volume), 0, LIMITS.maxVolume)

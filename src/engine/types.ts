@@ -9,7 +9,7 @@ import type { BezierCurve } from '../utils/bezier'
  */
 
 /** Bump when the persisted shape changes; add a migration in project-serializer.ts. */
-export const CURRENT_SCHEMA_VERSION = 6
+export const CURRENT_SCHEMA_VERSION = 7
 
 export type LayerType = 'rectangle' | 'circle' | 'text' | 'image' | 'video'
 /** Layer types that the drawing tools create directly. */
@@ -49,7 +49,7 @@ export interface LayerShadow {
   offsetY: number
 }
 
-/** Colour changes to a photo or video, each -100..100 with 0 as it was filmed; vignette is 0..100. */
+/** Colour changes to a photo or video, each -100..100 with 0 as it was filmed; vignette and blur are 0..100. */
 export interface PictureAdjust {
   brightness: number
   contrast: number
@@ -57,6 +57,7 @@ export interface PictureAdjust {
   /** Below 0 is cooler, above 0 warmer. */
   warmth: number
   vignette: number
+  blur: number
 }
 
 /** How much of each side is hidden, as fractions of the layer's box; radius 1 rounds the corners fully. */
@@ -66,6 +67,23 @@ export interface PictureCrop {
   right: number
   bottom: number
   radius: number
+}
+
+/** Makes one colour of a photo or video see-through, as with a green screen. */
+export interface ChromaKey {
+  /** #RRGGBB */
+  color: string
+  /** 0..100: how different a shade may be and still disappear. */
+  tolerance: number
+  /** 0..100: how gradually the edge fades. */
+  softness: number
+}
+
+/** The picture as it was before its background was removed. */
+export interface OriginalPicture {
+  assetId: string
+  /** Seconds of the original video skipped at the start of the cut-out one; 0 for photos. */
+  offset: number
 }
 
 /** Runs from the layer's fill colour to `color`. */
@@ -84,6 +102,18 @@ export interface CaptionCue {
   start: number
   end: number
   text: string
+  /** Frame at which each word is spoken. Without it, or after the wording changed, it is estimated. */
+  words?: number[]
+}
+
+/** How the word being spoken stands out: `color` recolours it, `box` puts it on a colour, `pop` enlarges it, `build` adds words as they come, `single` shows one word at a time. */
+export const CAPTION_MOTIONS = ['color', 'box', 'pop', 'build', 'single'] as const
+export type CaptionMotion = (typeof CAPTION_MOTIONS)[number]
+
+export interface CaptionStyle {
+  motion: CaptionMotion
+  /** #RRGGBB */
+  color: string
 }
 
 export interface LayerAnimation {
@@ -126,6 +156,7 @@ export interface BaseLayer {
   /** Photos and videos only. */
   adjust: PictureAdjust | null
   crop: PictureCrop | null
+  key: ChromaKey | null
   /** Shapes and text only. */
   gradient: Gradient | null
   /** First frame the layer is on screen. */
@@ -155,18 +186,26 @@ export interface TextLayer extends BaseLayer {
   align: TextAlign
   /** Set for captions: what is shown then comes from here instead of `text`. */
   captions: CaptionCue[] | null
+  /** Null shows whole captions without marking the spoken word. */
+  captionStyle: CaptionStyle | null
+  /** Only on layers resolved for a frame, never stored: the word being spoken and for how many frames. */
+  spoken?: { word: number; since: number }
 }
 
 /** A bitmap placed on the canvas. Pixels live in `Project.assets`, referenced by id. */
 export interface ImageLayer extends BaseLayer {
   type: 'image'
   assetId: string
+  /** Set once the background was removed. */
+  original: OriginalPicture | null
 }
 
 /** A video clip on the canvas. The file lives in `Project.videoAssets`; its sound plays with the scene. */
 export interface VideoLayer extends BaseLayer {
   type: 'video'
   assetId: string
+  /** Set once the background was removed. */
+  original: OriginalPicture | null
   /**
    * Scene frame at which the video's first moment falls; may be negative. Trimming
    * and splitting only change inFrame/outFrame, so what is left never shifts.
@@ -265,7 +304,7 @@ export interface KeyframeRef {
 
 /** Editable fields common to all layers. */
 export type BaseLayerPatch = Partial<Omit<BaseLayer, 'id' | 'type' | 'animation'>>
-export type TextLayerPatch = Partial<Pick<TextLayer, 'text' | 'fontSize' | 'fontFamily' | 'fontStyle' | 'align' | 'captions'>>
+export type TextLayerPatch = Partial<Pick<TextLayer, 'text' | 'fontSize' | 'fontFamily' | 'fontStyle' | 'align' | 'captions' | 'captionStyle'>>
 export type RectangleLayerPatch = Partial<Pick<RectangleLayer, 'cornerRadius'>>
 export type VideoLayerPatch = Partial<Pick<VideoLayer, 'volume' | 'muted' | 'speed'>>
 export type LayerPatch = BaseLayerPatch & TextLayerPatch & RectangleLayerPatch & VideoLayerPatch

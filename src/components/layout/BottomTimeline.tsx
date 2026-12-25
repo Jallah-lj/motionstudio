@@ -180,6 +180,11 @@ export function BottomTimeline() {
     return () => scroller.removeEventListener('wheel', handleWheel)
   }, [scale, zoomTo])
 
+  const projectId = useProjectStore((state) => state.project.id)
+  useEffect(() => {
+    if (scrollerRef.current) scrollerRef.current.scrollLeft = 0
+  }, [projectId])
+
   // Turn the page when playback runs out of view.
   useEffect(() => {
     const scroller = scrollerRef.current

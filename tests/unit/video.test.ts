@@ -86,7 +86,7 @@ describe('video layers', () => {
     const { videoAssets, ...old } = createProject()
     expect(videoAssets).toEqual([])
     const result = deserializeProject(JSON.stringify({ ...old, schemaVersion: 4 }))
-    expect(result.ok && result.project).toMatchObject({ schemaVersion: 6, videoAssets: [] })
+    expect(result.ok && result.project).toMatchObject({ schemaVersion: 7, videoAssets: [] })
   })
 
   it('covers a canvas of another shape', () => {

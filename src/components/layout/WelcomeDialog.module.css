@@ -1,12 +1,42 @@
-.lead {
-  margin: -6px 0 16px;
-  color: var(--color-text-muted);
-}
-
 .heading {
   margin: 24px 0 12px;
   font-size: 14px;
   font-weight: 600;
+}
+
+.autoEdit {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 18px 20px;
+  background: var(--color-gold);
+  border-radius: var(--radius-md);
+  color: var(--color-on-gold);
+  text-align: left;
+}
+
+.autoEdit:hover:not(:disabled) {
+  background: var(--color-gold-hover);
+}
+
+.autoEdit svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+.autoEdit strong,
+.autoEdit small {
+  display: block;
+}
+
+.autoEdit strong {
+  font-size: 16px;
+}
+
+.autoEdit small {
+  font-size: 13px;
 }
 
 .blanks {
@@ -66,6 +96,14 @@
 
 .template {
   text-align: left;
+}
+
+.upright {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.upright .preview {
+  aspect-ratio: 9 / 16;
 }
 
 .preview {
@@ -176,5 +214,8 @@
   }
   .templates {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .upright {
+    grid-template-columns: repeat(3, 1fr);
   }
 }

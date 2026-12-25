@@ -28,6 +28,12 @@ export function mixColors(from: number, to: number, t: number): number {
   return a.reduce((result, channel, index) => result * 256 + clamp(Math.round(channel + (b[index] - channel) * t), 0, 255), 0)
 }
 
+/** Black or white, whichever is easier to read on a colour. */
+export function readableOn(hex: string): string {
+  const [r, g, b] = channels(colorToNumber(hex))
+  return r * 0.299 + g * 0.587 + b * 0.114 > 140 ? '#111111' : '#ffffff'
+}
+
 /** A CSS colour from #RRGGBB or #RRGGBBAA, made more transparent by `opacity` (0..1). */
 export function withOpacity(hex: string, opacity: number): string {
   const value = Number.parseInt(hex.slice(1, 7), 16)

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react'
 import type { ProjectTemplate } from '../../engine/templates'
+import { loadPicture } from '../../services/load-picture'
 import { SceneRenderer } from '../../render/scene-renderer'
 import styles from './WelcomeDialog.module.css'
 
 const PREVIEW_WIDTH = 440
-const NO_IMAGES = new Map<string, CanvasImageSource>()
 
 /** Thumbnail drawn by the real renderer; it plays while `playing`. */
 export function TemplatePreview({ template, playing }: { template: ProjectTemplate; playing: boolean }) {
@@ -13,17 +13,25 @@ export function TemplatePreview({ template, playing }: { template: ProjectTempla
   const project = useMemo(() => template.create(), [template])
 
   useEffect(() => {
-    if (!containerRef.current) return
-    const renderer = new SceneRenderer(project, project.scenes[0], {
-      container: containerRef.current,
-      scale: PREVIEW_WIDTH / Math.max(project.width, project.height * (16 / 9)),
-      images: NO_IMAGES,
-    })
-    renderer.renderFrame(template.posterFrame)
-    rendererRef.current = renderer
+    const container = containerRef.current
+    if (!container) return
+    let renderer: SceneRenderer | null = null
+    let closed = false
+    const draw = (images: Map<string, CanvasImageSource>) => {
+      if (closed) return
+      renderer = new SceneRenderer(project, project.scenes[0], { container, scale: PREVIEW_WIDTH / Math.max(project.width, project.height), images })
+      renderer.renderFrame(template.posterFrame)
+      rendererRef.current = renderer
+    }
+    if (project.assets.length === 0) draw(new Map())
+    else
+      Promise.all(project.assets.map(async (asset) => [asset.id, await loadPicture(asset)] as const))
+        .then((images) => draw(new Map(images)))
+        .catch((error: unknown) => console.warn('Template preview failed', error))
     return () => {
+      closed = true
       rendererRef.current = null
-      renderer.destroy()
+      renderer?.destroy()
     }
   }, [project, template])
 

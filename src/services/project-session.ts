@@ -112,6 +112,14 @@ export async function startNewProject(project: Project = createProject()): Promi
   await autosave?.flush(true)
 }
 
+/** Saves the open project, then `copies` as separate projects, and opens the first of them. */
+export async function openCopies(copies: readonly Project[]): Promise<void> {
+  await autosave?.flush(true)
+  // The last one saved is the one reopened next time.
+  for (const copy of [...copies].reverse()) await requireRepository().save(copy)
+  if (copies[0]) openLoadedProject(copies[0], true)
+}
+
 export async function openProject(id: string): Promise<boolean> {
   await autosave?.flush()
   const result = await requireRepository().load(id)

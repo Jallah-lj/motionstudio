@@ -58,6 +58,7 @@ test('saves to a chosen file, keeps writing it, and reopens it without duplicate
   await page.keyboard.press('Control+N')
   await page.getByTestId('template-blank').click()
   await expect(page.getByTestId('project-name')).toHaveValue('Untitled Project')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.keyboard.press('Control+O')
   await expect(page.getByTestId('project-name')).toHaveValue('Third cut')
   await expect(page.getByText('Opened with your latest edits')).toBeVisible()

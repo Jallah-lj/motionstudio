@@ -1,7 +1,7 @@
 import { openSceneMix } from '../../audio/mixer'
 import { captionLength, createCaptionLayer, wordsToCaptions } from '../../engine/captions'
 import type { SpokenWord } from '../../engine/captions'
-import type { Project, Scene, TextLayer } from '../../engine/types'
+import type { CaptionStyle, Project, Scene, TextLayer } from '../../engine/types'
 import { soundClips, videoSoundClips } from '../../engine/video-operations'
 import { SPEECH_SAMPLE_RATE } from './caption-messages'
 import type { CaptionRequest, CaptionResponse } from './caption-messages'
@@ -51,7 +51,7 @@ function quietestCut(samples: Float32Array): number {
 export async function makeCaptions(
   project: Project,
   scene: Scene,
-  options: { source: CaptionSource; language: string },
+  options: { source: CaptionSource; language: string; short: boolean; style: CaptionStyle | null },
   onProgress: (progress: CaptionProgress) => void,
   signal: AbortSignal,
 ): Promise<TextLayer | null> {
@@ -95,8 +95,8 @@ export async function makeCaptions(
       from += seconds
     }
     if (mix.failed.size > 0 && words.length === 0) throw new Error(`These sounds could not be read: ${[...mix.failed].join(', ')}.`)
-    const captions = wordsToCaptions(words, project.fps, captionLength(project))
-    return captions.length > 0 ? createCaptionLayer(project, captions) : null
+    const captions = wordsToCaptions(words, project.fps, captionLength(project, options.short))
+    return captions.length > 0 ? createCaptionLayer(project, captions, options.style) : null
   } finally {
     signal.removeEventListener('abort', stop)
     worker.terminate()

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, CURRENT_SCHEMA_VERSION, EASINGS, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES } from './types'
+import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, CAPTION_MOTIONS, CURRENT_SCHEMA_VERSION, EASINGS, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES } from './types'
 import type { AudioAsset, AudioClip, ImageAsset, KeyframeTracks, Layer, Project, ProjectSummary, VideoAsset } from './types'
 
 /**
@@ -16,6 +16,8 @@ const colour = z.string().regex(/^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, 'Expecte
 const fraction = z.number().min(0).max(1)
 const signedPercent = z.number().min(-100).max(100)
 const frameNumber = z.number().int().min(0).max(LIMITS.maxDurationFrames)
+const percent = z.number().min(0).max(100)
+const original = z.object({ assetId: id, offset: z.number().min(0).max(LIMITS.maxVideoSeconds) }).nullable()
 const isoDate = z.iso.datetime({ offset: true })
 
 const keyframeSchema = z.object({
@@ -64,11 +66,12 @@ const baseLayerShape = {
       offsetY: z.number().min(-LIMITS.maxShadowOffset).max(LIMITS.maxShadowOffset),
     })
     .nullable(),
-  adjust: z.object({ brightness: signedPercent, contrast: signedPercent, saturation: signedPercent, warmth: signedPercent, vignette: z.number().min(0).max(100) }).nullable(),
+  adjust: z.object({ brightness: signedPercent, contrast: signedPercent, saturation: signedPercent, warmth: signedPercent, vignette: percent, blur: percent }).nullable(),
   crop: z
     .object({ left: fraction, top: fraction, right: fraction, bottom: fraction, radius: fraction })
     .refine((crop) => crop.left + crop.right <= LIMITS.maxCrop + 1e-6 && crop.top + crop.bottom <= LIMITS.maxCrop + 1e-6, 'Nothing is left after cropping')
     .nullable(),
+  key: z.object({ color: colour, tolerance: percent, softness: percent }).nullable(),
   gradient: z.object({ type: z.enum(['linear', 'radial']), angle: z.number().min(0).max(360), color: colour, startOpacity: fraction, endOpacity: fraction }).nullable(),
   inFrame: z.number().int().min(0).max(LIMITS.maxDurationFrames),
   outFrame: z.number().int().min(1).max(LIMITS.maxDurationFrames).nullable(),
@@ -87,13 +90,15 @@ export const layerSchema: z.ZodType<Layer> = z.discriminatedUnion('type', [
     fontFamily: z.string().min(1).max(120).regex(/^[\w\s,'"-]+$/, 'Invalid font family'),
     fontStyle: z.enum(['normal', 'bold', 'italic', 'italic bold']),
     align: z.enum(['left', 'center', 'right']),
-    captions: z.array(z.object({ start: frameNumber, end: frameNumber, text: z.string().max(LIMITS.captionLength) })).max(LIMITS.captionsPerLayer).nullable(),
+    captions: z.array(z.object({ start: frameNumber, end: frameNumber, text: z.string().max(LIMITS.captionLength), words: z.array(frameNumber).max(LIMITS.captionLength).optional() })).max(LIMITS.captionsPerLayer).nullable(),
+    captionStyle: z.object({ motion: z.enum(CAPTION_MOTIONS), color: colour }).nullable(),
   }),
-  z.object({ ...baseLayerShape, type: z.literal('image'), assetId: id }),
+  z.object({ ...baseLayerShape, type: z.literal('image'), assetId: id, original }),
   z.object({
     ...baseLayerShape,
     type: z.literal('video'),
     assetId: id,
+    original,
     startFrame: z.number().min(-LIMITS.maxDurationFrames * LIMITS.maxSpeed).max(LIMITS.maxDurationFrames),
     speed: z.number().min(LIMITS.minSpeed).max(LIMITS.maxSpeed),
     volume: z.number().min(0).max(LIMITS.maxVolume),
@@ -229,7 +234,9 @@ export const projectSchema: z.ZodType<Project> = z
           })
         }
         seen.add(layer.id)
-        if ((layer.type === 'image' && !assetIds.has(layer.assetId)) || (layer.type === 'video' && !videoIds.has(layer.assetId))) {
+        if (layer.type !== 'image' && layer.type !== 'video') return
+        const known = layer.type === 'image' ? assetIds : videoIds
+        if (!known.has(layer.assetId) || (layer.original && !known.has(layer.original.assetId))) {
           ctx.addIssue({
             code: 'custom',
             message: `Layer references missing asset "${layer.assetId}"`,

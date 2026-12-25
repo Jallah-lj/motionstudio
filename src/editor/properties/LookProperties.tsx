@@ -3,6 +3,7 @@ import { Icons } from '../../components/icons'
 import { ColorField } from '../../components/ui/ColorField'
 import { NumberField } from '../../components/ui/NumberField'
 import { Section } from '../../components/ui/Section'
+import { CAPTION_MOTION_LABELS } from '../../engine/captions'
 import { cropToAspect, GRADIENTS, LOOKS, NEUTRAL_ADJUST } from '../../engine/layer-looks'
 import { LIMITS } from '../../engine/types'
 import type { CaptionCue, ImageLayer, Layer, LayerPatch, PictureAdjust, PictureCrop, TextLayer, VideoLayer } from '../../engine/types'
@@ -101,6 +102,7 @@ export function PictureProperties({ layer, onUpdate }: { layer: ImageLayer | Vid
         <SliderRow label="Saturation" value={adjust.saturation} min={-100} max={100} onChange={(saturation) => setAdjust({ saturation })} testId="adjust-saturation" />
         <SliderRow label="Warmth" value={adjust.warmth} min={-100} max={100} onChange={(warmth) => setAdjust({ warmth })} testId="adjust-warmth" />
         <SliderRow label="Vignette" value={adjust.vignette} min={0} max={100} onChange={(vignette) => setAdjust({ vignette })} testId="adjust-vignette" />
+        <SliderRow label="Blur" value={adjust.blur} min={0} max={100} onChange={(blur) => setAdjust({ blur })} testId="adjust-blur" />
         <button type="button" className={styles.actionButton} style={{ width: '100%' }} onClick={applyToAll} data-testid="adjust-all">
           Use on all photos and videos
         </button>
@@ -164,6 +166,31 @@ export function GradientProperties({ layer, onUpdate }: { layer: Exclude<Layer, 
             <NumberField label="To" value={Math.round(gradient.endOpacity * 100)} min={0} max={100} decimals={0} onCommit={(value) => set({ endOpacity: value / 100 })} testId="gradient-end-opacity" />
           </Row>
         </>
+      )}
+    </>
+  )
+}
+
+/** How the spoken word stands out. */
+export function CaptionStyleProperties({ layer, onUpdate }: { layer: TextLayer; onUpdate: Update }) {
+  const { captionStyle } = layer
+  const color = captionStyle?.color ?? '#ffd54a'
+  return (
+    <>
+      <div className={styles.chips} role="group" aria-label="Spoken word">
+        <button type="button" aria-pressed={captionStyle === null} onClick={() => onUpdate({ captionStyle: null })} data-testid="caption-motion-none">
+          Not marked
+        </button>
+        {CAPTION_MOTION_LABELS.map(([motion, label]) => (
+          <button key={motion} type="button" aria-pressed={captionStyle?.motion === motion} onClick={() => onUpdate({ captionStyle: { motion, color } })} data-testid={`caption-motion-${motion}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {captionStyle && (
+        <Row label="Word colour">
+          <ColorField label="Spoken word colour" value={color} onCommit={(next) => onUpdate({ captionStyle: { ...captionStyle, color: next.slice(0, 7) } }, `caption-color-${layer.id}`)} testId="caption-color" />
+        </Row>
       )}
     </>
   )

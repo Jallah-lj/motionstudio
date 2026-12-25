@@ -299,7 +299,8 @@ export function projectToLottie(project: Project, sceneIndex = 0): LottieExportR
   if (scene.layers.some((layer) => layer.shadow)) warnings.push('Shadows and glows are not included in Lottie files.')
   if (scene.layers.some((layer) => layer.type === 'image' && layer.strokeWidth > 0)) warnings.push('Image outlines are not included in Lottie files.')
   if (scene.layers.some((layer) => layer.gradient)) warnings.push('Gradients are not included in Lottie files; the first colour is used.')
-  if (scene.layers.some((layer) => layer.type === 'image' && (layer.adjust || layer.crop))) warnings.push('Colour changes and cropping of images are not included in Lottie files.')
+  if (scene.layers.some((layer) => layer.type === 'image' && (layer.adjust || layer.crop || layer.key))) warnings.push('Colour changes, green screen and cropping of images are not included in Lottie files.')
+  if (scene.layers.some((layer) => layer.type === 'text' && layer.captions && layer.captionStyle)) warnings.push('Captions don’t follow the spoken word in Lottie files.')
   if (scene.audio.length > 0) warnings.push('Lottie files have no sound. Export an MP4 to keep it.')
   if (fonts.size > 0) warnings.push('Text uses the viewer’s installed fonts, so it may look slightly different in other players.')
 

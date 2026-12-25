@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SummaryWithLocation } from '../../services/persistence/synced-repository'
 import { listProjects, openProject } from '../../services/project-session'
+import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { canInstallDesktopApp, getDesktop, WINDOWS_INSTALLER } from '../../services/desktop'
 import { Icons } from '../icons'
@@ -24,6 +25,7 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
   const [projects, setProjects] = useState<SummaryWithLocation[]>([])
   const [deleting, setDeleting] = useState<SummaryWithLocation | null>(null)
   const currentId = useProjectStore((state) => state.project.id)
+  const setProjectDialog = useEditorStore((state) => state.setProjectDialog)
   const rootRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -87,6 +89,13 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
             </div>
             <div className={styles.menuSeparator} />
           </div>
+          <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(() => setProjectDialog('auto-edit'))} data-testid="menu-auto-edit">
+            <Icons.AutoEdit /> Auto edit…
+          </button>
+          <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(() => setProjectDialog('resize'))} data-testid="menu-resize">
+            <Icons.Resize /> Make other sizes…
+          </button>
+          <div className={styles.menuSeparator} />
           <div className={styles.menuSection}>Recent projects</div>
           {projects.length === 0 && <div className={styles.menuEmpty}>No saved projects</div>}
           {projects.slice(0, 8).map((project) => (

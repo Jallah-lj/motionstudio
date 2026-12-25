@@ -1,4 +1,7 @@
 import { useRef } from 'react'
+import { AutoEditDialog } from '../components/layout/AutoEditDialog'
+import { ResizeDialog } from '../components/layout/ResizeDialog'
+import { useEditorStore } from '../stores/editor-store'
 import { BottomTimeline } from '../components/layout/BottomTimeline'
 import { LeftToolbar } from '../components/layout/LeftToolbar'
 import { AuthDialog } from '../components/layout/AuthDialog'
@@ -49,8 +52,17 @@ export function EditorPage() {
       </div>
       <Notifications />
       <WelcomeDialog />
+      <ProjectDialog />
       <AuthDialog />
       <ConflictDialog />
     </div>
   )
+}
+
+function ProjectDialog() {
+  const dialog = useEditorStore((state) => state.projectDialog)
+  const setDialog = useEditorStore((state) => state.setProjectDialog)
+  const close = () => setDialog(null)
+  if (dialog === 'auto-edit') return <AutoEditDialog onClose={close} />
+  return dialog === 'resize' ? <ResizeDialog onClose={close} /> : null
 }

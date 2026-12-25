@@ -21,7 +21,11 @@ import { groupSelection, ungroupSelection } from '../../services/grouping'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, selectLayers, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
-import { CaptionList, GradientProperties, PictureProperties, SpeedProperties } from './LookProperties'
+import { PhotoButton } from '../../components/ui/PhotoButton'
+import { photoSlots } from '../../engine/picture-frames'
+import { fillPhotoSlots, replacePhotos } from '../../services/replace-photos'
+import { BackgroundProperties } from './BackgroundProperties'
+import { CaptionList, CaptionStyleProperties, GradientProperties, PictureProperties, SpeedProperties } from './LookProperties'
 import styles from './PropertiesPanel.module.css'
 
 /** Shows editable properties of the selection, or project/scene settings when nothing is selected. */
@@ -186,7 +190,9 @@ function LayerProperties({ layer }: { layer: Layer }) {
             <span className={styles.hint} data-testid="prop-image-info">
               {asset ? `${asset.width} × ${asset.height} px` : 'Missing image'}
             </span>
-            <span />
+            <PhotoButton className={styles.actionButton} onFiles={(files) => replacePhotos([layer.id], files)} testId="replace-photo">
+              Replace
+            </PhotoButton>
           </Row>
         ) : (
           <Row label="Fill">
@@ -203,6 +209,7 @@ function LayerProperties({ layer }: { layer: Layer }) {
       </Section>
 
       {layer.type === 'video' && <SpeedProperties layer={layer} />}
+      {(layer.type === 'video' || layer.type === 'image') && <BackgroundProperties key={layer.assetId} layer={layer} onUpdate={update} />}
       {(layer.type === 'video' || layer.type === 'image') && <PictureProperties layer={layer} onUpdate={update} />}
 
       {layer.type === 'video' && video?.hasSound && (
@@ -347,6 +354,7 @@ function TextProperties({ layer, onUpdate }: { layer: TextLayer; onUpdate: (patc
 
   return (
     <Section id="text" title={layer.captions ? 'Captions' : 'Text'}>
+      {layer.captions && <CaptionStyleProperties layer={layer} onUpdate={onUpdate} />}
       {layer.captions ? <CaptionList layer={layer} captions={layer.captions} onUpdate={onUpdate} /> : <Row label="Text">
         <textarea
           ref={textRef}
@@ -480,12 +488,23 @@ function MultiSelection({ layers }: { layers: Layer[] }) {
 function ProjectSettings() {
   const project = useProjectStore((state) => state.project)
   const scene = useProjectStore(selectActiveScene)
+  const slots = photoSlots(scene.layers).length
+  const setProjectDialog = useEditorStore((state) => state.setProjectDialog)
   const updateProjectSettings = useProjectStore((state) => state.updateProjectSettings)
   const updateActiveScene = useProjectStore((state) => state.updateActiveScene)
 
   return (
     <>
-      <p className={styles.note}>Nothing selected. Pick a tool or select a layer.</p>
+      {slots > 0 ? (
+        <div className={styles.group}>
+          <PhotoButton className={styles.actionButton} multiple onFiles={fillPhotoSlots} testId="fill-photos">
+            <Icons.Image /> Add your {slots === 1 ? 'photo' : `${slots} photos`}
+          </PhotoButton>
+          <p className={styles.note}>Then select any text to change its words.</p>
+        </div>
+      ) : (
+        <p className={styles.note}>Nothing selected. Pick a tool or select a layer.</p>
+      )}
       <Section id="canvas" title="Canvas">
         <Row label="Resolution">
           <NumberField label="W" value={project.width} min={LIMITS.minCanvasSize} max={LIMITS.maxCanvasSize} decimals={0} onCommit={(width) => updateProjectSettings({ width })} testId="project-width" />
@@ -494,6 +513,9 @@ function ProjectSettings() {
         <Row label="Background">
           <ColorField label="Background colour" value={scene.background} onCommit={(background) => updateActiveScene({ background })} testId="scene-background" />
         </Row>
+        <button type="button" className={styles.actionButton} style={{ width: '100%', marginTop: 8 }} onClick={() => setProjectDialog('resize')} data-testid="open-resize">
+          <Icons.Resize /> Make other sizes
+        </button>
       </Section>
       <Section id="timing" title="Timing">
         <Row label="Frame rate">

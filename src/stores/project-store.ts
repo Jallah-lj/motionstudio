@@ -5,6 +5,7 @@ import { withPivot } from '../engine/geometry'
 import { groupLayers as groupLayersOp, ungroupLayers as ungroupLayersOp } from '../engine/group-operations'
 import { applyPreset as applyPresetOp } from '../engine/presets'
 import type { PresetId } from '../engine/presets'
+import { replacePictures as replacePicturesOp } from '../engine/picture-frames'
 import { shiftLayerInTime } from '../engine/video-operations'
 import { createTransition } from '../engine/transitions'
 import type { TransitionId } from '../engine/transitions'
@@ -106,6 +107,11 @@ export interface ProjectStoreState {
   addImageLayer: (asset: ImageAsset, bounds: LayerBounds) => Layer
   /** Adds a video that fills the canvas from `startFrame`, making the scene longer if it doesn't fit. */
   addVideoLayer: (asset: VideoAsset, startFrame: number) => VideoLayer
+  /** Shows other photos in existing image layers, by layer id, keeping their frames and animation. */
+  replacePictures: (pictures: ReadonlyMap<string, ImageAsset>) => void
+  /** Shows a copy without its background. `offset`: seconds of the video skipped at the start of the copy. */
+  setCutout: (id: string, asset: ImageAsset | VideoAsset, offset: number) => void
+  restoreBackground: (id: string) => void
   /** Changes how fast a video plays. The scene gets longer if a slowed-down clip needs it. */
   setVideoSpeed: (id: string, speed: number) => void
   /** Moves a layer along the timeline with its keyframes. */
@@ -176,7 +182,11 @@ function replaceScene(project: Project, sceneId: string, update: (scene: Scene) 
 /** Drops assets no layer references any more, so deleted images and sounds free their storage. */
 function pruneAssets(project: Project): Project {
   const used = new Set<string>()
-  for (const scene of project.scenes) for (const layer of scene.layers) if ('assetId' in layer) used.add(layer.assetId)
+  for (const scene of project.scenes) for (const layer of scene.layers) {
+    if (!('assetId' in layer)) continue
+    used.add(layer.assetId)
+    if (layer.original) used.add(layer.original.assetId)
+  }
   for (const scene of project.scenes) for (const clip of scene.audio) used.add(clip.assetId)
   const assets = project.assets.filter((asset) => used.has(asset.id))
   const audioAssets = project.audioAssets.filter((asset) => used.has(asset.id))
@@ -416,6 +426,48 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
       get().updateActiveScene({ markers: markers.includes(frame) ? markers.filter((marker) => marker !== frame) : [...markers, frame] })
     },
 
+    replacePictures: (pictures) => {
+      const { id } = selectActiveScene(get())
+      if (get().project.assets.length + pictures.size > LIMITS.assetsPerProject) throw new Error(`A project can contain at most ${LIMITS.assetsPerProject} images.`)
+      commit((project) => pruneAssets(replacePicturesOp(project, id, pictures)))
+    },
+
+    setCutout: (id, asset, offset) => {
+      const scene = selectActiveScene(get())
+      commit((project) => {
+        const added = 'durationSeconds' in asset ? { ...project, videoAssets: [...project.videoAssets, asset] } : { ...project, assets: [...project.assets, asset] }
+        return pruneAssets(
+          replaceScene(added, scene.id, (target) => ({
+            ...target,
+            layers: target.layers.map((layer) => {
+              if (layer.id !== id || (layer.type !== 'image' && layer.type !== 'video')) return layer
+              const original = layer.original ?? { assetId: layer.assetId, offset }
+              if (layer.type === 'image') return { ...layer, assetId: asset.id, original }
+              return { ...layer, assetId: asset.id, original, startFrame: layer.startFrame + (offset * project.fps) / layer.speed }
+            }),
+          })),
+        )
+      })
+    },
+
+    restoreBackground: (id) => {
+      const { fps } = get().project
+      const scene = selectActiveScene(get())
+      commit((project) =>
+        pruneAssets(
+          replaceScene(project, scene.id, (target) => ({
+            ...target,
+            layers: target.layers.map((layer) => {
+              if (layer.id !== id || (layer.type !== 'image' && layer.type !== 'video') || !layer.original) return layer
+              const { assetId, offset } = layer.original
+              if (layer.type === 'image') return { ...layer, assetId, original: null }
+              return { ...layer, assetId, original: null, startFrame: layer.startFrame - (offset * fps) / layer.speed }
+            }),
+          })),
+        ),
+      )
+    },
+
     setVideoSpeed: (id, speed) => {
       const { project, activeSceneId } = get()
       commit((current) =>
@@ -461,8 +513,12 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
         if (!groupIds.has(id)) groupIds.set(id, createId())
         return groupIds.get(id)!
       }
-      const copies = [...layers].sort((a, b) => a.zIndex - b.zIndex).map((layer) => cloneLayerWithNewIds(layer, offset, copyGroup(layer.groupId)))
       const knownAssets = new Set([...project.assets, ...project.videoAssets].map((asset) => asset.id))
+      const copies = [...layers]
+        .sort((a, b) => a.zIndex - b.zIndex)
+        .map((layer) => cloneLayerWithNewIds(layer, offset, copyGroup(layer.groupId)))
+        // The picture with its background stays behind when copying to another project.
+        .map((layer) => ('original' in layer && layer.original && !knownAssets.has(layer.original.assetId) ? { ...layer, original: null } : layer))
       const neededAssetIds = new Set(copies.flatMap((layer) => ('assetId' in layer ? [layer.assetId] : [])))
       const newAssets = assets.filter((asset) => neededAssetIds.has(asset.id) && !knownAssets.has(asset.id))
       const missing = [...neededAssetIds].some((assetId) => !knownAssets.has(assetId) && !newAssets.some((a) => a.id === assetId))
