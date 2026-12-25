@@ -94,7 +94,7 @@ export function AutoEditDialog({ onClose }: { onClose: () => void }) {
       await startNewProject(project)
       useEditorStore.getState().setWelcomeOpen(false)
       onClose()
-      notify('success', 'Your video is ready. Press Preview to watch it; everything in it can be changed.')
+      notify('success', 'Your video is ready. Press Play to watch it; everything in it can be changed.')
     } catch (problem) {
       console.error('Auto edit failed', problem)
       setError(problem instanceof Error ? problem.message : 'The video could not be made.')
