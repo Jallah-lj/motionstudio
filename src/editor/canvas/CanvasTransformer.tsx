@@ -14,6 +14,9 @@ export interface CanvasTransformerProps {
 
 const ROTATION_SNAPS = [0, 45, 90, 135, 180, 225, 270, 315]
 const MIN_SIZE = 4
+/** Fingers need larger handles, and fewer of them on small objects. */
+const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+const TOUCH_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right']
 
 /** Konva Transformer bound to the current selection. */
 export function CanvasTransformer({ nodeIds, getNode, layoutKey, onTransformEnd }: CanvasTransformerProps) {
@@ -41,8 +44,9 @@ export function CanvasTransformer({ nodeIds, getNode, layoutKey, onTransformEnd 
       keepRatio={false}
       rotationSnaps={ROTATION_SNAPS}
       rotationSnapTolerance={4}
-      anchorSize={9}
-      anchorCornerRadius={5}
+      anchorSize={TOUCH ? 14 : 9}
+      anchorCornerRadius={TOUCH ? 7 : 5}
+      {...(TOUCH && { enabledAnchors: TOUCH_ANCHORS, padding: 8, rotateAnchorOffset: 34, anchorStyleFunc: (anchor: Konva.Rect) => anchor.hitStrokeWidth(26) })}
       anchorStroke={SELECTION_COLOR}
       anchorFill="#ffffff"
       borderStroke={SELECTION_COLOR}

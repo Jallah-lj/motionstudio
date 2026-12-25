@@ -5,7 +5,7 @@ import { Group, Layer as KonvaLayer, Line, Rect, Stage } from 'react-konva'
 import { resolveLayerAtFrame } from '../../engine/animation'
 import { pivotOffset } from '../../engine/geometry'
 import { expandToGroups } from '../../engine/group-operations'
-import { DEFAULT_SIZES } from '../../engine/project-factory'
+import { DEFAULT_SIZES, DEFAULT_TEXT_SIZE } from '../../engine/project-factory'
 import type { Layer, LayerPatch } from '../../engine/types'
 import { getEffectiveScale, useCanvasStore } from '../../stores/canvas-store'
 import { useEditorStore } from '../../stores/editor-store'
@@ -13,9 +13,10 @@ import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import { selectWithGroup } from '../../services/grouping'
 import { boxAttrs } from '../../render/layer-shapes'
+import { editSelectedText } from '../../services/edit-text'
 import { importAndPlaceSound } from '../../services/audio-import'
 import { importAndPlaceMedia } from '../../services/media-import'
-import { roundTo } from '../../utils/math'
+import { clamp, roundTo } from '../../utils/math'
 import { computeSnap } from '../../utils/snapping'
 import type { Box, SnapGuide } from '../../utils/snapping'
 import { computeCanvasOrigin, screenToLogical } from '../../utils/viewport'
@@ -72,7 +73,6 @@ export function AnimationCanvas() {
   const currentFrame = useEditorStore((state) => state.currentFrame)
   const isPreviewing = useEditorStore((state) => state.isPreviewing)
   const setTool = useEditorStore((state) => state.setTool)
-  const requestTextFocus = useEditorStore((state) => state.requestTextFocus)
   const notify = useEditorStore((state) => state.notify)
 
   const viewport = useCanvasStore((state) => state.viewport)
@@ -256,9 +256,9 @@ export function AnimationCanvas() {
     (layer: Layer) => {
       // Double-click reaches a single object inside a group.
       if (layer.groupId || layer.type === 'text') setSelection([layer.id])
-      if (layer.type === 'text') requestTextFocus()
+      if (layer.type === 'text') editSelectedText()
     },
-    [setSelection, requestTextFocus],
+    [setSelection],
   )
 
   // ---- Stage interaction: creation and deselection ----
@@ -293,7 +293,9 @@ export function AnimationCanvas() {
       if (!creationType) return
       const bounds = draftBounds(finalDraft)
       const isClick = bounds.width < CLICK_THRESHOLD && bounds.height < CLICK_THRESHOLD
-      const size = DEFAULT_SIZES[creationType]
+      // Text on a canvas that is shown small, as on a phone, starts large enough to read and to tap.
+      const enlarge = creationType === 'text' && isClick ? clamp(22 / scale / DEFAULT_TEXT_SIZE, 1, (project.width * 0.86) / DEFAULT_SIZES.text.width) : 1
+      const size = { width: DEFAULT_SIZES[creationType].width * enlarge, height: DEFAULT_SIZES[creationType].height * enlarge }
       const rect = isClick
         ? { x: finalDraft.start.x - size.width / 2, y: finalDraft.start.y - size.height / 2, width: size.width, height: size.height }
         : { ...bounds, width: Math.max(bounds.width, 4), height: Math.max(bounds.height, 4) }
@@ -304,14 +306,15 @@ export function AnimationCanvas() {
           width: Math.round(rect.width),
           height: Math.round(rect.height),
         })
+        if (enlarge > 1) useProjectStore.getState().updateLayer(layer.id, { fontSize: Math.round(DEFAULT_TEXT_SIZE * enlarge) }, { mergeWithPrevious: true })
         setSelection([layer.id])
         setTool('select')
-        if (layer.type === 'text') requestTextFocus()
+        if (layer.type === 'text') editSelectedText()
       } catch (error) {
         notify('error', error instanceof Error ? error.message : 'Could not create the object.')
       }
     },
-    [creationType, addLayer, setSelection, setTool, requestTextFocus, notify, finishBoxSelection],
+    [creationType, addLayer, setSelection, setTool, notify, finishBoxSelection, scale, project.width],
   )
 
   const handleStagePointerDown = useCallback(
@@ -399,6 +402,8 @@ export function AnimationCanvas() {
         onTouchStart={handleStagePointerDown}
         onMouseMove={handleStagePointerMove}
         onTouchMove={handleStagePointerMove}
+        // Otherwise the browser repeats every tap as a mouse click, which clears the selection and closes the keyboard.
+        onTouchEnd={({ evt }) => evt.cancelable && evt.preventDefault()}
         onWheel={handleWheel}
       >
         <KonvaLayer>
@@ -453,8 +458,9 @@ export function AnimationCanvas() {
                 key={`outline-${layer.id}`}
                 {...boxAttrs(layer)}
                 stroke={layer.locked ? '#9aa0ab' : SELECTION_COLOR}
-                strokeWidth={outlineWidth}
-                dash={layer.locked ? [4 / scale, 3 / scale] : undefined}
+                // Not scaled with the canvas, see boxAttrs.
+                strokeWidth={1}
+                dash={layer.locked ? [4, 3] : undefined}
                 listening={false}
               />
             ))}
@@ -462,7 +468,7 @@ export function AnimationCanvas() {
               <Rect
                 {...boxAttrs(hoveredLayer)}
                 stroke={SELECTION_COLOR}
-                strokeWidth={outlineWidth}
+                strokeWidth={1}
                 opacity={0.6}
                 listening={false}
               />

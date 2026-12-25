@@ -9,6 +9,7 @@ import { ConflictDialog } from '../components/layout/ConflictDialog'
 import { LibraryPanel } from '../components/layout/LibraryPanel'
 import { Notifications } from '../components/layout/Notifications'
 import { RightPropertiesPanel } from '../components/layout/RightPropertiesPanel'
+import { SelectionBar, TextSheet } from '../components/layout/TouchEditing'
 import { TopBar } from '../components/layout/TopBar'
 import { WelcomeDialog } from '../components/layout/WelcomeDialog'
 import { PanelResizer } from '../components/ui/PanelResizer'
@@ -50,6 +51,10 @@ export function EditorPage() {
         <BottomTimeline />
         <PanelResizer size="timelineHeight" edge="top" label="Resize the timeline" />
       </div>
+      <div className={styles.selection}>
+        <SelectionBar />
+      </div>
+      <TextSheet />
       <Notifications />
       <WelcomeDialog />
       <ProjectDialog />

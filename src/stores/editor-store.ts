@@ -29,6 +29,8 @@ export interface EditorStoreState {
   timelineScale: number
   /** Incremented to ask the properties panel to focus the text field. */
   textFocusRequest: number
+  /** The text field for small screens. */
+  textSheetOpen: boolean
 
   setTool: (tool: ToolId) => void
   setFrame: (frame: number, durationFrames: number) => void
@@ -41,6 +43,7 @@ export interface EditorStoreState {
   setProjectDialog: (dialog: EditorStoreState['projectDialog']) => void
   setLibraryOpen: (open: boolean) => void
   requestTextFocus: () => void
+  setTextSheetOpen: (open: boolean) => void
   setTimelineScale: (scale: number) => void
   notify: (kind: NotificationKind, message: string) => string
   dismissNotification: (id: string) => void
@@ -58,6 +61,7 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   libraryOpen: false,
   notifications: [],
   textFocusRequest: 0,
+  textSheetOpen: false,
   timelineScale: 8,
 
   setTool: (tool) => set({ activeTool: tool }),
@@ -73,6 +77,7 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   setLibraryOpen: (libraryOpen) => set({ libraryOpen }),
   setTimelineScale: (timelineScale) => set({ timelineScale }),
   requestTextFocus: () => set((state) => ({ textFocusRequest: state.textFocusRequest + 1 })),
+  setTextSheetOpen: (textSheetOpen) => set({ textSheetOpen }),
   notify: (kind, message) => {
     const id = createId()
     set((state) => ({ notifications: [...state.notifications.slice(-3), { id, kind, message }] }))

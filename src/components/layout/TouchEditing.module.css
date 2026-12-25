@@ -1,0 +1,101 @@
+/* Mouse and keyboard users have the Delete key and the panels. */
+.bar {
+  display: none;
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+  .bar {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 2px;
+    background: var(--color-panel);
+  }
+  .bar button {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    max-width: 92px;
+    min-width: 60px;
+    min-height: 46px;
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .bar button:active {
+    background: var(--color-hover);
+  }
+  .bar svg {
+    width: 18px;
+    height: 18px;
+  }
+  .bar .delete {
+    color: var(--color-danger-text);
+  }
+}
+
+/* Tablets: a floating bar over the canvas. */
+@media (min-width: 701px) and (pointer: coarse) {
+  .bar {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    z-index: 6;
+    padding: 3px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-float);
+    transform: translateX(-50%);
+  }
+}
+
+/* Phones: it takes the place of the tools while something is selected. */
+@media (max-width: 700px) {
+  .bar {
+    height: 100%;
+    padding: 0 6px;
+    border-top: 1px solid var(--color-border);
+  }
+}
+
+.sheet {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+  background: var(--color-panel);
+  border-bottom: 1px solid var(--color-border);
+  box-shadow: var(--shadow-float);
+}
+
+.sheet textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-input, var(--color-panel));
+  color: var(--color-text);
+  /* Phones zoom into fields with smaller letters. */
+  font: 500 17px/1.35 inherit;
+  font-family: inherit;
+  resize: none;
+}
+
+.sheet button {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--radius-md);
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+  font-size: 15px;
+  font-weight: 600;
+}

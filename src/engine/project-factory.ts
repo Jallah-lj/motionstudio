@@ -23,6 +23,8 @@ export const DEFAULT_SIZES: Record<ShapeLayerType, { width: number; height: numb
   text: { width: 360, height: 60 },
 }
 
+export const DEFAULT_TEXT_SIZE = 36
+
 /** Values that leave a layer looking plain and on screen for the whole scene. */
 export const DEFAULT_LAYER_EFFECTS = {
   scale: 1,
@@ -100,7 +102,7 @@ export function createLayer(type: ShapeLayerType, options: CreateLayerOptions): 
         ...base,
         type,
         text: 'Your text here',
-        fontSize: 36,
+        fontSize: DEFAULT_TEXT_SIZE,
         fontFamily: 'Inter, Segoe UI, sans-serif',
         fontStyle: 'normal',
         align: 'left',

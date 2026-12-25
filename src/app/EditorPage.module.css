@@ -36,6 +36,11 @@
   min-width: 0;
   min-height: 0;
 }
+.selection {
+  grid-area: center;
+  position: relative;
+  height: 0;
+}
 .right {
   grid-area: right;
   min-height: 0;
@@ -90,6 +95,13 @@
       'center'
       'left'
       'bottom';
+  }
+  .selection {
+    grid-area: left;
+    z-index: 5;
+  }
+  .selection:not(:empty) {
+    height: auto;
   }
   .right {
     position: fixed;
