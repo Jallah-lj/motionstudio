@@ -1,3 +1,4 @@
+import { gatherTables } from './colour-grade'
 import type { Project } from './types'
 
 /**
@@ -21,7 +22,7 @@ export function detachAssets(project: Project): DetachedProject {
     parts.set(key, asset.dataUrl)
     return { ...asset, dataUrl: REFERENCE + key }
   }
-  const json = JSON.stringify({ ...project, assets: project.assets.map(detach), audioAssets: project.audioAssets.map(detach) })
+  const json = JSON.stringify({ ...gatherTables(project), assets: project.assets.map(detach), audioAssets: project.audioAssets.map(detach) })
   return { json, parts }
 }
 

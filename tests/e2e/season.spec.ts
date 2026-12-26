@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { FakeCloud } from './fake-cloud'
-import { clickCanvas, createObject, openEditor } from './helpers'
+import { clickCanvas, createObject, openEditor, unfoldLayers } from './helpers'
+
+test.beforeEach(({ page }) => unfoldLayers(page))
 
 const PHONE = { width: 390, height: 844 }
 

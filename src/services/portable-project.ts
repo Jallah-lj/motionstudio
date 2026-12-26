@@ -1,4 +1,5 @@
 import { bytesToBase64, dataUrlToBytes } from '../audio/audio-data'
+import { gatherTables } from '../engine/colour-grade'
 import type { DeserializeResult } from '../engine/project-serializer'
 import { deserializeProject, serializeProject } from '../engine/project-serializer'
 import type { Project } from '../engine/types'
@@ -20,7 +21,7 @@ export async function serializePortable(project: Project, maxLength: number): Pr
   for (const { asset, blob } of files) {
     media[asset.id] = `data:${asset.mimeType};base64,${bytesToBase64(new Uint8Array(await blob.arrayBuffer()))}`
   }
-  return JSON.stringify({ ...project, media })
+  return JSON.stringify({ ...gatherTables(project), media })
 }
 
 type Loaded = Extract<DeserializeResult, { ok: true }>

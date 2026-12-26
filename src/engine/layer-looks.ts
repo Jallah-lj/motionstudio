@@ -1,6 +1,7 @@
 import { clamp } from '../utils/math'
+import { sanitizeGrade } from './colour-grade'
 import { LIMITS } from './types'
-import type { CaptionCue, CaptionStyle, ChromaKey, Gradient, PictureAdjust, PictureBlend, PictureCrop } from './types'
+import type { AdjustAmount, CaptionCue, CaptionStyle, ChromaKey, Gradient, PictureAdjust, PictureBlend, PictureCrop } from './types'
 
 /** Rules and ready-made settings for picture colours, cropping, gradients and captions. */
 
@@ -38,12 +39,14 @@ export const GRADIENTS = [
 const number = (value: number, fallback: number) => (Number.isFinite(value) ? value : fallback)
 
 /** These go both ways from the middle; the others only add something. */
-export const SIGNED: ReadonlySet<keyof PictureAdjust> = new Set(['brightness', 'contrast', 'saturation', 'warmth', 'highlights', 'shadows', 'tint'])
+export const SIGNED: ReadonlySet<AdjustAmount> = new Set(['brightness', 'contrast', 'saturation', 'warmth', 'highlights', 'shadows', 'tint'])
 
 /** Null when nothing is changed, so unadjusted pictures take the fast path. */
 export function sanitizeAdjust(value: PictureAdjust): PictureAdjust | null {
   const next = { ...NEUTRAL_ADJUST }
-  for (const name of Object.keys(next) as (keyof PictureAdjust)[]) next[name] = Math.round(clamp(number(value[name], 0), SIGNED.has(name) ? -100 : 0, 100))
+  for (const name of Object.keys(next) as AdjustAmount[]) next[name] = Math.round(clamp(number(value[name], 0), SIGNED.has(name) ? -100 : 0, 100))
+  const grade = sanitizeGrade(value.grade)
+  if (grade) return { ...next, grade }
   return Object.values(next).some((amount) => amount !== 0) ? next : null
 }
 

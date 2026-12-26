@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+import { gatherTables, spreadTables } from './colour-grade'
 import { isMediaDataUrl, projectSchema } from './project-schema'
 import { CURRENT_SCHEMA_VERSION } from './types'
 import type { Project } from './types'
@@ -94,7 +95,7 @@ const MIGRATIONS: Record<number, (data: Record<string, unknown>) => Record<strin
 }
 
 export function serializeProject(project: Project): string {
-  return JSON.stringify(project)
+  return JSON.stringify(gatherTables(project))
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -136,7 +137,7 @@ function formatZodError(error: z.ZodError): string {
 export function parseProjectData(data: unknown): DeserializeResult {
   const migrated = migrateProjectData(data)
   if (!migrated.ok) return migrated
-  const result = projectSchema.safeParse(migrated.data)
+  const result = projectSchema.safeParse(spreadTables(migrated.data))
   if (!result.success) return { ok: false, error: formatZodError(result.error) }
   const project = result.data
   const embedded = isRecord(migrated.data) && isRecord(migrated.data.media) ? migrated.data.media : {}

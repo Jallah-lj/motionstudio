@@ -1,3 +1,5 @@
+import { cubeBytes, gradeTable, TABLE_WIDTH } from '../engine/colour-grade'
+import type { ColourGrade, ColourTable } from '../engine/colour-grade'
 import type { PictureAdjust } from '../engine/types'
 
 /**
@@ -39,6 +41,10 @@ void main() {
 const GRADE = `precision highp float;
 varying vec2 at; uniform sampler2D picture; uniform sampler2D soft; uniform sampler2D even; uniform float skin; uniform vec2 size; uniform float seed; uniform float grainSize;
 uniform vec4 light; uniform vec4 colour; uniform vec4 finish;
+uniform sampler2D table; uniform sampler2D cube; uniform float cubeSize; uniform float cubeStrength; uniform float graded; uniform float mixed;
+vec3 row(float place, float line) { return texture2D(table, vec2((clamp(place, 0.0, 1.0) * 255.0 + 0.5) / 256.0, line)).rgb; }
+/** The cube lies flat: one square of red by green for each step of blue. */
+vec3 slice(vec3 c, float blue) { return texture2D(cube, vec2((blue * cubeSize + c.r * (cubeSize - 1.0) + 0.5) / (cubeSize * cubeSize), (c.g * (cubeSize - 1.0) + 0.5) / cubeSize)).rgb; }
 float luma(vec3 c) { return dot(c, vec3(0.213, 0.715, 0.072)); }
 vec3 softLight(vec3 base, vec3 top) {
   vec3 bright = mix(sqrt(base), ((16.0 * base - 12.0) * base + 4.0) * base, step(base, vec3(0.25)));
@@ -52,6 +58,29 @@ float skinTone(vec3 c) {
   return smoothstep(-0.12, 0.08, hue) * (1.0 - smoothstep(0.62, 0.82, hue)) * smoothstep(0.08, 0.2, strength) * (1.0 - smoothstep(0.66, 0.82, strength)) * smoothstep(0.1, 0.2, most);
 }
 float noise(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+/** The same sum as gradeColour in engine/colour-grade.ts. */
+vec3 throughGrade(vec3 c) {
+  c = vec3(row(c.r, 0.25).r, row(c.g, 0.25).g, row(c.b, 0.25).b);
+  if (mixed > 0.0) {
+    float most = max(c.r, max(c.g, c.b)); float range = most - min(c.r, min(c.g, c.b));
+    if (range > 0.0) {
+      float strength = range / most;
+      float turn = most == c.r ? (c.g - c.b) / range : most == c.g ? 2.0 + (c.b - c.r) / range : 4.0 + (c.r - c.g) / range;
+      float hue = fract(turn / 6.0 + 1.0);
+      vec3 change = (row(hue, 0.75) * 255.0 - 128.0) / 127.0;
+      float sure = smoothstep(0.04, 0.2, strength);
+      hue = fract(hue + change.x * sure / 12.0 + 1.0);
+      c = most * (1.0 - strength * (1.0 - clamp(abs(mod(hue * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0)));
+      c = clamp(mix(vec3(luma(c)), c, 1.0 + change.y * sure), 0.0, 1.0);
+      c = change.z > 0.0 ? c + (1.0 - c) * change.z * sure * 0.5 : c * (1.0 + change.z * sure * 0.7);
+    }
+  }
+  if (cubeStrength > 0.0) {
+    float blue = c.b * (cubeSize - 1.0); float low = min(floor(blue), cubeSize - 2.0);
+    c = mix(c, mix(slice(c, low), slice(c, low + 1.0), blue - low), cubeStrength);
+  }
+  return c;
+}
 void main() {
   vec4 pixel = texture2D(picture, at);
   if (pixel.a <= 0.0) { gl_FragColor = vec4(0.0); return; }
@@ -72,6 +101,7 @@ void main() {
   c *= vec3(1.0 + colour.z * 0.06, 1.0 - colour.z * 0.12, 1.0 + colour.z * 0.06);
   c += colour.w * mix(vec3(-0.07, 0.025, 0.075), vec3(0.08, 0.02, -0.07), smoothstep(0.18, 0.75, l));
   c = clamp(c, 0.0, 1.0);
+  if (graded > 0.0) c = throughGrade(c);
   if (finish.x > 0.0) {
     vec4 around = texture2D(soft, at);
     vec3 shine = clamp((around.rgb / max(around.a, 0.001) - 0.35) * 1.25, 0.0, 1.0) * finish.x * 0.8;
@@ -109,11 +139,17 @@ interface Card {
   targets: Record<'glow' | 'skin', [Target, Target]>
   /** Photos stay on the card, as sending one of several megapixels takes longer than a frame. */
   photos: Map<object, WebGLTexture>
+  /** The curves and colours of the grade that was used last. */
+  table: WebGLTexture
+  tableOf: ColourGrade | null
+  /** LUTs by their data. */
+  cubes: Map<string, WebGLTexture>
 }
 
 /** Full blur, as a share of the picture's shorter side. */
 const MOST_BLUR = 0.06
 const PHOTOS_KEPT = 8
+const CUBES_KEPT = 6
 /** Larger photos are made smaller once, before they go to the card. */
 const PHOTO_SIDE = 3072
 /** Deviation of the blur in samples: wide enough to be smooth, within the 12 samples on each side. */
@@ -166,10 +202,55 @@ function openCard(): Card | null {
   gl.enableVertexAttribArray(0)
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+  const table = newTexture(gl)
+  sendBytes(gl, table, TABLE_WIDTH, 2, gradeTable({}))
   const target = (): Target => ({ texture: newTexture(gl), frame: gl.createFramebuffer() as WebGLFramebuffer, width: 0, height: 0 })
   // The card can be taken away, for example when the computer sleeps; the next picture opens it again.
   canvas.addEventListener('webglcontextlost', () => (card = undefined), { once: true })
-  return { canvas, gl, mipmaps: modern !== null, most: gl.getParameter(gl.MAX_TEXTURE_SIZE) as number, blur, smooth, grade, live: newTexture(gl), targets: { glow: [target(), target()], skin: [target(), target()] }, photos: new Map() }
+  return { canvas, gl, mipmaps: modern !== null, most: gl.getParameter(gl.MAX_TEXTURE_SIZE) as number, blur, smooth, grade, live: newTexture(gl), targets: { glow: [target(), target()], skin: [target(), target()] }, photos: new Map(), table, tableOf: null, cubes: new Map() }
+}
+
+function sendBytes(gl: WebGLRenderingContext, texture: WebGLTexture, width: number, height: number, bytes: Uint8Array) {
+  gl.bindTexture(gl.TEXTURE_2D, texture)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes)
+}
+
+const tables = new WeakMap<ColourGrade, Uint8Array>()
+
+/** The table for a grade, on the texture unit that is active. */
+function bindTable(open: Card, grade: ColourGrade | null) {
+  const { gl, table } = open
+  gl.bindTexture(gl.TEXTURE_2D, table)
+  if (!grade || open.tableOf === grade) return
+  let bytes = tables.get(grade)
+  if (!bytes) tables.set(grade, (bytes = gradeTable(grade)))
+  sendBytes(gl, table, TABLE_WIDTH, 2, bytes)
+  open.tableOf = grade
+}
+
+function bindCube({ gl, cubes }: Card, lut: ColourTable) {
+  let texture = cubes.get(lut.data)
+  if (texture) cubes.delete(lut.data)
+  else {
+    const { size } = lut
+    const source = cubeBytes(lut)
+    const flat = new Uint8Array(size ** 3 * 4).fill(255)
+    for (let index = 0; index < size ** 3; index += 1) {
+      const red = index % size
+      const green = Math.floor(index / size) % size
+      const blue = Math.floor(index / (size * size))
+      flat.set(source.subarray(index * 3, index * 3 + 3), (green * size * size + blue * size + red) * 4)
+    }
+    texture = newTexture(gl)
+    sendBytes(gl, texture, size * size, size, flat)
+    if (cubes.size >= CUBES_KEPT) {
+      const [oldest, old] = cubes.entries().next().value!
+      gl.deleteTexture(old)
+      cubes.delete(oldest)
+    }
+  }
+  cubes.set(lut.data, texture)
+  gl.bindTexture(gl.TEXTURE_2D, texture)
 }
 
 function send({ gl, mipmaps }: Card, texture: WebGLTexture, picture: TexImageSource) {
@@ -268,7 +349,21 @@ export function gradePicture(picture: Picture, adjust: PictureAdjust, width: num
     const glowing = adjust.glow > 0
     const halo = glowing && adjust.blur === 0 ? soften(card, texture, short * 0.03, w, h) : texture
     const even = adjust.skin > 0 && adjust.blur === 0 ? soften(card, texture, short * 0.009, w, h, 'skin') : texture
+    const own = adjust.grade ?? null
+    const lut = own?.lut && own.lut.strength > 0 ? own.lut : null
     grade.use()
+    gl.activeTexture(gl.TEXTURE3)
+    bindTable(card, own)
+    gl.activeTexture(gl.TEXTURE4)
+    // Something has to be there, also when it isn't looked at.
+    if (lut) bindCube(card, lut)
+    else gl.bindTexture(gl.TEXTURE_2D, card.table)
+    gl.uniform1i(grade.uniform('table'), 3)
+    gl.uniform1i(grade.uniform('cube'), 4)
+    gl.uniform1f(grade.uniform('graded'), own ? 1 : 0)
+    gl.uniform1f(grade.uniform('mixed'), own?.mix ? 1 : 0)
+    gl.uniform1f(grade.uniform('cubeSize'), lut?.size ?? 2)
+    gl.uniform1f(grade.uniform('cubeStrength'), (lut?.strength ?? 0) / 100)
     gl.activeTexture(gl.TEXTURE2)
     gl.bindTexture(gl.TEXTURE_2D, even)
     gl.activeTexture(gl.TEXTURE1)

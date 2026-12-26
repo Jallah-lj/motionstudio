@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { canvasPoint, canvasScale, clickCanvas, createObject, dragCanvas, goToFrame, numberValue, openEditor, readStored, setField } from './helpers'
+import { canvasPoint, canvasScale, clickCanvas, createObject, dragCanvas, goToFrame, numberValue, openEditor, readStored, setField, unfoldLayers } from './helpers'
+
+test.beforeEach(({ page }) => unfoldLayers(page))
 
 test.describe('editor shell', () => {
   test('renders the full desktop layout', async ({ page }) => {

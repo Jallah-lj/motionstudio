@@ -15,6 +15,15 @@
   grid-template-rows: clamp(100px, var(--properties-share), max(100px, 100% - 140px)) minmax(0, 1fr);
 }
 
+/* Only the slim bar with their name and number is left. */
+.sidebar[data-layers-folded] {
+  grid-template-rows: minmax(100px, 1fr) auto;
+}
+
+.sidebar[data-layers-folded] .properties > :last-child {
+  display: none;
+}
+
 .properties,
 .layers {
   display: flex;
@@ -95,6 +104,9 @@
   }
   .sidebar[data-open] {
     transition: transform 200ms ease;
+  }
+  .sidebar[data-layers-folded] {
+    grid-template-rows: auto minmax(100px, 1fr) auto;
   }
   /* The sheet always fills the width, and divides its height by itself. */
   .properties > :last-child,

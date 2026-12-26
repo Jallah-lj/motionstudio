@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { createObject, openEditor } from './helpers'
+import { createObject, openEditor, unfoldLayers } from './helpers'
+
+test.beforeEach(({ page }) => unfoldLayers(page))
 
 test('runs under the production Content-Security-Policy without violations', async ({ page }) => {
   const violations: string[] = []

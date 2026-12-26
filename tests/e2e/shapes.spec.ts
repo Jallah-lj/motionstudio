@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { canvasPoint, openEditor, readStored, setField } from './helpers'
+import { canvasPoint, openEditor, readStored, setField, unfoldLayers } from './helpers'
+
+test.beforeEach(({ page }) => unfoldLayers(page))
 
 test('adds a star from the Shapes tab, resizes it and keeps it after a reload', async ({ page }) => {
   await openEditor(page)

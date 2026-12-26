@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { readFile } from 'node:fs/promises'
-import { canvasPoint, createObject, goToFrame, numberValue, openEditor, setField } from './helpers'
+import { canvasPoint, createObject, exportedColours, goToFrame, numberValue, openEditor, setField } from './helpers'
 
 async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
   await page.mouse.move(from.x, from.y)
@@ -14,31 +13,6 @@ async function drag(page: Page, from: { x: number; y: number }, to: { x: number;
 async function middle(page: Page, testId: string, index = 0) {
   const box = (await page.getByTestId(testId).nth(index).boundingBox())!
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-}
-
-/** Colours of a few places, given as shares of the picture, in the exported video. */
-async function exportedColours(page: Page, seconds: number, places: [number, number][]) {
-  await page.getByTestId('export-open').click()
-  await page.getByTestId('export-scale').selectOption('0.25')
-  const download = page.waitForEvent('download', { timeout: 60_000 })
-  await page.getByTestId('export-start').click()
-  const data = (await readFile(await (await download).path())).toString('base64')
-  return page.evaluate(
-    async ({ data, seconds, places }) => {
-      const video = document.createElement('video')
-      video.muted = true
-      video.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(data), (char) => char.charCodeAt(0))], { type: 'video/mp4' }))
-      await new Promise((resolve, reject) => ((video.onloadeddata = resolve), (video.onerror = reject)))
-      const sought = new Promise((resolve) => (video.onseeked = resolve))
-      video.currentTime = seconds
-      await sought
-      const canvas = Object.assign(document.createElement('canvas'), { width: video.videoWidth, height: video.videoHeight })
-      const context = canvas.getContext('2d', { willReadFrequently: true })!
-      context.drawImage(video, 0, 0)
-      return places.map(([x, y]) => [...context.getImageData(Math.round(x * canvas.width), Math.round(y * canvas.height), 1, 1).data].slice(0, 3))
-    },
-    { data, seconds, places },
-  )
 }
 
 test('sends an object along a path that can be bent and drawn', async ({ page }) => {

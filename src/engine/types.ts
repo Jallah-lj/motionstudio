@@ -1,3 +1,4 @@
+import type { ColourGrade } from './colour-grade'
 import type { BezierCurve } from '../utils/bezier'
 
 /**
@@ -60,6 +61,7 @@ export interface LayerShadow {
 }
 
 /** Colour changes to a photo or video, each -100..100 with 0 as it was filmed; vignette and blur are 0..100. */
+/** Light and colours of a picture. */
 export interface PictureAdjust {
   brightness: number
   contrast: number
@@ -83,7 +85,11 @@ export interface PictureAdjust {
   grain: number
   /** Evens out skin on faces and bodies; everything else stays sharp. */
   skin: number
+  /** Curves, single colours, colour wheels and a LUT. Absent when none is used. */
+  grade?: ColourGrade
 }
+/** The settings that are plain sliders. */
+export type AdjustAmount = Exclude<keyof PictureAdjust, 'grade'>
 
 export const FADE_SIDES = ['around', 'left', 'right', 'top', 'bottom'] as const
 export type FadeSide = (typeof FADE_SIDES)[number]

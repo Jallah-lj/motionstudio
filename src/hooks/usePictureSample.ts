@@ -8,9 +8,9 @@ import { loadPicture } from '../services/load-picture'
 export const SAMPLE_SIDE = 132
 
 /** A small copy of a layer's photo, or of the beginning of its video. */
-export function usePictureSample(project: Project, layer: ImageLayer | VideoLayer): HTMLCanvasElement | null {
+export function usePictureSample(project: Project, layer: ImageLayer | VideoLayer | null): HTMLCanvasElement | null {
   const [sample, setSample] = useState<HTMLCanvasElement | null>(null)
-  const asset = layer.type === 'image' ? project.assets.find(({ id }) => id === layer.assetId) : videoAssetOf(project, layer)
+  const asset = !layer ? undefined : layer.type === 'image' ? project.assets.find(({ id }) => id === layer.assetId) : videoAssetOf(project, layer)
 
   useEffect(() => {
     if (!asset) return
@@ -31,5 +31,5 @@ export function usePictureSample(project: Project, layer: ImageLayer | VideoLaye
       active = false
     }
   }, [asset])
-  return sample
+  return asset ? sample : null
 }

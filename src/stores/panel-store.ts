@@ -13,6 +13,7 @@ export interface PanelSizes {
 export type PanelSizeKey = keyof PanelSizes
 
 const STORAGE_KEY = 'motionstudio:panels'
+const LAYERS_KEY = 'motionstudio:layers-open'
 const LARGEST: Record<PanelSizeKey, number> = { inspectorWidth: 10_000, timelineHeight: 10_000, propertiesShare: 1 }
 
 /** Keeps only sensible numbers, so damaged storage can never break the layout. */
@@ -41,7 +42,19 @@ function readSizes(): PanelSizes {
   }
 }
 
+/** Folded away at first: the timeline lists the same layers, and the settings above need the room. */
+function readLayersOpen(): boolean {
+  try {
+    return window.localStorage.getItem(LAYERS_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
 interface PanelState {
+  /** Whether the list of layers is unfolded. Remembered on this device. */
+  layersOpen: boolean
+  setLayersOpen: (open: boolean) => void
   sizes: PanelSizes
   /** Changes a size on screen; `undefined` goes back to the default. */
   setSize: (key: PanelSizeKey, size: number | undefined) => void
@@ -50,6 +63,15 @@ interface PanelState {
 }
 
 export const usePanelStore = create<PanelState>()((set, get) => ({
+  layersOpen: readLayersOpen(),
+  setLayersOpen: (layersOpen) => {
+    set({ layersOpen })
+    try {
+      window.localStorage.setItem(LAYERS_KEY, String(layersOpen))
+    } catch {
+      // It still applies until the page closes.
+    }
+  },
   sizes: readSizes(),
   setSize: (key, size) => set((state) => ({ sizes: { ...state.sizes, [key]: size } })),
   saveSizes: () => {

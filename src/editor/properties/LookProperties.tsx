@@ -7,8 +7,11 @@ import { autoLight } from '../../engine/auto-light'
 import { CAPTION_MOTION_LABELS } from '../../engine/captions'
 import { cropToAspect, GRADIENTS, NEUTRAL_ADJUST, SIGNED } from '../../engine/layer-looks'
 import { LIMITS } from '../../engine/types'
-import type { CaptionCue, ImageLayer, Layer, LayerPatch, PictureAdjust, PictureCrop, Project, TextLayer, VideoLayer } from '../../engine/types'
+import type { AdjustAmount, CaptionCue, ImageLayer, Layer, LayerPatch, PictureAdjust, PictureCrop, TextLayer, VideoLayer } from '../../engine/types'
+import { GradeSections } from './ColourGrade'
+import grading from './ColourGrade.module.css'
 import { Row, SliderRow } from './rows'
+import { CompareButton, SavedLooks } from './SavedLooks'
 import { usePictureSample } from '../../hooks/usePictureSample'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, selectLayers, useProjectStore } from '../../stores/project-store'
@@ -27,7 +30,7 @@ const SHAPES: { label: string; aspect: number | null; radius?: number }[] = [
 ]
 const NO_CROP: PictureCrop = { left: 0, top: 0, right: 0, bottom: 0, radius: 0 }
 
-const SLIDERS: { title: string; sliders: [keyof PictureAdjust, string][] }[] = [
+const SLIDERS: { title: string; sliders: [AdjustAmount, string][] }[] = [
   { title: 'Skin', sliders: [['skin', 'Smooth skin']] },
   { title: 'Light', sliders: [['brightness', 'Brightness'], ['contrast', 'Contrast'], ['highlights', 'Highlights'], ['shadows', 'Shadows']] },
   { title: 'Colour', sliders: [['saturation', 'Saturation'], ['warmth', 'Warmth'], ['tint', 'Tint'], ['tone', 'Cinema tone']] },
@@ -50,18 +53,21 @@ export function AdjustmentProperties({ layer, onUpdate }: { layer: Layer; onUpda
   const project = useProjectStore((state) => state.project)
   const below = useProjectStore(selectLayers).filter((other) => (other.type === 'image' || other.type === 'video') && other.zIndex < layer.zIndex && other.visible)
   const nearest = below.reduce<Layer | null>((best, other) => (!best || other.zIndex > best.zIndex ? other : best), null)
+  const picture = nearest && (nearest.type === 'image' || nearest.type === 'video') ? nearest : null
+  const sample = usePictureSample(project, picture)
   return (
-    <Section id="colour" title="Light and colour">
-      <p className={styles.note} style={{ padding: '0 0 10px' }}>Changes everything below it in the timeline. Trim it to change only a part of the video.</p>
-      {nearest && (nearest.type === 'image' || nearest.type === 'video') && <SampledLooks project={project} picture={nearest} value={layer.adjust} onUpdate={onUpdate} />}
-      <SliderRow label="Strength" unit="%" min={0} max={100} value={Math.round(layer.opacity * 100)} onChange={(value) => onUpdate({ opacity: value / 100 }, `opacity-${layer.id}`)} testId="adjustment-strength" />
-      <AdjustSliders adjust={layer.adjust ?? NEUTRAL_ADJUST} onChange={(patch) => onUpdate({ adjust: { ...(layer.adjust ?? NEUTRAL_ADJUST), ...patch } }, `adjust-${layer.id}`)} />
-    </Section>
+    <>
+      <Section id="colour" title="Light and colour">
+        <p className={styles.note} style={{ padding: '0 0 10px' }}>Changes everything below it in the timeline. Trim it to change only a part of the video.</p>
+        <div className={grading.single}><CompareButton layerId={layer.id} disabled={!layer.adjust} /></div>
+        <LookGrid sample={sample} value={layer.adjust} onChoose={(look) => onUpdate({ adjust: look })} />
+        <SavedLooks sample={sample} value={layer.adjust} onChoose={(look) => onUpdate({ adjust: look })} />
+        <SliderRow label="Strength" unit="%" min={0} max={100} value={Math.round(layer.opacity * 100)} onChange={(value) => onUpdate({ opacity: value / 100 }, `opacity-${layer.id}`)} testId="adjustment-strength" />
+        <AdjustSliders adjust={layer.adjust ?? NEUTRAL_ADJUST} onChange={(patch) => onUpdate({ adjust: { ...(layer.adjust ?? NEUTRAL_ADJUST), ...patch } }, `adjust-${layer.id}`)} />
+      </Section>
+      <GradeSections layerId={layer.id} adjust={layer.adjust} sample={sample} onUpdate={onUpdate} />
+    </>
   )
-}
-
-function SampledLooks({ project, picture, value, onUpdate }: { project: Project; picture: ImageLayer | VideoLayer; value: PictureAdjust | null; onUpdate: Update }) {
-  return <LookGrid sample={usePictureSample(project, picture)} value={value} onChoose={(look) => onUpdate({ adjust: look })} />
 }
 
 /** Light, colours and cropping of a photo or video. */
@@ -80,22 +86,27 @@ export function PictureProperties({ layer, onUpdate }: { layer: ImageLayer | Vid
   const sample = usePictureSample(project, layer)
   const fixLight = () => {
     const pixels = sample?.getContext('2d')?.getImageData(0, 0, sample.width, sample.height).data
-    // Finishing touches and smooth skin stay as they were.
-    if (pixels) onUpdate({ adjust: { ...autoLight(pixels), tone: adjust.tone, glow: adjust.glow, fade: adjust.fade, grain: adjust.grain, skin: adjust.skin, vignette: adjust.vignette, blur: adjust.blur } })
+    // Finishing touches, smooth skin and grading stay as they were.
+    if (pixels) onUpdate({ adjust: { ...autoLight(pixels), tone: adjust.tone, glow: adjust.glow, fade: adjust.fade, grain: adjust.grain, skin: adjust.skin, vignette: adjust.vignette, blur: adjust.blur, grade: adjust.grade } })
   }
 
   return (
     <>
       <Section id="colour" title="Light and colour">
-        <button type="button" className={styles.actionButton} style={{ width: '100%', marginBottom: 14 }} disabled={!sample} onClick={fixLight} data-testid="fix-light">
-          <Icons.AutoEdit /> Fix the light
-        </button>
+        <div className={grading.pair}>
+          <button type="button" className={styles.actionButton} disabled={!sample} onClick={fixLight} data-testid="fix-light">
+            <Icons.AutoEdit /> Fix the light
+          </button>
+          <CompareButton layerId={layer.id} disabled={!layer.adjust} />
+        </div>
         <LookGrid sample={sample} value={layer.adjust} onChoose={(look) => onUpdate({ adjust: look })} />
+        <SavedLooks sample={sample} value={layer.adjust} onChoose={(look) => onUpdate({ adjust: look })} />
         <AdjustSliders adjust={adjust} onChange={setAdjust} />
         <button type="button" className={styles.actionButton} style={{ width: '100%' }} onClick={applyToAll} data-testid="adjust-all">
           Use on all photos and videos
         </button>
       </Section>
+      <GradeSections layerId={layer.id} adjust={layer.adjust} sample={sample} onUpdate={onUpdate} />
       <Section id="crop" title="Crop" defaultOpen={layer.crop !== null}>
         {!layer.locked && (
           <div className={styles.chips} role="group" aria-label="Size to canvas">

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
@@ -116,4 +117,36 @@ export async function recordClip(page: Page): Promise<Buffer> {
     return [...new Uint8Array(await new Blob(parts).arrayBuffer())]
   }),
   )
+}
+
+/** Colours of a few places, given as shares of the picture, in the exported video. */
+export async function exportedColours(page: Page, seconds: number, places: [number, number][]) {
+  await page.getByTestId('export-open').click()
+  await page.getByTestId('export-scale').selectOption('0.25')
+  const download = page.waitForEvent('download', { timeout: 60_000 })
+  await page.getByTestId('export-start').click()
+  const data = (await readFile(await (await download).path())).toString('base64')
+  return page.evaluate(
+    async ({ data, seconds, places }) => {
+      const video = document.createElement('video')
+      video.muted = true
+      video.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(data), (char) => char.charCodeAt(0))], { type: 'video/mp4' }))
+      await new Promise((resolve, reject) => ((video.onloadeddata = resolve), (video.onerror = reject)))
+      const sought = new Promise((resolve) => (video.onseeked = resolve))
+      video.currentTime = seconds
+      await sought
+      const canvas = Object.assign(document.createElement('canvas'), { width: video.videoWidth, height: video.videoHeight })
+      const context = canvas.getContext('2d', { willReadFrequently: true })!
+      context.drawImage(video, 0, 0)
+      return places.map(([x, y]) => [...context.getImageData(Math.round(x * canvas.width), Math.round(y * canvas.height), 1, 1).data].slice(0, 3))
+    },
+    { data, seconds, places },
+  )
+}
+
+/** The list of layers starts folded away; for tests that work in it. */
+export async function unfoldLayers(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if (window.localStorage.getItem('motionstudio:layers-open') === null) window.localStorage.setItem('motionstudio:layers-open', 'true')
+  })
 }

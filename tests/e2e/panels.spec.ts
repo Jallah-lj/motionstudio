@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { createObject } from './helpers'
+import { createObject, unfoldLayers } from './helpers'
+
+test.beforeEach(({ page }) => unfoldLayers(page))
 
 const HANDLES = { width: 'resize-inspectorWidth', height: 'resize-timelineHeight', split: 'resize-propertiesShare' }
 
@@ -100,4 +102,26 @@ test('tools keep their names on a laptop with enlarged text', async ({ page }) =
     ['tool-library', 'Library'],
   ])
     await expect(page.getByTestId(id).getByText(name, { exact: true })).toBeInViewport({ ratio: 1 })
+})
+
+test('the layers fold away to a slim bar, and the choice is remembered', async ({ page }) => {
+  await createObject(page, 'rectangle', 400, 300)
+  const toggle = page.getByTestId('layers-toggle')
+  const properties = async () => (await page.getByTestId('properties-panel').boundingBox())!.height
+  // Also with a division the user made.
+  await drag(page, HANDLES.split, 0, -80)
+  const before = await properties()
+  await toggle.click()
+  await expect(page.getByTestId('layer-list')).toHaveCount(0)
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(toggle).toContainText('Rectangle 1')
+  await expect(page.getByTestId(HANDLES.split)).toBeHidden()
+  expect(await properties()).toBeGreaterThan(before + 80)
+  expect((await toggle.boundingBox())!.height).toBeLessThan(50)
+  await expect(page.getByTestId('save-status')).toHaveText('Saved')
+  await page.reload()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByTestId('layer-count')).toHaveText('1')
+  await toggle.click()
+  await expect(page.getByTestId('layer-item')).toHaveCount(1)
 })

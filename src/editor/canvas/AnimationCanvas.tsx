@@ -118,9 +118,10 @@ export function AnimationCanvas() {
     () => new Map(scene.layers.map((layer) => [layer.id, resolveLayerAtFrame(layer, currentFrame)])),
     [scene.layers, currentFrame],
   )
+  const uncoloured = useCanvasStore((state) => state.uncoloured)
   const resolvedLayers = useMemo(
-    () => [...restingLayers.values()].map((layer) => withTransitions(layer, currentFrame, scene.durationFrames)),
-    [restingLayers, currentFrame, scene.durationFrames],
+    () => [...restingLayers.values()].map((layer) => withTransitions(layer.id === uncoloured ? { ...layer, adjust: null } : layer, currentFrame, scene.durationFrames)),
+    [restingLayers, currentFrame, scene.durationFrames, uncoloured],
   )
   /** Masks, blur and adjustments. Fewer moments are mixed while playing, so playback keeps up. */
   const effects = useMemo(() => {

@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { canvasPoint, clickCanvas, createObject, dragCanvas, goToFrame, numberValue, openEditor, setField } from './helpers'
+import { canvasPoint, clickCanvas, createObject, dragCanvas, goToFrame, numberValue, openEditor, setField, unfoldLayers } from './helpers'
+
+test.beforeEach(({ page }) => unfoldLayers(page))
 
 test.beforeEach(async ({ page }) => openEditor(page))
 

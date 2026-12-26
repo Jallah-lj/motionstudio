@@ -1,20 +1,14 @@
+import { base64ToBytes, bytesToBase64 } from '../utils/base64'
+
 import type { AudioMimeType } from '../engine/types'
 
 /** Conversions between raw audio bytes and what a project stores. */
 
-export function bytesToBase64(bytes: Uint8Array): string {
-  let binary = ''
-  // In chunks: spreading megabytes into one call overflows the stack.
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(binary)
-}
+export { bytesToBase64 }
 
 /** Decodes by hand because the security policy blocks fetching data: URLs. */
 export function dataUrlToBytes(dataUrl: string): Uint8Array<ArrayBuffer> {
-  const binary = atob(dataUrl.slice(dataUrl.indexOf(',') + 1))
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
-  return bytes
+  return base64ToBytes(dataUrl.slice(dataUrl.indexOf(',') + 1))
 }
 
 /** Identifies audio by its contents; the file name and claimed type are never trusted. */

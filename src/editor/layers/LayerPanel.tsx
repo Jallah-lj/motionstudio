@@ -2,6 +2,8 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { foldLayers } from '../../engine/layer-rows'
 import type { LayerFold, LayerRow } from '../../engine/layer-rows'
 import type { Layer } from '../../engine/types'
+import { Icons } from '../../components/icons'
+import { usePanelStore } from '../../stores/panel-store'
 import { selectLayers, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import { LayerFoldItem } from './LayerFoldItem'
@@ -19,6 +21,8 @@ export function LayerPanel() {
   const select = useSelectionStore((state) => state.select)
   const setSelection = useSelectionStore((state) => state.setSelection)
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
+  const shown = usePanelStore((state) => state.layersOpen)
+  const setShown = usePanelStore((state) => state.setLayersOpen)
   const draggingId = useRef<string | null>(null)
 
   // Display order is the reverse of stacking order: the top-most layer is listed first.
@@ -68,15 +72,22 @@ export function LayerPanel() {
     [layers, moveLayerToIndex],
   )
 
+  // Folded, the bar still says what is selected.
+  const chosen = shown ? undefined : selectedIds.length > 1 ? `${selectedIds.length} selected` : layers.find(({ id }) => id === selectedIds[0])?.name
+
   return (
     <section className={styles.panel} aria-label="Layers">
-      <header className={styles.header}>
-        <h2 className={styles.title}>Layers</h2>
-        <span className={styles.count} data-testid="layer-count">
-          {layers.length}
-        </span>
-      </header>
-      {ordered.length === 0 ? (
+      <h2 className={styles.header} data-folded={!shown || undefined}>
+        <button type="button" aria-expanded={shown} onClick={() => setShown(!shown)} title={shown ? 'Fold the list of layers away' : 'Show the list of layers'} data-testid="layers-toggle">
+          <span className={styles.title}>Layers</span>
+          <span className={styles.count} data-testid="layer-count">
+            {layers.length}
+          </span>
+          <span className={styles.chosen}>{chosen}</span>
+          <Icons.ChevronDown />
+        </button>
+      </h2>
+      {!shown ? null : ordered.length === 0 ? (
         <p className={styles.empty}>Nothing here yet. Add a photo, words or a shape, and it shows up in this list.</p>
       ) : (
         <ul className={styles.list} role="listbox" aria-label="Layer list" aria-multiselectable="true" data-testid="layer-list">

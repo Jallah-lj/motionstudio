@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { cubeLength, LARGEST_CUBE, MOST_CURVE_POINTS } from './colour-grade'
 import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, BLEND_MODES, CAPTION_MOTIONS, MASK_SHAPES, CURRENT_SCHEMA_VERSION, EASINGS, FADE_SIDES, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES, SHAPE_IDS, TEXT_BOX_FITS, TEXT_CASES, TEXT_MOTIONS, TEXT_ORDERS, TEXT_UNITS, TRANSITION_CURVES, TRANSITION_KINDS } from './types'
 import type { AudioAsset, AudioClip, ImageAsset, KeyframeTracks, Layer, Project, ProjectSummary, VideoAsset } from './types'
 
@@ -19,6 +20,20 @@ const frameNumber = z.number().int().min(0).max(LIMITS.maxDurationFrames)
 const percent = z.number().min(0).max(100)
 const original = z.object({ assetId: id, offset: z.number().min(0).max(LIMITS.maxVideoSeconds) }).nullable()
 const isoDate = z.iso.datetime({ offset: true })
+
+const curve = z.array(z.tuple([fraction, fraction])).min(2).max(MOST_CURVE_POINTS).optional()
+const hueChange = z.object({ hue: signedPercent, saturation: signedPercent, lightness: signedPercent }).optional()
+const wheel = z.object({ x: z.number().min(-1).max(1), y: z.number().min(-1).max(1), light: signedPercent }).optional()
+export const gradeSchema = z.object({
+  curves: z.object({ all: curve, red: curve, green: curve, blue: curve }).optional(),
+  mix: z.object({ red: hueChange, orange: hueChange, yellow: hueChange, green: hueChange, aqua: hueChange, blue: hueChange, purple: hueChange, pink: hueChange }).optional(),
+  wheels: z.object({ shadows: wheel, midtones: wheel, highlights: wheel }).optional(),
+  lut: z
+    .object({ name: z.string().max(80), size: z.number().int().min(2).max(LARGEST_CUBE), data: z.string().max(cubeLength(LARGEST_CUBE)).regex(/^[A-Za-z0-9+/]*={0,2}$/), strength: percent })
+    .refine(({ size, data }) => data.length === cubeLength(size), 'The LUT is damaged')
+    .optional(),
+})
+export const adjustSchema = z.object({ brightness: signedPercent, contrast: signedPercent, saturation: signedPercent, warmth: signedPercent, vignette: percent, blur: percent, highlights: signedPercent.default(0), shadows: signedPercent.default(0), tint: signedPercent.default(0), tone: percent.default(0), glow: percent.default(0), fade: percent.default(0), grain: percent.default(0), skin: percent.default(0), grade: gradeSchema.optional() })
 
 const keyframeSchema = z.object({
   id,
@@ -102,7 +117,7 @@ const baseLayerShape = {
       offsetY: z.number().min(-LIMITS.maxShadowOffset).max(LIMITS.maxShadowOffset),
     })
     .nullable(),
-  adjust: z.object({ brightness: signedPercent, contrast: signedPercent, saturation: signedPercent, warmth: signedPercent, vignette: percent, blur: percent, highlights: signedPercent.default(0), shadows: signedPercent.default(0), tint: signedPercent.default(0), tone: percent.default(0), glow: percent.default(0), fade: percent.default(0), grain: percent.default(0), skin: percent.default(0) }).nullable(),
+  adjust: adjustSchema.nullable(),
   crop: z
     .object({ left: fraction, top: fraction, right: fraction, bottom: fraction, radius: fraction })
     .refine((crop) => crop.left + crop.right <= LIMITS.maxCrop + 1e-6 && crop.top + crop.bottom <= LIMITS.maxCrop + 1e-6, 'Nothing is left after cropping')

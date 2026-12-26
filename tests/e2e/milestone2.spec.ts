@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { createObject, dragCanvas, frameWidth, goToFrame, numberValue, openEditor, setField } from './helpers'
+import { createObject, dragCanvas, frameWidth, goToFrame, numberValue, openEditor, setField, unfoldLayers } from './helpers'
+
+test.beforeEach(({ page }) => unfoldLayers(page))
 
 const summaryKeys = (page: Page) => page.locator('[data-testid=keyframe][data-property=summary]')
 

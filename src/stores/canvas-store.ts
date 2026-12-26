@@ -29,6 +29,9 @@ export interface CanvasStoreState {
   /** Rulers, and the lines pulled out of them. */
   rulers: boolean
   toggleRulers: () => void
+  /** The layer that is shown without its light and colours for a moment, to compare. */
+  uncoloured: string | null
+  setUncoloured: (layerId: string | null) => void
   setViewport: (size: Size) => void
   /** Sets an absolute zoom; `anchor` (screen point) stays fixed, defaults to the viewport centre. */
   setZoom: (zoom: number, canvas: Size, anchor?: Point) => void
@@ -59,6 +62,8 @@ export const useCanvasStore = create<CanvasStoreState>()((set, get) => ({
   togglePaths: () => set((state) => ({ paths: !state.paths })),
   rulers: false,
   toggleRulers: () => set((state) => ({ rulers: !state.rulers })),
+  uncoloured: null,
+  setUncoloured: (uncoloured) => set({ uncoloured }),
   setViewport: (size) =>
     set((state) =>
       state.viewport.width === size.width && state.viewport.height === size.height ? state : { viewport: size },

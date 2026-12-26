@@ -2,7 +2,9 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import type { Project, TextLayer } from '../../src/engine/types'
-import { createObject, goToFrame, openEditor, readStored, recordClip, setField } from './helpers'
+import { createObject, goToFrame, openEditor, readStored, recordClip, setField, unfoldLayers } from './helpers'
+
+test.beforeEach(({ page }) => unfoldLayers(page))
 
 /** The canvas colour at a point of the project. */
 const pixel = (page: Page, x: number, y: number) =>
