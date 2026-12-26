@@ -21,6 +21,8 @@ interface Draft {
   title: string
   ending: string
   keepSound: boolean
+  /** Looks at the pictures first, to choose the best and to keep people in view. */
+  smart: boolean
 }
 
 /** What was chosen for an automatic edit. It stays while the app is open, so the same pictures can be tried in another style. */
@@ -41,6 +43,7 @@ const EMPTY = { items: [], ownSong: null, song: null, title: '', ending: '', kee
 
 export const useAutoEditStore = create<AutoEditState>()((set) => ({
   ...EMPTY,
+  smart: true,
   style: 'celebration',
   sizeId: 'reel',
   seconds: null,

@@ -307,6 +307,10 @@ export function projectToLottie(project: Project, sceneIndex = 0, speed = 1): Lo
     .reverse()
   ordered.forEach((layer, position) => {
     const index = position + 1
+    if (layer.type === 'rectangle' && layer.adjustment) {
+      warnings.push(`"${layer.name}" was skipped: Lottie files have no adjustment layers.`)
+      return
+    }
     if (layer.type === 'rectangle' || layer.type === 'circle' || layer.type === 'shape') layers.push(shapeLayer(layer, index, scene))
     else if (layer.type === 'video') warnings.push(`"${layer.name}" was skipped: Lottie files can't hold video. Export an MP4 to keep it.`)
     else if (layer.type === 'image') {
@@ -325,6 +329,8 @@ export function projectToLottie(project: Project, sceneIndex = 0, speed = 1): Lo
       layers.push(textLayer({ ...layer, width: resolveLayerAtFrame(layer, 0).width, animation: withoutSizeTracks(layer) }, index, scene))
     }
   })
+  if (scene.layers.some((layer) => layer.mask)) warnings.push('Masks are not included in Lottie files; the whole layer shows.')
+  if (scene.layers.some((layer) => layer.motionBlur)) warnings.push('Motion blur is not included in Lottie files.')
   if (scene.layers.some((layer) => layer.shadow)) warnings.push('Shadows and glows are not included in Lottie files.')
   if (scene.layers.some((layer) => layer.type === 'image' && layer.strokeWidth > 0)) warnings.push('Image outlines are not included in Lottie files.')
   if (scene.layers.some((layer) => layer.gradient)) warnings.push('Gradients are not included in Lottie files; the first colour is used.')

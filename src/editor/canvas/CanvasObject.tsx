@@ -6,6 +6,8 @@ import type { ImageLayer, Layer, VideoLayer } from '../../engine/types'
 import { needsRichText } from '../../engine/text-format'
 import { useImageElement } from '../../hooks/useImageElement'
 import { useLiveVideo } from '../../hooks/useLiveVideo'
+import { setEffects } from '../../render/layer-effects'
+import type { LayerEffects } from '../../render/layer-effects'
 import { baseAttrs, geometryAttrs } from '../../render/layer-shapes'
 
 export interface CanvasObjectProps {
@@ -23,6 +25,8 @@ export interface CanvasObjectProps {
   onDoubleClick: (layer: Layer) => void
   /** Reports the rendered height of a text layer when it differs from the stored one. */
   onTextMeasured: (id: string, height: number) => void
+  /** Mask, motion blur or adjustment, worked out for the current frame. */
+  effects?: LayerEffects | null
 }
 
 /**
@@ -40,11 +44,21 @@ function CanvasObjectComponent({
   onTextMeasured,
   imageSrc,
   onDragMove,
+  effects = null,
 }: CanvasObjectProps) {
   const nodeRef = useRef<Konva.Node | null>(null)
+  const effectsRef = useRef(effects)
+  useLayoutEffect(() => {
+    if (!effects && !effectsRef.current) return
+    effectsRef.current = effects
+    if (nodeRef.current) setEffects(nodeRef.current as Konva.Shape, effects)
+    nodeRef.current?.getLayer()?.batchDraw()
+  }, [effects])
   const ref = useCallback(
     (node: Konva.Node | null) => {
       nodeRef.current = node
+      // A photo gets another node once it is decoded.
+      if (node && effectsRef.current) setEffects(node as Konva.Shape, effectsRef.current)
       registerNode(layer.id, node)
     },
     [registerNode, layer.id],

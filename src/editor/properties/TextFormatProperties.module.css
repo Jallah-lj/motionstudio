@@ -166,3 +166,42 @@
   .cases button { height: 38px; }
   .format header button { min-height: 38px; }
 }
+
+.kinetic {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.kinetic button {
+  display: grid;
+  padding: 0 0 7px;
+  overflow: hidden;
+  background: var(--color-input);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  gap: 6px;
+  text-align: center;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.kinetic button:hover:not(:disabled) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.kinetic button:disabled { opacity: 0.45; }
+
+.kinetic canvas {
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  background: #17181d;
+}
+
+.kineticNote {
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}

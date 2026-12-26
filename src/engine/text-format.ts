@@ -22,17 +22,23 @@ export const TEXT_MOTION_LABELS: readonly { kind: TextMotionKind; label: string;
   { kind: 'slide', label: 'Slide' },
   { kind: 'spin', label: 'Spin' },
   { kind: 'marker', label: 'Highlighter' },
+  { kind: 'stamp', label: 'Stamp' },
+  { kind: 'whip', label: 'Whip' },
+  { kind: 'swing', label: 'Swing' },
+  { kind: 'scatter', label: 'Scatter' },
+  { kind: 'flicker', label: 'Flicker' },
   { kind: 'wave', label: 'Wave', loops: true },
   { kind: 'bounce', label: 'Bounce', loops: true },
   { kind: 'pulse', label: 'Pulse', loops: true },
+  { kind: 'shake', label: 'Shake', loops: true },
 ]
 
 export const repeats = (kind: TextMotionKind) => TEXT_MOTION_LABELS.find((motion) => motion.kind === kind)?.loops === true
 
 /** Settings that look good right away. */
 export function createTextMotion(kind: TextMotionKind, fps: number): TextMotion {
-  const by = kind === 'marker' || kind === 'pop' || kind === 'drop' ? 'word' : 'letter'
-  const seconds = repeats(kind) ? 1.4 : kind === 'marker' ? 0.4 : 0.5
+  const by = ['marker', 'pop', 'drop', 'stamp', 'whip', 'swing'].includes(kind) ? 'word' : 'letter'
+  const seconds = kind === 'shake' ? 0.6 : repeats(kind) ? 1.4 : kind === 'swing' ? 1 : kind === 'scatter' ? 0.7 : kind === 'marker' ? 0.4 : kind === 'stamp' ? 0.3 : 0.5
   return { kind, by, frames: Math.max(1, Math.round(seconds * fps)), stagger: Math.max(1, Math.round((by === 'letter' ? 0.04 : 0.12) * fps)), color: '#ffd54a', leave: false }
 }
 

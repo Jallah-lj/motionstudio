@@ -150,6 +150,8 @@ export interface ProjectStoreState {
   setKeyframesEasing: (refs: readonly KeyframeRef[], easing: EasingName, bezier?: BezierCurve, options?: CommitOptions) => void
   /** Changes the rotation point without moving the object at `frame`. */
   setPivot: (id: string, pivot: Pivot, frame: number) => void
+  /** Any edit to one layer, by a pure engine operation. */
+  changeLayer: (id: string, change: (layer: Layer) => Layer, options?: CommitOptions) => void
   /** Adds a ready-made animation starting at `frame`. */
   applyPreset: (layerIds: readonly string[], preset: PresetId, frame: number) => void
 
@@ -597,6 +599,8 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
         moveKeyframesInLayer(layer, byLayer.get(layer.id) ?? [], deltaFrames, scene.durationFrames - 1),
       )
     },
+
+    changeLayer: (id, change, options) => commitPerLayer([id], change, options),
 
     setPivot: (id, pivot, frame) => commitPerLayer([id], (layer) => withPivot(layer, pivot, frame)),
 

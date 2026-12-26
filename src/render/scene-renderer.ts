@@ -2,6 +2,7 @@ import Konva from 'konva'
 import { layerOnCanvas } from '../engine/layer-transitions'
 import { sortByZIndex } from '../engine/layer-operations'
 import type { Layer, Project, Scene } from '../engine/types'
+import { effectsAt, setEffects } from './layer-effects'
 import { baseAttrs, geometryAttrs, shapeKind } from './layer-shapes'
 
 /**
@@ -86,6 +87,7 @@ export class SceneRenderer {
       const imageReady = resolved.type === 'video' || (resolved.type === 'image' && this.images.has(resolved.assetId))
       if (resolved.type === 'video') (node as Konva.Image).image(this.pictureOf(resolved))
       node.setAttrs({ ...baseAttrs(resolved), ...geometryAttrs(resolved, imageReady) })
+      setEffects(node, effectsAt(layer, resolved, frame, this.durationFrames))
     }
     this.layer.draw()
     return this.layer.getNativeCanvasElement()

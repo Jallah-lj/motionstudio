@@ -7,7 +7,7 @@ import { autoLight } from '../../engine/auto-light'
 import { CAPTION_MOTION_LABELS } from '../../engine/captions'
 import { cropToAspect, GRADIENTS, NEUTRAL_ADJUST, SIGNED } from '../../engine/layer-looks'
 import { LIMITS } from '../../engine/types'
-import type { CaptionCue, ImageLayer, Layer, LayerPatch, PictureAdjust, PictureCrop, TextLayer, VideoLayer } from '../../engine/types'
+import type { CaptionCue, ImageLayer, Layer, LayerPatch, PictureAdjust, PictureCrop, Project, TextLayer, VideoLayer } from '../../engine/types'
 import { Row, SliderRow } from './rows'
 import { usePictureSample } from '../../hooks/usePictureSample'
 import { useEditorStore } from '../../stores/editor-store'
@@ -33,6 +33,36 @@ const SLIDERS: { title: string; sliders: [keyof PictureAdjust, string][] }[] = [
   { title: 'Colour', sliders: [['saturation', 'Saturation'], ['warmth', 'Warmth'], ['tint', 'Tint'], ['tone', 'Cinema tone']] },
   { title: 'Finish', sliders: [['glow', 'Glow'], ['fade', 'Fade'], ['grain', 'Film grain'], ['vignette', 'Vignette'], ['blur', 'Blur']] },
 ]
+
+function AdjustSliders({ adjust, onChange }: { adjust: PictureAdjust; onChange: (patch: Partial<PictureAdjust>) => void }) {
+  return SLIDERS.map(({ title, sliders }) => (
+    <div key={title}>
+      <h4 className={styles.groupTitle}>{title}</h4>
+      {sliders.map(([name, label]) => (
+        <SliderRow key={name} label={label} value={adjust[name]} min={SIGNED.has(name) ? -100 : 0} max={100} onChange={(value) => onChange({ [name]: value })} testId={`adjust-${name}`} />
+      ))}
+    </div>
+  ))
+}
+
+/** Light and colours for everything below an adjustment layer. */
+export function AdjustmentProperties({ layer, onUpdate }: { layer: Layer; onUpdate: Update }) {
+  const project = useProjectStore((state) => state.project)
+  const below = useProjectStore(selectLayers).filter((other) => (other.type === 'image' || other.type === 'video') && other.zIndex < layer.zIndex && other.visible)
+  const nearest = below.reduce<Layer | null>((best, other) => (!best || other.zIndex > best.zIndex ? other : best), null)
+  return (
+    <Section id="colour" title="Light and colour">
+      <p className={styles.note} style={{ padding: '0 0 10px' }}>Changes everything below it in the timeline. Trim it to change only a part of the video.</p>
+      {nearest && (nearest.type === 'image' || nearest.type === 'video') && <SampledLooks project={project} picture={nearest} value={layer.adjust} onUpdate={onUpdate} />}
+      <SliderRow label="Strength" unit="%" min={0} max={100} value={Math.round(layer.opacity * 100)} onChange={(value) => onUpdate({ opacity: value / 100 }, `opacity-${layer.id}`)} testId="adjustment-strength" />
+      <AdjustSliders adjust={layer.adjust ?? NEUTRAL_ADJUST} onChange={(patch) => onUpdate({ adjust: { ...(layer.adjust ?? NEUTRAL_ADJUST), ...patch } }, `adjust-${layer.id}`)} />
+    </Section>
+  )
+}
+
+function SampledLooks({ project, picture, value, onUpdate }: { project: Project; picture: ImageLayer | VideoLayer; value: PictureAdjust | null; onUpdate: Update }) {
+  return <LookGrid sample={usePictureSample(project, picture)} value={value} onChoose={(look) => onUpdate({ adjust: look })} />
+}
 
 /** Light, colours and cropping of a photo or video. */
 export function PictureProperties({ layer, onUpdate }: { layer: ImageLayer | VideoLayer; onUpdate: Update }) {
@@ -61,14 +91,7 @@ export function PictureProperties({ layer, onUpdate }: { layer: ImageLayer | Vid
           <Icons.AutoEdit /> Fix the light
         </button>
         <LookGrid sample={sample} value={layer.adjust} onChoose={(look) => onUpdate({ adjust: look })} />
-        {SLIDERS.map(({ title, sliders }) => (
-          <div key={title}>
-            <h4 className={styles.groupTitle}>{title}</h4>
-            {sliders.map(([name, label]) => (
-              <SliderRow key={name} label={label} value={adjust[name]} min={SIGNED.has(name) ? -100 : 0} max={100} onChange={(value) => setAdjust({ [name]: value })} testId={`adjust-${name}`} />
-            ))}
-          </div>
-        ))}
+        <AdjustSliders adjust={adjust} onChange={setAdjust} />
         <button type="button" className={styles.actionButton} style={{ width: '100%' }} onClick={applyToAll} data-testid="adjust-all">
           Use on all photos and videos
         </button>

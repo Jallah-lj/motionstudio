@@ -16,8 +16,12 @@ export type LayerType = 'rectangle' | 'circle' | 'shape' | 'text' | 'image' | 'v
 export type ShapeLayerType = Exclude<LayerType, 'shape' | 'image' | 'video'>
 
 /** Layer properties that the animation engine can interpolate. `fill` keys hold colours as numbers (utils/color.ts). */
-export const ANIMATABLE_PROPERTIES = ['x', 'y', 'width', 'height', 'rotation', 'opacity', 'fill', 'scale', 'reveal'] as const
+export const ANIMATABLE_PROPERTIES = [
+  'x', 'y', 'width', 'height', 'rotation', 'opacity', 'fill', 'scale', 'reveal',
+  'maskX', 'maskY', 'maskWidth', 'maskHeight', 'maskRotation', 'maskFeather',
+] as const
 export type AnimatableProperty = (typeof ANIMATABLE_PROPERTIES)[number]
+export type MaskProperty = Extract<AnimatableProperty, `mask${string}`>
 
 export const EASINGS = ['linear', 'easeIn', 'easeOut', 'easeInOut', 'hold', 'custom'] as const
 export type EasingName = (typeof EASINGS)[number]
@@ -30,6 +34,12 @@ export interface Keyframe {
   easing: EasingName
   /** Timing curve, used when `easing` is 'custom'. */
   bezier?: BezierCurve
+  /**
+   * Position keys only: where the handles of a curved path lie, measured from
+   * `value`. x and y each hold their half of the same handle.
+   */
+  bendIn?: number
+  bendOut?: number
 }
 
 export type KeyframeTracks = Partial<Record<AnimatableProperty, Keyframe[]>>
@@ -178,6 +188,29 @@ export interface LayerTransition {
   overlap: number
 }
 
+export const MASK_SHAPES = ['rectangle', 'ellipse', 'heart', 'star', 'diamond', 'hexagon', 'cloud', 'free'] as const
+export type MaskShape = (typeof MASK_SHAPES)[number]
+
+/** Shows only part of a layer. Places and sizes are shares of the layer's box, so the mask moves and grows with it. */
+export interface LayerMask {
+  shape: MaskShape
+  /** Middle of the mask. */
+  x: number
+  y: number
+  width: number
+  height: number
+  /** Degrees. */
+  rotation: number
+  /** 0 is a sharp edge, 100 as soft as it gets. */
+  feather: number
+  /** Rounds the corners of a rectangle, 0..100. */
+  round: number
+  /** Hides what is inside instead. */
+  invert: boolean
+  /** Outline of a drawn mask, as shares of the mask's own box. */
+  points?: [number, number][]
+}
+
 export interface LayerAnimation {
   tracks: KeyframeTracks
 }
@@ -229,11 +262,18 @@ export interface BaseLayer {
   enter: LayerTransition | null
   exit: LayerTransition | null
   animation: LayerAnimation
+  mask?: LayerMask
+  /** Smears fast movement as a camera would, 1..100. Absent means sharp. */
+  motionBlur?: number
+  /** Turns to face the direction it moves in. */
+  followPath?: boolean
 }
 
 export interface RectangleLayer extends BaseLayer {
   type: 'rectangle'
   cornerRadius: number
+  /** An adjustment layer: instead of being painted itself, it changes the light and colours (`adjust`) of everything below it. */
+  adjustment?: boolean
 }
 
 export interface CircleLayer extends BaseLayer {
@@ -316,8 +356,11 @@ export interface TextSpan {
 }
 export type TextLook = Omit<TextSpan, 'start' | 'end'>
 
-export const TEXT_MOTIONS = ['fade', 'rise', 'drop', 'pop', 'slide', 'spin', 'marker', 'wave', 'bounce', 'pulse'] as const
+export const TEXT_MOTIONS = ['fade', 'rise', 'drop', 'pop', 'slide', 'spin', 'marker', 'wave', 'bounce', 'pulse', 'stamp', 'whip', 'swing', 'scatter', 'flicker', 'shake'] as const
 export type TextMotionKind = (typeof TEXT_MOTIONS)[number]
+/** Which letters or words come first. */
+export const TEXT_ORDERS = ['forward', 'backward', 'middle', 'random'] as const
+export type TextOrder = (typeof TEXT_ORDERS)[number]
 export const TEXT_UNITS = ['letter', 'word', 'line'] as const
 export type TextUnit = (typeof TEXT_UNITS)[number]
 export interface TextMotion {
@@ -327,6 +370,8 @@ export interface TextMotion {
   frames: number
   /** Frames between one and the next. */
   stagger: number
+  /** Forward when missing. */
+  order?: TextOrder
   /** Colour of the marker pen, #RRGGBB. */
   color: string
   /** Leaves the same way, in reverse. */
@@ -605,4 +650,8 @@ export const LIMITS = {
   maxLevelGain: 24,
   /** Most a text motion or its stagger can take, in frames. */
   maxTextMotionFrames: 600,
+  maskPoints: 200,
+  /** Farthest a mask may lie from its layer and how large it may be, in layer sizes. */
+  maxMaskReach: 10,
+  minMaskSize: 0.01,
 } as const

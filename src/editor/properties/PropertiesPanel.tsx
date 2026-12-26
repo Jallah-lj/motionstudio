@@ -31,9 +31,10 @@ import { BackgroundProperties } from './BackgroundProperties'
 import { BlendProperties } from './BlendProperties'
 import { SectionTabs } from './SectionTabs'
 import { TransitionProperties } from './TransitionProperties'
-import { CaptionList, CaptionStyleProperties, GradientProperties, PictureProperties } from './LookProperties'
+import { CaptionList, AdjustmentProperties, CaptionStyleProperties, GradientProperties, PictureProperties } from './LookProperties'
+import { MaskProperties, PathProperties } from './MotionProperties'
 import { SpeedProperties } from './SpeedProperties'
-import { SpacingProperties, TextMotionProperties, TextShapeProperties, WordFormatBar } from './TextFormatProperties'
+import { KineticProperties, SpacingProperties, TextMotionProperties, TextShapeProperties, WordFormatBar } from './TextFormatProperties'
 import { EnhanceProperties } from './SoundProperties'
 import { cutPausesFromVideo } from '../../services/sound-editing'
 import styles from './PropertiesPanel.module.css'
@@ -52,7 +53,7 @@ export function PropertiesPanel() {
     <section className={styles.panel} aria-label="Properties" data-testid="properties-panel">
       <header className={styles.header}>
         <h2 className={styles.title}>Properties</h2>
-        {selected.length === 1 && <span className={styles.badge}>{layerTypeLabel(selected[0].type)}</span>}
+        {selected.length === 1 && <span className={styles.badge}>{selected[0].type === 'rectangle' && selected[0].adjustment ? 'Adjustment' : layerTypeLabel(selected[0].type)}</span>}
       </header>
       <SectionTabs layers={selected} />
       <div key={selected.length === 1 ? selected[0].id : selectedAudioId ?? 'project'} className={styles.body} data-sections>
@@ -90,12 +91,14 @@ function LayerProperties({ layer }: { layer: Layer }) {
   })
   const video = useProjectStore((state) => (layer.type === 'video' ? state.project.videoAssets.find((candidate) => candidate.id === layer.assetId) : undefined))
   const max = LIMITS.maxCoordinate
+  const adjustment = layer.type === 'rectangle' && layer.adjustment === true
   const asset = layer.type === 'image' ? assets.find((candidate) => candidate.id === layer.assetId) : undefined
 
   return (
     <>
       {layer.type === 'text' && <TextProperties layer={layer} onUpdate={update} />}
       {layer.type === 'text' && !layer.captions && <TextMotionProperties layer={layer} onUpdate={update} />}
+      {layer.type === 'text' && !layer.captions && <KineticProperties layer={layer} />}
       {layer.type === 'text' && !layer.captions && <TextShapeProperties layer={layer} onUpdate={update} />}
 
       {!layer.locked && (
@@ -116,6 +119,7 @@ function LayerProperties({ layer }: { layer: Layer }) {
           )}
         </div>
       )}
+      {adjustment && <AdjustmentProperties layer={layer} onUpdate={update} />}
       <Section id="transform" title="Transform">
         <Row label="Position">
           <NumberField label="X" value={shown.x} min={-max} max={max} onCommit={(x) => update({ x })} testId="prop-x" keyframe={keyframe('x')} />
@@ -226,7 +230,7 @@ function LayerProperties({ layer }: { layer: Layer }) {
             </span>
 
           </Row>
-        ) : (
+        ) : adjustment ? null : (
           <Row label="Fill">
             <ColorField
               label="Fill colour"
@@ -237,7 +241,7 @@ function LayerProperties({ layer }: { layer: Layer }) {
             />
           </Row>
         )}
-        {layer.type !== 'video' && layer.type !== 'image' && <GradientProperties layer={layer} onUpdate={update} />}
+        {layer.type !== 'video' && layer.type !== 'image' && !adjustment && <GradientProperties layer={layer} onUpdate={update} />}
       </Section>
 
       {layer.type === 'video' && <SpeedProperties layer={layer} onUpdate={update} />}
@@ -273,10 +277,12 @@ function LayerProperties({ layer }: { layer: Layer }) {
 
       {(layer.type === 'video' || layer.type === 'image') && <PictureProperties layer={layer} onUpdate={update} />}
       {(layer.type === 'video' || layer.type === 'image') && <BlendProperties layer={layer} onUpdate={update} />}
-      <EffectProperties layer={layer} onUpdate={update} />
+      {!adjustment && <EffectProperties layer={layer} onUpdate={update} />}
+      <MaskProperties layer={layer} onUpdate={update} />
       {(layer.type === 'video' || layer.type === 'image') && <BackgroundProperties key={layer.assetId} layer={layer} onUpdate={update} />}
 
       <TransitionProperties key={layer.id} layers={[layer]} />
+      <PathProperties layer={layer} onUpdate={update} />
 
       <PresetPicker layers={[layer]} />
 

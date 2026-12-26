@@ -1,10 +1,11 @@
 import type { BezierCurve } from '../utils/bezier'
 import { colorToNumber } from '../utils/color'
 import { clamp } from '../utils/math'
-import { keyframeValueOf, removeKeyframe, resolveLayerAtFrame, upsertKeyframe } from './animation'
+import { keyframeValueOf, removeKeyframe, resolveLayerAtFrame, upsertKeyframe, withKeyframeValue } from './animation'
 import { applyLayerPatch } from './layer-operations'
+import { clampMaskField, isMaskProperty, MASK_PROPERTIES, maskFieldOf } from './masks'
 import { ANIMATABLE_PROPERTIES, DEFAULT_BEZIER, LIMITS } from './types'
-import type { AnimatableProperty, EasingName, Keyframe, KeyframeRef, Layer, LayerPatch } from './types'
+import type { AnimatableProperty, EasingName, Keyframe, KeyframeRef, Layer, LayerMask, LayerPatch } from './types'
 
 /**
  * Editing operations for keyframed layers. All functions are pure and return
@@ -30,6 +31,7 @@ export function keyframeAtFrame(layer: Layer, property: AnimatableProperty, fram
 /** Range-checks a value destined for a keyframe. Rotation is not wrapped, so 0→360 spins fully. */
 export function sanitizeAnimatedValue(property: AnimatableProperty, value: number): number {
   if (!Number.isFinite(value)) return 0
+  if (isMaskProperty(property)) return clampMaskField(maskFieldOf(property), value)
   switch (property) {
     case 'x':
     case 'y':
@@ -64,11 +66,53 @@ export function applyAnimatedPatch<T extends Layer>(layer: T, patch: LayerPatch,
       const sanitized = sanitizeAnimatedValue(key, numeric)
       if (existing?.value === sanitized) continue
       next = upsertKeyframe(next, key, frame, sanitized, existing?.easing ?? 'linear')
+    } else if (key === 'mask' && value && layer.mask) {
+      const edited = editMask(next, value as LayerMask, frame)
+      next = edited.layer
+      staticPatch.mask = edited.rest
     } else {
       ;(staticPatch as Record<string, unknown>)[key] = value
     }
   }
   return Object.keys(staticPatch).length > 0 ? applyLayerPatch(next, staticPatch) : next
+}
+
+/** Writes keyframes for the animated parts of a mask that were changed; the rest is returned to be set as usual. */
+function editMask<T extends Layer>(layer: T, mask: LayerMask, frame: number): { layer: T; rest: LayerMask } {
+  const shown = resolveLayerAtFrame(layer, frame).mask
+  let next = layer
+  const rest = { ...mask }
+  for (const property of MASK_PROPERTIES) {
+    if (!isPropertyAnimated(layer, property)) continue
+    const field = maskFieldOf(property)
+    if (mask[field] !== shown?.[field]) next = upsertKeyframe(next, property, frame, clampMaskField(field, mask[field]), keyframeAtFrame(layer, property, frame)?.easing ?? 'easeInOut')
+    rest[field] = layer.mask![field]
+  }
+  return { layer: next, rest }
+}
+
+/** Sets keyframes for several properties at once, or removes them when they are all there already. */
+export function toggleKeyframes<T extends Layer>(layer: T, properties: readonly AnimatableProperty[], frame: number): T {
+  const all = properties.every((property) => keyframeAtFrame(layer, property, frame))
+  return properties.reduce((next, property) => (all || !keyframeAtFrame(next, property, frame) ? toggleKeyframe(next, property, frame) : next), layer)
+}
+
+/** Sets values of single keyframes, as in the graph editor. */
+export function setKeyframeValues<T extends Layer>(layer: T, values: ReadonlyMap<string, number>): T {
+  let changed = false
+  const tracks = { ...layer.animation.tracks }
+  for (const property of ANIMATABLE_PROPERTIES) {
+    if (!tracks[property]?.some((key) => values.has(key.id))) continue
+    tracks[property] = tracks[property].map((key) => {
+      const value = values.get(key.id)
+      if (value === undefined) return key
+      const next = sanitizeAnimatedValue(property, value)
+      if (next === key.value) return key
+      changed = true
+      return { ...key, value: next }
+    })
+  }
+  return changed ? { ...layer, animation: { tracks } } : layer
 }
 
 /**
@@ -98,7 +142,7 @@ export function removeKeyframesFromLayer<T extends Layer>(
   if (next === layer) return layer
   for (const property of ANIMATABLE_PROPERTIES) {
     if (isPropertyAnimated(layer, property) && !isPropertyAnimated(next, property)) {
-      next = { ...next, [property]: resolvedBefore[property] }
+      next = withKeyframeValue(next, property, keyframeValueOf(resolvedBefore, property))
     }
   }
   return next

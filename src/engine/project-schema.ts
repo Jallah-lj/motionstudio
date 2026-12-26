@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, BLEND_MODES, CAPTION_MOTIONS, CURRENT_SCHEMA_VERSION, EASINGS, FADE_SIDES, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES, SHAPE_IDS, TEXT_BOX_FITS, TEXT_CASES, TEXT_MOTIONS, TEXT_UNITS, TRANSITION_CURVES, TRANSITION_KINDS } from './types'
+import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, BLEND_MODES, CAPTION_MOTIONS, MASK_SHAPES, CURRENT_SCHEMA_VERSION, EASINGS, FADE_SIDES, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES, SHAPE_IDS, TEXT_BOX_FITS, TEXT_CASES, TEXT_MOTIONS, TEXT_ORDERS, TEXT_UNITS, TRANSITION_CURVES, TRANSITION_KINDS } from './types'
 import type { AudioAsset, AudioClip, ImageAsset, KeyframeTracks, Layer, Project, ProjectSummary, VideoAsset } from './types'
 
 /**
@@ -28,7 +28,26 @@ const keyframeSchema = z.object({
   bezier: z
     .tuple([z.number().min(0).max(1), z.number().min(-2).max(3), z.number().min(0).max(1), z.number().min(-2).max(3)])
     .optional(),
+  bendIn: coordinate.optional(),
+  bendOut: coordinate.optional(),
 })
+
+const maskPlace = z.number().min(-LIMITS.maxMaskReach).max(LIMITS.maxMaskReach)
+const maskSize = z.number().min(LIMITS.minMaskSize).max(LIMITS.maxMaskReach)
+const maskSchema = z
+  .object({
+    shape: z.enum(MASK_SHAPES),
+    x: maskPlace,
+    y: maskPlace,
+    width: maskSize,
+    height: maskSize,
+    rotation: z.number().min(-36_000).max(36_000),
+    feather: percent,
+    round: percent,
+    invert: z.boolean(),
+    points: z.array(z.tuple([z.number().min(-1).max(2), z.number().min(-1).max(2)])).min(3).max(LIMITS.maskPoints).optional(),
+  })
+  .refine((mask) => mask.shape !== 'free' || mask.points !== undefined, 'A drawn mask needs an outline')
 
 const trackSchema = z.array(keyframeSchema).max(LIMITS.keyframesPerTrack)
 
@@ -96,6 +115,9 @@ const baseLayerShape = {
   enter: transitionSchema,
   exit: transitionSchema,
   animation: z.object({ tracks: tracksSchema }),
+  mask: maskSchema.optional(),
+  motionBlur: z.number().min(1).max(100).optional(),
+  followPath: z.boolean().optional(),
 }
 
 const enhanceSchema = z.object({
@@ -109,7 +131,7 @@ const enhanceSchema = z.object({
 })
 
 export const layerSchema: z.ZodType<Layer> = z.discriminatedUnion('type', [
-  z.object({ ...baseLayerShape, type: z.literal('rectangle'), cornerRadius: z.number().min(0).max(LIMITS.maxCoordinate) }),
+  z.object({ ...baseLayerShape, type: z.literal('rectangle'), cornerRadius: z.number().min(0).max(LIMITS.maxCoordinate), adjustment: z.boolean().optional() }),
   z.object({ ...baseLayerShape, type: z.literal('circle') }),
   z.object({ ...baseLayerShape, type: z.literal('shape'), shape: z.enum(SHAPE_IDS) }),
   z.object({
@@ -133,7 +155,7 @@ export const layerSchema: z.ZodType<Layer> = z.discriminatedUnion('type', [
       .max(LIMITS.spansPerText)
       .optional(),
     motion: z
-      .object({ kind: z.enum(TEXT_MOTIONS), by: z.enum(TEXT_UNITS), frames: z.number().min(1).max(LIMITS.maxTextMotionFrames), stagger: z.number().min(0).max(LIMITS.maxTextMotionFrames), color: colour, leave: z.boolean() })
+      .object({ kind: z.enum(TEXT_MOTIONS), by: z.enum(TEXT_UNITS), frames: z.number().min(1).max(LIMITS.maxTextMotionFrames), stagger: z.number().min(0).max(LIMITS.maxTextMotionFrames), color: colour, leave: z.boolean(), order: z.enum(TEXT_ORDERS).optional() })
       .optional(),
   }),
   z.object({ ...baseLayerShape, type: z.literal('image'), assetId: id, original }),

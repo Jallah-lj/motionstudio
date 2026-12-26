@@ -13,7 +13,7 @@ function tabsFor(layers: readonly Layer[]): { section: string; name: string }[] 
     ...(layer.type === 'text' && !layer.captions ? [{ section: 'text-motion', name: 'Letters' }] : []),
     { section: 'transform', name: 'Basics' },
     ...(type === 'video' ? [{ section: 'speed', name: 'Speed' }] : []),
-    { section: type === 'image' || type === 'video' ? 'colour' : 'effects', name: 'Look' },
+    { section: type === 'image' || type === 'video' || (layer.type === 'rectangle' && layer.adjustment) ? 'colour' : 'effects', name: 'Look' },
     ...(type === 'image' || type === 'video' ? [{ section: 'background', name: 'Cut out' }] : []),
     { section: 'transitions', name: 'Motion' },
   ]

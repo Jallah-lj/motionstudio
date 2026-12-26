@@ -5,6 +5,7 @@ import { builtInSound, SOUND_LIBRARY } from '../../audio/sound-library'
 import type { SoundCategory } from '../../audio/sound-library'
 import { createStyledText, createSticker, STICKERS, TEXT_STYLES } from '../../engine/text-styles'
 import { EFFECTS } from '../../engine/effects'
+import { createAdjustmentLayer } from '../../engine/project-factory'
 import { EFFECT_STAGE, effectPreviewLayers, PREVIEW_FPS, TRANSITION_STAGE, transitionPreviewLayers } from '../../engine/preset-previews'
 import { TRANSITIONS } from '../../engine/transitions'
 import type { Layer } from '../../engine/types'
@@ -141,6 +142,13 @@ function Library() {
         {tab === 'shapes' && <ShapeGrid onAdded={handleAdded} />}
         {tab === 'decor' && (
           <>
+            <button type="button" className={styles.feature} onClick={() => addLayer(createAdjustmentLayer)} data-testid="add-adjustment">
+              <span><Icons.Adjustment /></span>
+              <span>
+                <b>Adjustment layer</b>
+                <small>One set of colours for every clip below it</small>
+              </span>
+            </button>
             <p className={styles.lead}>One tap adds it on top of your video. Snow, lights and the frame cover all of it; fireworks and confetti start at the playhead. To remove one, tap its name in the timeline, then Delete.</p>
             <div className={`${styles.grid} ${styles.stages}`}>
               {EFFECTS.map((effect) => (

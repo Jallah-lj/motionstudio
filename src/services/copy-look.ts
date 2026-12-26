@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { rampClip, reverseClip } from '../engine/clip-timing'
 import { hasAnimation } from '../engine/animation'
+import { isMaskProperty, withoutMaskTracks } from '../engine/masks'
 import { cloneLayerWithNewIds, updateLayer } from '../engine/layer-operations'
 import { layerEnd } from '../engine/layer-transitions'
 import { retimeLayer } from '../engine/ripple-operations'
@@ -12,7 +13,7 @@ import { followsMagnet } from './clip-editing'
 
 /** Copies how one thing looks, moves and sounds onto others, a part at a time. */
 
-export type LookPart = 'style' | 'colours' | 'crop' | 'text' | 'letters' | 'place' | 'transitions' | 'animation' | 'speed' | 'sound'
+export type LookPart = 'style' | 'colours' | 'crop' | 'mask' | 'text' | 'letters' | 'place' | 'transitions' | 'animation' | 'speed' | 'sound'
 
 type Source = { kind: 'layer'; layer: Layer; durationFrames: number } | { kind: 'audio'; clip: AudioClip }
 type Target = Layer | AudioClip
@@ -36,9 +37,10 @@ export const LOOK_PARTS: readonly Part[] = [
   { id: 'style', label: 'Colour and outline', hint: 'Fill, gradient, outline, shadow, opacity and blending', fits: isLayer },
   { id: 'colours', label: 'Light and colour', hint: 'Every light, colour and filter setting', fits: isPicture },
   { id: 'crop', label: 'Crop', hint: 'What is cut off, and round corners', fits: isPicture, rare: true },
+  { id: 'mask', label: 'Mask', hint: 'The shape it is seen through, and how that moves', fits: isLayer, rare: true },
   { id: 'text', label: 'Text style', hint: 'Font, size, spacing, curve and background', fits: isWords },
   { id: 'letters', label: 'Letter animation', hint: 'Letters, words or lines moving in turn', fits: (target) => isLayer(target) && target.type === 'text' && !target.captions },
-  { id: 'animation', label: 'Animation', hint: 'Keyframes, counted from where each one appears', fits: isLayer },
+  { id: 'animation', label: 'Animation', hint: 'Keyframes, path and motion blur, counted from where each one appears', fits: isLayer },
   { id: 'transitions', label: 'Transitions', hint: 'How it arrives and leaves', fits: isLayer },
   { id: 'speed', label: 'Speed', hint: 'Speed, speed curve and direction', fits: (target) => isLayer(target) && target.type === 'video' && !target.still, rare: true },
   { id: 'sound', label: 'Sound', hint: 'Volume, noise removal, voice and tone', fits: (target) => !isLayer(target) || isFilm(target) },
@@ -115,8 +117,9 @@ function animationFor(source: Layer, target: Layer): KeyframeTracks {
   return Object.fromEntries(
     Object.entries(tracks).flatMap(([property, track]) => {
       if (!track || (property === 'fill' && picture) || (property === 'height' && target.type === 'text')) return []
+      const size = property === 'width' ? target.width / source.width : property === 'height' ? target.height / source.height : 1
       const keys = track
-        .map((key) => ({ ...key, frame: key.frame + delta, value: property === 'x' ? place(key.value, source.x, target.x) : property === 'y' ? place(key.value, source.y, target.y) : property === 'width' ? (key.value / source.width) * target.width : property === 'height' ? (key.value / source.height) * target.height : key.value }))
+        .map((key) => ({ ...key, ...(key.bendIn === undefined ? {} : { bendIn: key.bendIn * size }), ...(key.bendOut === undefined ? {} : { bendOut: key.bendOut * size }), frame: key.frame + delta, value: property === 'x' ? place(key.value, source.x, target.x) : property === 'y' ? place(key.value, source.y, target.y) : key.value * size }))
         .filter(({ frame }) => frame >= 0)
       return keys.length > 0 ? [[property, keys]] : []
     }),
@@ -145,7 +148,12 @@ export function withLook(target: Layer, source: Layer, parts: ReadonlySet<LookPa
     const { x, y, width, height, rotation, scale, pivot } = source
     next = { ...next, x, y, width, rotation, scale, pivot, ...(next.type === 'text' ? {} : { height }) }
   }
-  if (parts.has('animation')) next = { ...next, animation: { tracks: hasAnimation(source) ? animationFor(source, next) : {} } }
+  const masks = (tracks: KeyframeTracks, wanted: boolean) => Object.fromEntries(Object.entries(tracks).filter(([property]) => isMaskProperty(property) === wanted)) as KeyframeTracks
+  if (parts.has('animation')) {
+    const tracks = hasAnimation(source) ? masks(animationFor(source, next), false) : {}
+    next = { ...next, motionBlur: source.motionBlur, followPath: source.followPath, animation: { tracks: { ...masks(next.animation.tracks, true), ...tracks } } }
+  }
+  if (parts.has('mask')) next = { ...next, mask: source.mask, animation: { tracks: { ...withoutMaskTracks(next.animation).tracks, ...(source.mask ? masks(animationFor(source, next), true) : {}) } } }
   if (parts.has('transitions')) {
     const length = layerEnd(target, durationFrames) - target.inFrame
     // One that blends two clips belongs to those two.

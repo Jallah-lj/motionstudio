@@ -138,6 +138,9 @@
   min-height: 100%;
 }
 
+/* One tall row that fills what there is. */
+.grid[data-graph] { grid-template-rows: 30px 1fr; }
+
 .cornerCell {
   position: sticky;
   top: 0;

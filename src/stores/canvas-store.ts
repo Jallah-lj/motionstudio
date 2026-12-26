@@ -23,6 +23,9 @@ export interface CanvasStoreState {
   /** Lines at a third and two thirds. */
   thirds: boolean
   toggleThirds: () => void
+  /** The way the selected object takes, with its points. */
+  paths: boolean
+  togglePaths: () => void
   /** Rulers, and the lines pulled out of them. */
   rulers: boolean
   toggleRulers: () => void
@@ -52,6 +55,8 @@ export const useCanvasStore = create<CanvasStoreState>()((set, get) => ({
   setSafeZone: (safeZone) => set({ safeZone }),
   thirds: false,
   toggleThirds: () => set((state) => ({ thirds: !state.thirds })),
+  paths: true,
+  togglePaths: () => set((state) => ({ paths: !state.paths })),
   rulers: false,
   toggleRulers: () => set((state) => ({ rulers: !state.rulers })),
   setViewport: (size) =>

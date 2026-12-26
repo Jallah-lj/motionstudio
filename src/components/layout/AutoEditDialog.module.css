@@ -295,3 +295,21 @@
     height: 42px;
   }
 }
+
+.smart {
+  display: flex;
+  align-items: flex-start;
+  grid-column: 1 / -1;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  background: var(--color-accent-soft-solid);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  cursor: pointer;
+  font-size: 13px;
+  gap: 10px;
+}
+
+.smart input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--color-accent); }
+.smart b { display: block; font-weight: 600; }
+.smart small { color: var(--color-text-muted); font-size: 12px; line-height: 1.45; }

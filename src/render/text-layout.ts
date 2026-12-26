@@ -1,5 +1,5 @@
 import { DEFAULT_LINE_HEIGHT, inCase, lookAt } from '../engine/text-format'
-import type { TextLayer, TextMotion, TextSpan } from '../engine/types'
+import type { TextLayer, TextMotion, TextOrder, TextSpan } from '../engine/types'
 
 /**
  * Places every letter of formatted text: wrapping, mixed sizes, bending, and
@@ -258,8 +258,28 @@ function bounce(t: number): number {
   return n * (t - 2.625 / d) ** 2 + 0.984375
 }
 
+/** Always the same number between 0 and 1 for the same input. */
+function chance(index: number, salt: number): number {
+  const value = Math.sin((index + 1) * 127.1 + salt * 311.7) * 43_758.5453
+  return value - Math.floor(value)
+}
+
+/** When it is the turn of the letter, word or line at a place. */
+export function turnOf(order: TextOrder | undefined, index: number, count: number): number {
+  if (order === 'backward') return count - 1 - index
+  if (order === 'middle') return Math.abs(index - (count - 1) / 2) * 2
+  if (order === 'random') {
+    const mine = chance(index, 7)
+    let before = 0
+    for (let other = 0; other < count; other += 1) if (other !== index && chance(other, 7) < mine) before += 1
+    return before
+  }
+  return index
+}
+
 /** How far a letter, word or line has come: 0 not there yet, 1 in place. */
-export function progressOf(motion: TextMotion, index: number, count: number, played: { since: number; left: number | null }): number {
+export function progressOf(motion: TextMotion, place: number, count: number, played: { since: number; left: number | null }): number {
+  const index = turnOf(motion.order, place, count)
   const inside = (value: number) => Math.min(1, Math.max(0, value))
   const arrived = inside((played.since - index * motion.stagger) / motion.frames)
   if (!motion.leave || played.left === null) return arrived
@@ -268,10 +288,15 @@ export function progressOf(motion: TextMotion, index: number, count: number, pla
 }
 
 export function poseOf(motion: TextMotion, index: number, count: number, played: { since: number; left: number | null }, fontSize: number): Pose {
-  const turn = ((played.since - index * motion.stagger) / motion.frames) * Math.PI * 2
+  const turn = ((played.since - turnOf(motion.order, index, count) * motion.stagger) / motion.frames) * Math.PI * 2
   if (motion.kind === 'wave') return { ...RESTING, dy: -Math.sin(turn) * fontSize * 0.16 }
   if (motion.kind === 'bounce') return { ...RESTING, dy: -Math.abs(Math.sin(turn / 2)) * fontSize * 0.3 }
   if (motion.kind === 'pulse') return { ...RESTING, scale: 1 + 0.12 * Math.sin(turn) }
+  if (motion.kind === 'shake') {
+    const beat = Math.floor((played.since / motion.frames) * 8)
+    const reach = fontSize * 0.07
+    return { ...RESTING, dx: (chance(index, beat) - 0.5) * reach, dy: (chance(index, beat + 50) - 0.5) * reach, turn: (chance(index, beat + 90) - 0.5) * 0.14 }
+  }
 
   const t = progressOf(motion, index, count, played)
   const soft = settle(t)
@@ -288,6 +313,16 @@ export function poseOf(motion: TextMotion, index: number, count: number, played:
       return { ...RESTING, dx: (soft - 1) * fontSize * 1.1, alpha: t }
     case 'spin':
       return { ...RESTING, turn: (soft - 1) * Math.PI * 0.6, scale: 0.4 + 0.6 * soft, alpha: Math.min(1, t * 2) }
+    case 'stamp':
+      return { ...RESTING, scale: 1 + (1 - t) ** 2 * 2.4 - Math.sin(Math.min(1, t) * Math.PI) * 0.06 * t, alpha: Math.min(1, t * 2.5) }
+    case 'whip':
+      return { ...RESTING, dx: (1 - overshoot(t)) * fontSize * 3.2, turn: (1 - soft) * 0.22, alpha: Math.min(1, t * 3) }
+    case 'swing':
+      return { ...RESTING, turn: Math.cos(t * Math.PI * 3.5) * (1 - t) ** 1.5 * 0.9, dy: (soft - 1) * fontSize * 0.4, alpha: Math.min(1, t * 5) }
+    case 'scatter':
+      return { ...RESTING, dx: (chance(index, 1) - 0.5) * fontSize * 7 * (1 - soft), dy: (chance(index, 2) - 0.5) * fontSize * 5 * (1 - soft), turn: (chance(index, 3) - 0.5) * 5 * (1 - soft), scale: 0.5 + 0.5 * soft, alpha: Math.min(1, t * 2) }
+    case 'flicker':
+      return { ...RESTING, alpha: t >= 1 ? 1 : t <= 0 ? 0 : chance(index, Math.floor(t * 9)) < 0.25 + t * 0.6 ? 0.55 + t * 0.45 : 0.08 }
     case 'marker':
       return { ...RESTING, swept: soft }
   }

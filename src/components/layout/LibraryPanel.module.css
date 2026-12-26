@@ -289,3 +289,34 @@
   .lead { margin-bottom: 8px; }
   .import { padding: 7px; margin-bottom: 8px; }
 }
+
+.feature {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 12px;
+  background: var(--color-input);
+  border-radius: var(--radius-lg);
+  color: var(--color-text);
+  gap: 12px;
+  text-align: left;
+  transition: background-color 140ms ease;
+}
+
+.feature:hover { background: var(--color-hover); }
+
+.feature > span:first-child {
+  display: grid;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  background: conic-gradient(from 210deg, #f0716a, #d9b13b, #57b56b, #4aa3df, #a985ee, #f0716a);
+  border-radius: var(--radius-md);
+  color: #fff;
+  place-items: center;
+}
+
+.feature svg { width: 20px; height: 20px; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.4)); }
+.feature b { display: block; font-size: 13.5px; font-weight: 600; }
+.feature small { color: var(--color-text-muted); font-size: 12px; }

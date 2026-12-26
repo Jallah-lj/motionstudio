@@ -1,4 +1,5 @@
 import { createId } from '../utils/id'
+import { NEUTRAL_ADJUST } from './layer-looks'
 import { CURRENT_SCHEMA_VERSION } from './types'
 import type { CircleLayer, ImageAsset, ImageLayer, Layer, OutlineLayer, Project, RectangleLayer, Scene, ShapeId, ShapeLayerType, TextLayer, VideoAsset, VideoLayer } from './types'
 
@@ -113,6 +114,12 @@ export function createLayer(type: ShapeLayerType, options: CreateLayerOptions): 
         captionStyle: null,
       } satisfies TextLayer
   }
+}
+
+/** Covers the canvas and changes the light and colours of everything below it. */
+export function createAdjustmentLayer(canvas: { width: number; height: number }): RectangleLayer {
+  const layer = createLayer('rectangle', { name: 'Adjustment', x: 0, y: 0, width: canvas.width, height: canvas.height, fill: '#8c8c8c' }) as RectangleLayer
+  return { ...layer, adjustment: true, adjust: { ...NEUTRAL_ADJUST, contrast: 12, saturation: 14, warmth: 10, tone: 20 } }
 }
 
 export function createShapeLayer(shape: ShapeId, options: Required<CreateLayerOptions>): OutlineLayer {

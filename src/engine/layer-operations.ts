@@ -4,6 +4,7 @@ import { captionBoxHeight, sanitizeAdjust, sanitizeBlend, sanitizeCaptions, sani
 import { sanitizeTransition } from './layer-transitions'
 import { createId } from '../utils/id'
 import { sanitizeEnhance } from './sound-settings'
+import { sanitizeMask, withoutMaskTracks } from './masks'
 import { moveSpans, sanitizeBox, sanitizeSpans, sanitizeTextMotion } from './text-format'
 import { LIMITS } from './types'
 import type { KeyframeTracks, Layer, LayerPatch, LayerShadow, LayerType } from './types'
@@ -96,6 +97,12 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
   }
   if (patch.enter !== undefined) next.enter = patch.enter && sanitizeTransition(patch.enter)
   if (patch.exit !== undefined) next.exit = patch.exit && sanitizeTransition(patch.exit)
+  if ('mask' in patch) {
+    next.mask = patch.mask && sanitizeMask(patch.mask)
+    if (!patch.mask) next.animation = withoutMaskTracks(layer.animation)
+  }
+  if (patch.motionBlur !== undefined) next.motionBlur = Math.round(clamp(finite(patch.motionBlur, 0), 0, 100)) || undefined
+  if (patch.followPath !== undefined) next.followPath = patch.followPath || undefined
   if (patch.zIndex !== undefined) next.zIndex = Math.max(0, Math.round(finite(patch.zIndex, layer.zIndex)))
 
   if (layer.type === 'text') {
@@ -144,6 +151,7 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
     if (patch.cornerRadius !== undefined) {
       next.cornerRadius = clamp(finite(patch.cornerRadius, layer.cornerRadius), 0, max)
     }
+    if (layer.adjustment && patch.adjust !== undefined) next.adjust = patch.adjust && sanitizeAdjust(patch.adjust)
   }
 
   const keys = Object.keys(next) as (keyof T)[]

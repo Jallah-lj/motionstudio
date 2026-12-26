@@ -13,7 +13,15 @@ import type { AnimatableProperty, EasingName, ImageLayer, Layer, Project, TextLa
 
 /** Lays out the shots of an automatic edit as ordinary layers with keyframes. */
 
-export type Picture = ImageLayer | VideoLayer
+export type Picture = (ImageLayer | VideoLayer) & {
+  /** Middle of the subject, in shares of the picture. Only while laying out, never stored. */
+  focus?: { x: number; y: number }
+}
+
+export function withoutFocus(layer: Layer): Layer {
+  const { focus, ...rest } = layer as Layer & { focus?: unknown }
+  return focus === undefined && !('focus' in layer) ? layer : (rest as Layer)
+}
 type Canvas = Pick<Project, 'width' | 'height' | 'fps'>
 interface Box {
   x: number
@@ -65,11 +73,16 @@ function cover(layer: Picture, box: Box, focus = 0.5): Picture {
   const scale = Math.max(box.width / layer.width, box.height / layer.height)
   const width = layer.width * scale
   const height = layer.height * scale
-  const side = Math.max(0, (width - box.width) / 2 / width)
-  const above = Math.max(0, ((height - box.height) * focus) / height)
-  const below = Math.max(0, ((height - box.height) * (1 - focus)) / height)
-  const crop = side + above + below > 0.0005 ? { left: side, right: side, top: above, bottom: below, radius: 0 } : null
-  return { ...layer, x: box.x - side * width, y: box.y - above * height, width, height, crop }
+  // With the subject known, it goes to the middle, as far as the picture reaches.
+  const share = (middle: number, whole: number, part: number) => (whole - part < 0.5 ? 0.5 : clamp((middle * whole - part / 2) / (whole - part), 0, 1))
+  const across = layer.focus ? share(layer.focus.x, width, box.width) : 0.5
+  const down = layer.focus ? share(layer.focus.y, height, box.height) : focus
+  const left = Math.max(0, ((width - box.width) * across) / width)
+  const right = Math.max(0, ((width - box.width) * (1 - across)) / width)
+  const above = Math.max(0, ((height - box.height) * down) / height)
+  const below = Math.max(0, ((height - box.height) * (1 - down)) / height)
+  const crop = left + right + above + below > 0.0005 ? { left, right, top: above, bottom: below, radius: 0 } : null
+  return { ...layer, x: box.x - left * width, y: box.y - above * height, width, height, crop }
 }
 
 function contain(layer: Picture, box: Box): Picture {

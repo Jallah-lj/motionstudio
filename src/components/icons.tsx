@@ -1,5 +1,5 @@
 import {
-  Bold, CaseLower, CaseSensitive, CaseUpper, ClipboardPaste, FoldHorizontal, Highlighter, CirclePause, Italic, Rewind, Ruler, Grid3x3,
+  Ban, ChartSpline, Crosshair, SunMedium, Bold, CaseLower, CaseSensitive, CaseUpper, ClipboardPaste, FoldHorizontal, Highlighter, CirclePause, Italic, Rewind, Ruler, Grid3x3,
   AudioWaveform, Brush, Eraser, Mic, Palette, Pencil,
   Bookmark,
   Captions,
@@ -75,6 +75,10 @@ export const Icons = {
   Beats: icon(AudioWaveform),
   Onion: icon(Layers2),
 
+  Graph: icon(ChartSpline),
+  Track: icon(Crosshair),
+  None: icon(Ban),
+  Adjustment: icon(SunMedium),
   AutoEdit: icon(WandSparkles),
   Resize: icon(Proportions),
 

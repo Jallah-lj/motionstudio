@@ -196,7 +196,7 @@ export function GuidesMenu({ className }: { className: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const project = useProjectStore((state) => state.project)
   const setGuides = useProjectStore((state) => state.setGuides)
-  const { safeZone, setSafeZone, thirds, toggleThirds, rulers, toggleRulers } = useCanvasStore()
+  const { safeZone, setSafeZone, thirds, toggleThirds, rulers, toggleRulers, paths, togglePaths } = useCanvasStore()
   const tall = hasSafeZones(project)
   const guides = project.guides ?? NONE
   const count = guides.x.length + guides.y.length
@@ -238,6 +238,9 @@ export function GuidesMenu({ className }: { className: string }) {
           <h4>Guides</h4>
           <label>
             <input type="checkbox" checked={thirds} onChange={toggleThirds} data-testid="toggle-thirds" /> Thirds
+          </label>
+          <label>
+            <input type="checkbox" checked={paths} onChange={togglePaths} data-testid="toggle-paths" /> Motion paths
           </label>
           <label>
             <input type="checkbox" checked={rulers} onChange={toggleRulers} data-testid="toggle-rulers" /> Rulers and lines

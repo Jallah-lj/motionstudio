@@ -25,6 +25,7 @@ import { LayerBar } from './LayerBar'
 import { showSection } from '../../services/show-section'
 import { PlaybackSpeed } from './PlaybackSpeed'
 import { AudioRow } from './AudioRow'
+import { GraphEditor } from './GraphEditor'
 import { clampScale, labelStep, snapToMarkers } from './timeline-scale'
 import type { TimelineView } from './timeline-scale'
 
@@ -38,6 +39,12 @@ const PROPERTY_LABELS: Record<AnimatableProperty, string> = {
   fill: 'Fill colour',
   scale: 'Scale',
   reveal: 'Typed text',
+  maskX: 'Mask X',
+  maskY: 'Mask Y',
+  maskWidth: 'Mask width',
+  maskHeight: 'Mask height',
+  maskRotation: 'Mask rotation',
+  maskFeather: 'Mask softness',
 }
 
 const EASING_LABELS: Record<EasingName, string> = {
@@ -99,6 +106,7 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
   const contentRef = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const [curveOpen, setCurveOpen] = useState(false)
+  const [graph, setGraph] = useState(false)
   const [drag, setDrag] = useState<KeyDrag | null>(null)
 
   const setTimelineScale = useEditorStore((state) => state.setTimelineScale)
@@ -369,6 +377,15 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
               Clear {scene.markers.length} marker{scene.markers.length === 1 ? '' : 's'}
             </button>
           )}
+          <IconButton
+            label={graph ? 'Back to the tracks' : 'Graph editor: shape movement as curves'}
+            phoneName="Graph"
+            icon={<Icons.Graph />}
+            className={styles.inMore}
+            active={graph}
+            onClick={() => setGraph(!graph)}
+            data-testid="graph-editor"
+          />
           {selectedIds.length > 0 && (
             <button type="button" className={`${styles.motion} ${styles.inMore}`} title="How the selection arrives and leaves" onClick={() => showSection('transitions')} data-testid="timeline-transitions">
               <Icons.Transition /> Transitions
@@ -455,7 +472,7 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
 
       <div className={styles.body}>
         <div ref={scrollerRef} className={styles.scroller} onScroll={measure}>
-          <div className={styles.grid} data-settling={settling || undefined} style={{ width: `calc(var(--label-width) + ${trackWidth}px)`, '--tick': `${step * scale}px`, '--tick-small': `${step === 1 ? scale : (step * scale) / (step % 10 === 0 ? 10 : step < 10 ? step : 5)}px` } as CSSProperties}>
+          <div className={styles.grid} data-graph={graph || undefined} data-settling={settling || undefined} style={{ width: `calc(var(--label-width) + ${trackWidth}px)`, '--tick': `${step * scale}px`, '--tick-small': `${step === 1 ? scale : (step * scale) / (step % 10 === 0 ? 10 : step < 10 ? step : 5)}px` } as CSSProperties}>
             {/* Ruler row */}
             <div className={styles.cornerCell} data-corner="">
               <span>Tracks</span>
@@ -503,7 +520,8 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
               ))}
             </div>
 
-            {rows.map((row) => {
+            {graph && <GraphEditor key={selectedIds.length === 1 ? selectedIds[0] : ''} layer={selectedIds.length === 1 ? scene.layers.find((layer) => layer.id === selectedIds[0]) : undefined} fps={fps} durationFrames={duration} scale={scale} view={view} labels={PROPERTY_LABELS} onScrubStart={handleScrubStart} onScrubMove={handleScrubMove} />}
+            {!graph && rows.map((row) => {
               if ('fold' in row) {
                 const { fold } = row
                 const isOpen = expanded.has(fold.id)
@@ -590,10 +608,10 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
                 </div>
               )
             })}
-            {scene.audio.map((clip) => (
+            {!graph && scene.audio.map((clip) => (
               <AudioRow key={clip.id} clip={clip} fps={fps} durationFrames={duration} onScrubStart={handleScrubStart} onScrubMove={handleScrubMove} />
             ))}
-            {layers.length === 0 && scene.audio.length === 0 && (
+            {!graph && layers.length === 0 && scene.audio.length === 0 && (
               <div className={styles.rowContents}>
                 <div className={styles.rowLabelEmpty}>No layers</div>
                 <div className={styles.track} style={{ width: trackWidth }} onPointerDown={handleScrubStart} onPointerMove={handleScrubMove} />

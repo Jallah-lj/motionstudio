@@ -28,6 +28,9 @@ import { TOOLS_BY_ID } from '../tools'
 import { CanvasObject } from './CanvasObject'
 import { CanvasTransformer } from './CanvasTransformer'
 import { CanvasOverlays } from './CanvasOverlays'
+import { StageTools } from './StageTools'
+import { effectsAt } from '../../render/layer-effects'
+import { useStageStore } from '../../stores/stage-store'
 import { hasSafeZones, SAFE_ZONES, safeBox } from '../../engine/safe-zones'
 import { OnionSkin } from './OnionSkin'
 import { ZoomControls } from './ZoomControls'
@@ -119,17 +122,25 @@ export function AnimationCanvas() {
     () => [...restingLayers.values()].map((layer) => withTransitions(layer, currentFrame, scene.durationFrames)),
     [restingLayers, currentFrame, scene.durationFrames],
   )
+  /** Masks, blur and adjustments. Fewer moments are mixed while playing, so playback keeps up. */
+  const effects = useMemo(() => {
+    const sources = new Map(scene.layers.map((layer) => [layer.id, layer]))
+    return new Map(resolvedLayers.map((layer) => [layer.id, effectsAt(sources.get(layer.id) ?? layer, layer, currentFrame, scene.durationFrames, isPlaying ? 8 : 16)]))
+  }, [scene.layers, resolvedLayers, currentFrame, scene.durationFrames, isPlaying])
+  const stageTool = useStageStore((state) => state.tool)
+  const editingMask = useStageStore((state) => state.editingMask)
   const layersById = useMemo(() => new Map(resolvedLayers.map((layer) => [layer.id, layer])), [resolvedLayers])
 
   const transformableIds = useMemo(
     () =>
-      editing
+      editing && !stageTool
         ? selectedIds.filter((id) => {
             const layer = layersById.get(id)
-            return layer !== undefined && layer.visible && !layer.locked
+            // The mask has handles of its own.
+            return layer !== undefined && layer.visible && !layer.locked && !(editingMask && layer.mask && selectedIds.length === 1)
           })
         : [],
-    [editing, selectedIds, layersById],
+    [editing, selectedIds, layersById, stageTool, editingMask],
   )
 
   const registerNode = useCallback((id: string, node: Konva.Node | null) => {
@@ -461,7 +472,9 @@ export function AnimationCanvas() {
                 <CanvasObject
                   key={layer.id}
                   layer={layer}
-                  interactive={editing && activeTool === 'select' && !layer.locked}
+                  effects={effects.get(layer.id)}
+                  // An adjustment layer covers everything, so on the canvas it only reacts once it is chosen in the timeline.
+                  interactive={editing && activeTool === 'select' && !layer.locked && (layer.type !== 'rectangle' || !layer.adjustment || selectedIds.includes(layer.id))}
                   registerNode={registerNode}
                   onPointerDown={handleObjectPointerDown}
                   onDragEnd={handleObjectDragEnd}
@@ -552,6 +565,7 @@ export function AnimationCanvas() {
         </KonvaLayer>
       </Stage>
       {editing && <CanvasOverlays origin={origin} scale={scale} viewport={viewport} />}
+      {editing && !isPlaying && <StageTools origin={origin} scale={scale} layers={layersById} />}
       <ZoomControls scale={scale} selection={selectedLayers} />
       {isPreviewing && <div className={styles.previewBadge}>Preview</div>}
       {phone && activeTool !== 'select' && <div className={styles.previewBadge}>Tap the picture where you want it</div>}

@@ -1,3 +1,4 @@
+import { pathDirection } from './motion-path'
 import { cubicBezier } from '../utils/bezier'
 import { clamp } from '../utils/math'
 import { resolveLayerAtFrame } from './animation'
@@ -108,10 +109,17 @@ function apply<T extends Layer>(layer: T, transition: LayerTransition, progress:
   }
 }
 
+/** Turned to face the way it is going. Only how it is drawn; its own rotation stays what it was set to. */
+function withPathTurn<T extends Layer>(layer: T, frame: number): T {
+  const turn = pathDirection(layer, frame)
+  return turn === null ? layer : { ...layer, rotation: layer.rotation + turn }
+}
+
 /** Lays the layer's transitions over a layer already resolved for `frame`. */
 export function withTransitions<T extends Layer>(source: T, frame: number, durationFrames: number): T {
   // Text that moves letter by letter needs to know how long it has been there.
-  const resolved = source.type === 'text' && source.motion ? { ...source, played: { since: frame - source.inFrame, left: source.motion.leave ? layerEnd(source, durationFrames) - frame : null } } : source
+  const turned = source.followPath ? withPathTurn(source, frame) : source
+  const resolved = turned.type === 'text' && turned.motion ? { ...turned, played: { since: frame - source.inFrame, left: turned.motion.leave ? layerEnd(source, durationFrames) - frame : null } } : turned
   const { enter, exit } = resolved
   if (!enter && !exit) return resolved
   const lengths = transitionLengths(resolved, durationFrames)
@@ -379,7 +387,9 @@ const BAKED = ['x', 'y', 'scale', 'rotation', 'opacity'] as const
 
 /** The same movement as plain keyframes, one for each frame, for formats that only know keyframes. */
 export function bakeTransitions<T extends Layer>(layer: T, durationFrames: number): T {
-  if (!layer.enter && !layer.exit) return layer
+  const { x, y } = layer.animation.tracks
+  const curved = [...(x ?? []), ...(y ?? [])].some((key) => key.bendIn !== undefined || key.bendOut !== undefined)
+  if (!layer.enter && !layer.exit && !curved && !layer.followPath) return layer
   const lengths = transitionLengths(layer, durationFrames)
   const end = layerEnd(layer, durationFrames)
   const all: number[] = []
@@ -390,8 +400,8 @@ export function bakeTransitions<T extends Layer>(layer: T, durationFrames: numbe
   for (const property of BAKED) {
     const animated = (tracks[property]?.length ?? 0) > 0
     if (!animated && all.every((frame) => at.get(frame)![property] === layer[property])) continue
-    tracks[property] = (animated ? all : busy).map((frame) => ({ id: `${property}-${frame}`, frame, value: at.get(frame)![property], easing: 'linear' as const }))
+    tracks[property] = (animated || layer.followPath ? all : busy).map((frame) => ({ id: `${property}-${frame}`, frame, value: at.get(frame)![property], easing: 'linear' as const }))
   }
-  return { ...layer, enter: null, exit: null, animation: { tracks } }
+  return { ...layer, enter: null, exit: null, followPath: undefined, animation: { tracks } }
 }
 

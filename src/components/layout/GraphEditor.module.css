@@ -1,0 +1,193 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 8px 6px 8px 8px;
+  border-right: 1px solid var(--color-border);
+  gap: 1px;
+}
+
+.property {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-height: 28px;
+  border-radius: var(--radius-sm);
+}
+
+.property:hover { background: var(--color-hover); }
+.property[data-front] { background: var(--color-accent-soft-solid); }
+.property[data-off] .name { opacity: 0.45; }
+
+.eye {
+  display: grid;
+  flex: none;
+  width: 26px;
+  height: 28px;
+  place-items: center;
+}
+
+.eye i {
+  width: 11px;
+  height: 11px;
+  background: currentColor;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+}
+
+.property[data-off] .eye i { background: none; }
+
+.name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  height: 28px;
+  padding-right: 8px;
+  color: var(--color-text);
+  font-size: 12px;
+  gap: 6px;
+}
+
+.name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name output {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.area {
+  position: relative;
+  min-height: 150px;
+  background: var(--color-input);
+  touch-action: none;
+}
+
+.graph {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--color-border-subtle);
+  pointer-events: none;
+  shape-rendering: crispEdges;
+}
+
+.grid[data-zero] { stroke: var(--color-border); }
+
+.curve { opacity: 0.45; transition: opacity 140ms ease; }
+.curve[data-front],
+.curve:hover { opacity: 1; }
+
+.line {
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+  pointer-events: none;
+}
+
+.curve[data-front] .line { stroke-width: 2.4; }
+
+.hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  cursor: copy;
+}
+
+.arm {
+  stroke: var(--color-text-muted);
+  stroke-width: 1.2;
+  pointer-events: none;
+}
+
+.handle {
+  fill: var(--color-panel);
+  stroke: var(--color-text);
+  stroke-width: 1.8;
+  cursor: grab;
+  touch-action: none;
+}
+
+.handle:hover { fill: var(--color-text); }
+
+.key { cursor: grab; }
+.key:active,
+.handle:active { cursor: grabbing; }
+
+.reach {
+  fill: transparent;
+  outline: none;
+  touch-action: none;
+}
+
+.key rect {
+  fill: var(--color-panel);
+  stroke: currentColor;
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.key:hover rect,
+.key[data-selected] rect { fill: currentColor; }
+.key[data-selected] rect { stroke: var(--color-text); }
+
+.key text {
+  fill: var(--color-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  paint-order: stroke;
+  pointer-events: none;
+  stroke: var(--color-input);
+  stroke-width: 4px;
+}
+
+.scale {
+  position: sticky;
+  left: calc(var(--label-width) + 6px);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.scale span {
+  position: absolute;
+  color: var(--color-text-faint);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-110%);
+  white-space: nowrap;
+}
+
+.empty {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0 20px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  gap: 10px;
+  transform: translateY(-50%);
+}
+
+@media (pointer: coarse) {
+  .reach { r: 20px; }
+  .handle { r: 9px; }
+  .property,
+  .name,
+  .eye { min-height: 38px; }
+}
+
+@media (max-width: 700px) {
+  .name output { display: none; }
+}

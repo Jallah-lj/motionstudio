@@ -88,7 +88,7 @@ function LayerItemComponent({
       }}
     >
       <span className={styles.typeIcon} aria-hidden="true">
-        {TYPE_ICONS[layer.type]}
+        {layer.type === 'rectangle' && layer.adjustment ? <Icons.Adjustment /> : TYPE_ICONS[layer.type]}
       </span>
       {editing ? (
         <input

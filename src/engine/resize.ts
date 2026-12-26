@@ -65,7 +65,13 @@ function mapTracks(layer: Layer, map: Partial<Record<keyof KeyframeTracks, (valu
   return Object.fromEntries(
     Object.entries(layer.animation.tracks).map(([property, track]) => {
       const change = map[property as keyof KeyframeTracks]
-      return [property, change ? track?.map((key) => ({ ...key, value: change(key.value, key.frame) })) : track]
+      return [property, change
+          ? track?.map((key) => {
+              const value = change(key.value, key.frame)
+              const bent = (reach: number | undefined) => (reach === undefined ? undefined : change(key.value + reach, key.frame) - value)
+              return { ...key, value, ...(key.bendIn === undefined ? {} : { bendIn: bent(key.bendIn) }), ...(key.bendOut === undefined ? {} : { bendOut: bent(key.bendOut) }) }
+            })
+          : track]
     }),
   )
 }

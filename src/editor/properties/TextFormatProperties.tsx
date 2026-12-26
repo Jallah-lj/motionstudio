@@ -4,8 +4,12 @@ import { Icons } from '../../components/icons'
 import { ColorField } from '../../components/ui/ColorField'
 import { Section } from '../../components/ui/Section'
 import { createTextBox, createTextMotion, DEFAULT_LINE_HEIGHT, DEFAULT_TEXT_BOX, formatRange, lookAt, repeats, TEXT_MOTION_LABELS, wordAt } from '../../engine/text-format'
-import { TEXT_CASES, TEXT_UNITS } from '../../engine/types'
-import type { LayerPatch, TextBox, TextCase, TextLayer, TextLook, TextMotion, TextMotionKind } from '../../engine/types'
+import { KINETIC_STYLES, makeKinetic } from '../../engine/kinetic-text'
+import type { KineticStyle } from '../../engine/kinetic-text'
+import { layerOnCanvas } from '../../engine/layer-transitions'
+import { applyKinetic, measureWith } from '../../services/kinetic-text'
+import { TEXT_CASES, TEXT_ORDERS, TEXT_UNITS } from '../../engine/types'
+import type { LayerPatch, TextBox, TextCase, TextLayer, TextLook, TextMotion, TextMotionKind, TextOrder } from '../../engine/types'
 import { arrivalFrames } from '../../render/text-layout'
 import { layoutOf, richTextScene } from '../../render/rich-text'
 import { useEditorStore } from '../../stores/editor-store'
@@ -230,6 +234,13 @@ export function TextMotionProperties({ layer, onUpdate }: Props) {
           </Row>
           <SliderRow label={loops ? 'One round' : 'Time each'} unit="s" min={0.05} max={3} step={0.05} decimals={2} value={Math.round((motion.frames / fps) * 100) / 100} onChange={(seconds) => set({ frames: Math.max(1, Math.round(seconds * fps)) }, `motion-frames-${layer.id}`)} testId="text-motion-time" />
           <SliderRow label="Apart" unit="s" min={0} max={1} step={0.01} decimals={2} value={Math.round((motion.stagger / fps) * 100) / 100} onChange={(seconds) => set({ stagger: Math.round(seconds * fps * 10) / 10 }, `motion-stagger-${layer.id}`)} testId="text-motion-stagger" />
+          <Row label="Order">
+            <select className={panel.select} value={motion.order ?? 'forward'} aria-label="Order" onChange={(event) => set({ order: event.target.value === 'forward' ? undefined : (event.target.value as TextOrder) })} data-testid="text-motion-order">
+              {TEXT_ORDERS.map((order) => (
+                <option key={order} value={order}>{ORDER_NAMES[order]}</option>
+              ))}
+            </select>
+          </Row>
           {motion.kind === 'marker' && (
             <Row label="Colour">
               <ColorField label="Highlighter colour" value={motion.color} onCommit={(color) => set({ color }, `motion-color-${layer.id}`)} testId="text-motion-color" />
@@ -251,6 +262,80 @@ export function TextMotionProperties({ layer, onUpdate }: Props) {
       )}
     </Section>
   )
+}
+
+const ORDER_NAMES: Record<TextOrder, string> = { forward: 'First to last', backward: 'Last to first', middle: 'From the middle', random: 'Mixed up' }
+
+/** Turns the whole text into a sequence of large moving words. */
+export function KineticProperties({ layer }: { layer: TextLayer }) {
+  return (
+    <Section id="kinetic" title="Kinetic text">
+      <div className={styles.kinetic} role="group" aria-label="Kinetic text style">
+        {KINETIC_STYLES.map(({ id, label, hint }) => (
+          <button key={id} type="button" disabled={layer.text.trim() === '' || layer.locked} onClick={() => applyKinetic(layer, id)} title={hint} data-testid={`kinetic-${id}`}>
+            <KineticSample style={id} />
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className={styles.kineticNote}>Splits your text into moving parts, in time with the markers on the timeline. Undo brings it back.</p>
+    </Section>
+  )
+}
+
+const STAGE = { width: 160, height: 100, fps: 60 }
+
+/** A short example in the style itself, drawn by the same code as the canvas. Plays while pointed at. */
+function KineticSample({ style }: { style: KineticStyle }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const canvas = ref.current
+    const context = canvas?.getContext('2d')
+    const trigger = canvas?.closest('button')
+    if (!canvas || !context || !trigger) return
+    canvas.width = STAGE.width * 2
+    canvas.height = STAGE.height * 2
+    const source = { type: 'text', text: 'Make every word count!', fontFamily: 'Inter, "Segoe UI", system-ui, sans-serif', fontStyle: 'bold', fontSize: 20, fill: '#ffffff', strokeWidth: 0, shadow: null, opacity: 1, visible: true, captions: null } as unknown as TextLayer
+    const words = makeKinetic(source, { style, canvas: STAGE, from: 0, beats: [], measure: measureWith(source, true) })
+    const end = Math.max(...words.map((word) => word.outFrame ?? 0))
+    const draw = (frame: number) => {
+      context.setTransform(2, 0, 0, 2, 0, 0)
+      context.clearRect(0, 0, STAGE.width, STAGE.height)
+      for (const word of words) {
+        const shown = layerOnCanvas(word, frame, end)
+        if (!shown.visible) continue
+        context.save()
+        context.translate(shown.x, shown.y)
+        const scene = richTextScene(shown) as unknown as (target: { _context: CanvasRenderingContext2D }) => void
+        scene({ _context: context })
+        context.restore()
+      }
+    }
+    const rest = (words[Math.min(words.length, 4) - 1].outFrame ?? end) - (style === 'punch' ? 6 : 34)
+    draw(rest)
+    let running = 0
+    const stop = () => {
+      cancelAnimationFrame(running)
+      running = 0
+      draw(rest)
+    }
+    const play = () => {
+      if (running || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      const start = performance.now()
+      const step = (now: number) => {
+        draw((((now - start) / 1000) * STAGE.fps) % end)
+        running = requestAnimationFrame(step)
+      }
+      running = requestAnimationFrame(step)
+    }
+    const events = [['pointerenter', play], ['focus', play], ['pointerleave', stop], ['blur', stop]] as const
+    for (const [name, handler] of events) trigger.addEventListener(name, handler)
+    return () => {
+      cancelAnimationFrame(running)
+      for (const [name, handler] of events) trigger.removeEventListener(name, handler)
+    }
+  }, [style])
+  return <canvas ref={ref} aria-hidden="true" />
 }
 
 const SAMPLE = { width: 84, height: 40, fps: 60, frames: 100 }

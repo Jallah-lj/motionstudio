@@ -4,6 +4,7 @@ import { colorToNumber, mixColors, numberToColor } from '../utils/color'
 import { createId } from '../utils/id'
 import { captionState } from './layer-looks'
 import { ANIMATABLE_PROPERTIES, DEFAULT_BEZIER, LIMITS } from './types'
+import { isMaskProperty, maskFieldOf } from './masks'
 import type { AnimatableProperty, EasingName, Keyframe, Layer } from './types'
 
 /**
@@ -54,7 +55,18 @@ export function sampleTrack(
   const right = keys[high]
   const span = right.frame - left.frame
   if (span <= 0) return right.value
-  return mix(left.value, right.value, applyEasing(left.easing, (frame - left.frame) / span, left.bezier))
+  const t = applyEasing(left.easing, (frame - left.frame) / span, left.bezier)
+  if (left.bendOut === undefined && right.bendIn === undefined) return mix(left.value, right.value, t)
+  return alongCurve(left, right, t)
+}
+
+/** One coordinate of a curved path. A missing handle lies on the straight line, where it changes nothing. */
+function alongCurve(left: Keyframe, right: Keyframe, t: number): number {
+  const third = (right.value - left.value) / 3
+  const a = left.value + (left.bendOut ?? third)
+  const b = right.value + (right.bendIn ?? -third)
+  const s = 1 - t
+  return s * s * s * left.value + 3 * s * s * t * a + 3 * s * t * t * b + t * t * t * right.value
 }
 
 function mixNumbers(from: number, to: number, t: number): number {
@@ -63,7 +75,14 @@ function mixNumbers(from: number, to: number, t: number): number {
 
 /** A property's current value in keyframe form (colours become numbers). */
 export function keyframeValueOf(layer: Layer, property: AnimatableProperty): number {
+  if (isMaskProperty(property)) return layer.mask?.[maskFieldOf(property)] ?? 0
   return property === 'fill' ? colorToNumber(layer.fill) : layer[property]
+}
+
+/** The layer with one property set to a value in keyframe form. */
+export function withKeyframeValue<T extends Layer>(layer: T, property: AnimatableProperty, value: number): T {
+  if (isMaskProperty(property)) return layer.mask ? { ...layer, mask: { ...layer.mask, [maskFieldOf(property)]: value } } : layer
+  return { ...layer, [property]: property === 'fill' ? numberToColor(value) : value }
 }
 
 function isSorted(track: readonly Keyframe[]): boolean {
@@ -94,7 +113,9 @@ export function resolveLayerAtFrame<T extends Layer>(source: T, frame: number): 
       continue
     }
     const value = sampleTrack(track, frame)
-    if (value !== undefined) resolved[property] = value
+    if (value === undefined) continue
+    if (!isMaskProperty(property)) resolved[property] = value
+    else if (resolved.mask) resolved.mask = { ...resolved.mask, [maskFieldOf(property)]: value }
   }
   resolved.opacity = Math.min(1, Math.max(0, resolved.opacity))
   resolved.scale = Math.min(LIMITS.maxScale, Math.max(LIMITS.minScale, resolved.scale))

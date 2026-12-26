@@ -7,6 +7,7 @@ import { PHOTO_SLOT_ID } from '../../engine/picture-frames'
 import { OUTPUT_SIZES } from '../../engine/resize'
 import { AUDIO_ACCEPT_ATTRIBUTE, importAudioFile } from '../../services/audio-import'
 import { importEditItems, prepareMusic } from '../../services/auto-edit'
+import { chooseWell, describeLeftOut } from '../../services/picture-insight'
 import { MEDIA_ACCEPT_ATTRIBUTE } from '../../services/media-import'
 import { startNewProject } from '../../services/project-session'
 import { count } from '../../services/usage-counts'
@@ -27,7 +28,7 @@ const LENGTHS = [15, 30, 60]
 export function AutoEditDialog({ onClose }: { onClose: () => void }) {
   const notify = useEditorStore((state) => state.notify)
   const project = useProjectStore((state) => state.project)
-  const { items, style, sizeId, seconds, ownSong, title, ending, keepSound, made, change, addItems } = useAutoEditStore()
+  const { items, style, sizeId, seconds, ownSong, title, ending, keepSound, smart, made, change, addItems } = useAutoEditStore()
   const projectSounds = project.audioAssets.filter((asset) => asset.durationSeconds >= 5 && !isBuiltInSound(asset) && asset.id !== ownSong?.id)
   const chosenSong = useAutoEditStore((state) => state.song)
   // A song of another project may be gone by now.
@@ -80,10 +81,12 @@ export function AutoEditDialog({ onClose }: { onClose: () => void }) {
   }
 
   const make = async () => {
-    setBusy('Finding the beat and putting it together…')
+    setBusy(smart ? 'Looking at your pictures…' : 'Finding the beat and putting it together…')
     setError(null)
     try {
-      const chosen = items.map(({ item }) => item)
+      const all = items.map(({ item }) => item)
+      const { items: chosen, leftOut } = smart ? await chooseWell(all, (done) => setBusy(`Looking at your pictures… ${done} of ${all.length}`)) : { items: all, leftOut: [] }
+      setBusy('Finding the beat and putting it together…')
       const asset = song === 'none' ? null : song === 'own' ? ownSong : (projectSounds.find(({ id }) => id === song) ?? builtInSound(song))
       const music = asset && (await prepareMusic(asset, seconds ?? editSeconds(chosen, style)))
       const video = autoEdit({ items: chosen, style, width: size.width, height: size.height, seconds, music, title, ending, keepSound })
@@ -93,7 +96,7 @@ export function AutoEditDialog({ onClose }: { onClose: () => void }) {
       useEditorStore.getState().setWelcomeOpen(false)
       count('autoEdits')
       onClose()
-      notify('success', 'Your video is ready. Press Play to watch it, or try another style with the same pictures.')
+      notify('success', `Your video is ready. ${leftOut.length > 0 ? `Left out ${describeLeftOut(leftOut)}; turn off Smart choice to use everything. ` : ''}Press Play to watch it, or try another style with the same pictures.`)
     } catch (problem) {
       console.error('Auto edit failed', problem)
       setError(problem instanceof Error ? problem.message : 'The video could not be made.')
@@ -228,6 +231,13 @@ export function AutoEditDialog({ onClose }: { onClose: () => void }) {
         <label className={dialogStyles.stacked}>
           Closing words (optional)
           <input className={dialogStyles.input} value={ending} maxLength={80} placeholder="Congratulations!" onChange={(event) => change({ ending: event.target.value })} data-testid="auto-edit-ending" />
+        </label>
+        <label className={styles.smart}>
+          <input type="checkbox" checked={smart} onChange={(event) => change({ smart: event.target.checked })} data-testid="auto-edit-smart" />
+          <span>
+            <b>Smart choice</b>
+            <small>Uses the best part of each clip, keeps the subject in view, and skips blurred photos and near-copies</small>
+          </span>
         </label>
         {hasVideo && (
           <label className={styles.keep}>
