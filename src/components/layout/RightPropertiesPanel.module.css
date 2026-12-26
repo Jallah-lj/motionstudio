@@ -3,11 +3,16 @@
   display: grid;
   /* Long names are shortened instead of widening the panel. */
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: clamp(100px, var(--properties-share, 61.5%), max(100px, 100% - 140px)) minmax(0, 1fr);
+  /* Layers take the room they need, until the user divides the column themselves. */
+  grid-template-rows: minmax(100px, 1fr) fit-content(38.5%);
   height: 100%;
   min-height: 0;
   background: var(--color-panel);
   border-radius: var(--radius-lg);
+}
+
+.sidebar[data-divided] {
+  grid-template-rows: clamp(100px, var(--properties-share), max(100px, 100% - 140px)) minmax(0, 1fr);
 }
 
 .properties,
@@ -38,7 +43,7 @@
     right: 0;
     bottom: 0;
     z-index: 20;
-    width: clamp(280px, var(--inspector-width, 300px), 90vw);
+    width: clamp(280px, var(--inspector-width, 330px), 90vw);
     box-shadow: var(--shadow-float);
     transform: translateX(100%);
     /* Closed means out of reach for keyboards and screen readers too. */
@@ -73,7 +78,8 @@
     font-size: 15px;
     font-weight: 600;
   }
-  .sidebar {
+  .sidebar,
+  .sidebar[data-divided] {
     left: 0;
     /* Layers take the room they need and no more; the rest is for the controls. */
     grid-template-rows: auto minmax(100px, 1fr) fit-content(38%);

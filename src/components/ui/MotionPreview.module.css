@@ -37,3 +37,24 @@
   text-align: center;
   white-space: nowrap;
 }
+
+/* Two small landscapes, so that a transition has something to go between. */
+.before,
+.after {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 70% 48%, #fff1c9 0 9%, transparent 10%),
+    radial-gradient(ellipse at 25% 118%, #3a2412 0 48%, transparent 49%),
+    radial-gradient(ellipse at 85% 124%, #54351a 0 50%, transparent 51%),
+    linear-gradient(#c9762f, #f0c479);
+}
+
+.after {
+  background:
+    radial-gradient(circle at 28% 26%, #f4f1e6 0 7%, transparent 8%),
+    radial-gradient(ellipse at 70% 120%, #0d1613 0 50%, transparent 51%),
+    radial-gradient(ellipse at 15% 124%, #1b2b25 0 50%, transparent 51%),
+    linear-gradient(#1c3a3f, #7fa39a);
+  opacity: 0;
+}

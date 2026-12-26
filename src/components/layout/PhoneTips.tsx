@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { usePhoneLayout } from '../../hooks/usePhoneLayout'
 import { useEditorStore } from '../../stores/editor-store'
+import { selectLayers, useProjectStore } from '../../stores/project-store'
 import { InstallBanner } from './InstallDialog'
 import styles from './PhoneTips.module.css'
 
@@ -41,7 +42,11 @@ export function TopNotice() {
 }
 
 function PhoneTips({ onFinish }: { onFinish: () => void }) {
-  const [index, setIndex] = useState(0)
+  const [reached, setIndex] = useState(0)
+  // What has been done already needs no tip.
+  const hasMedia = useProjectStore((state) => selectLayers(state).some(({ type }) => type === 'image' || type === 'video'))
+  const hasText = useProjectStore((state) => selectLayers(state).some(({ type }) => type === 'text'))
+  const index = Math.max(reached, hasMedia ? (hasText ? 2 : 1) : 0)
   const { target, text } = TIPS[index]
   const last = index === TIPS.length - 1
   useEffect(() => {

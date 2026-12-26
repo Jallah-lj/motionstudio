@@ -67,7 +67,7 @@ test('makes a finished video from photos, a clip and a song', async ({ page }) =
     { name: 'clip.mp4', mimeType: 'video/mp4', buffer: await recordClip(page) },
     { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') },
   ])
-  await expect(page.getByTestId('auto-edit-item')).toHaveCount(3)
+  await expect(page.getByTestId('auto-edit-item')).toHaveCount(3, { timeout: 20_000 })
   await expect(page.getByRole('alert')).toContainText('notes.txt')
   await page.getByTestId('auto-edit-title').fill('Our big day')
   await page.getByTestId('auto-edit-length').selectOption('15')

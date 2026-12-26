@@ -19,7 +19,8 @@
     justify-content: center;
     gap: 3px;
     max-width: 92px;
-    min-width: 60px;
+    min-width: 52px;
+    padding: 0 2px;
     min-height: 46px;
     border-radius: var(--radius-sm);
     color: var(--color-text);
@@ -51,6 +52,15 @@
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-float);
     transform: translateX(-50%);
+  }
+  /* The timeline has this button here. */
+  .bar [data-testid='selection-transitions'] {
+    display: none;
+  }
+  /* The open panel covers the right-hand side. */
+  .bar[data-panel] {
+    left: 12px;
+    transform: none;
   }
 }
 

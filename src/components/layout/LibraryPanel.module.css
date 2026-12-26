@@ -183,6 +183,12 @@
   border-style: dashed;
 }
 
+.import svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
 .import span {
   text-align: left;
 }
@@ -249,5 +255,12 @@
 @media (min-width: 901px) and (max-width: 1100px) {
   .library {
     width: 308px;
+  }
+}
+
+/* Small windows and tablets: a little narrower, so that the canvas keeps its room. */
+@media (min-width: 701px) and (max-width: 1100px) {
+  .library {
+    width: 288px;
   }
 }

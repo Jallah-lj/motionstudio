@@ -16,6 +16,8 @@ interface MotionPreviewProps {
   themed?: boolean
   /** On a night sky, for light things such as snow. */
   dark?: boolean
+  /** Two pictures underneath, the second one from this frame on. */
+  changesAt?: number
   /** Grows to the width of what it is in. */
   fill?: boolean
 }
@@ -35,7 +37,7 @@ function styleAt(layer: Layer, frame: number, durationFrames: number): Keyframe 
  * Plays the engine's own keyframes in miniature while the pointer or focus is
  * on the surrounding button, so a preview always matches what the button adds.
  */
-export function MotionPreview({ layers, width, height, fps, durationFrames, stillFrame, themed, dark, fill }: MotionPreviewProps) {
+export function MotionPreview({ layers, width, height, fps, durationFrames, stillFrame, themed, dark, changesAt, fill }: MotionPreviewProps) {
   const stageRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
@@ -60,12 +62,16 @@ export function MotionPreview({ layers, width, height, fps, durationFrames, stil
     }
     const play = () => {
       if (running.length > 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-      running = [...stage.children].flatMap((element, index) => {
+      const after = stage.querySelector<HTMLElement>('[data-after]')
+      const timing = { duration: (durationFrames / fps) * 1000, iterations: Infinity }
+      const change = changesAt === undefined ? [] : [{ opacity: 0 }, { opacity: 0, offset: changesAt / durationFrames }, { opacity: 1, offset: changesAt / durationFrames }, { opacity: 1 }]
+      running = [...stage.querySelectorAll('[data-shape]')].flatMap((element, index) => {
         const layer = layers[index]
         if (!layer || typeof element.animate !== 'function') return []
         const frames = Array.from({ length: durationFrames }, (_, frame) => styleAt(layer, frame, durationFrames))
-        return [element.animate(frames, { duration: (durationFrames / fps) * 1000, iterations: Infinity })]
+        return [element.animate(frames, timing)]
       })
+      if (after && typeof after.animate === 'function') running.push(after.animate(change, timing))
     }
     trigger.addEventListener('pointerenter', play)
     trigger.addEventListener('focus', play)
@@ -78,14 +84,21 @@ export function MotionPreview({ layers, width, height, fps, durationFrames, stil
       trigger.removeEventListener('pointerleave', stop)
       trigger.removeEventListener('blur', stop)
     }
-  }, [layers, fps, durationFrames])
+  }, [layers, fps, durationFrames, changesAt])
 
   const stage = (
     <span ref={stageRef} className={styles.stage} data-dark={dark || undefined} style={{ width, height }} aria-hidden="true">
+      {changesAt !== undefined && (
+        <>
+          <span className={styles.before} />
+          <span className={styles.after} data-after />
+        </>
+      )}
       {layers.map((layer) => (
         <span
           key={layer.id}
           className={styles.shape}
+          data-shape
           data-themed={themed || undefined}
           data-text={layer.type === 'text' || undefined}
           style={{

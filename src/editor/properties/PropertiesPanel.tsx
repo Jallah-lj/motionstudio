@@ -26,6 +26,7 @@ import { photoSlots } from '../../engine/picture-frames'
 import { fillPhotoSlots, replacePhotos } from '../../services/replace-photos'
 import { BackgroundProperties } from './BackgroundProperties'
 import { BlendProperties } from './BlendProperties'
+import { SectionTabs } from './SectionTabs'
 import { TransitionProperties } from './TransitionProperties'
 import { CaptionList, CaptionStyleProperties, GradientProperties, PictureProperties, SpeedProperties } from './LookProperties'
 import styles from './PropertiesPanel.module.css'
@@ -46,7 +47,8 @@ export function PropertiesPanel() {
         <h2 className={styles.title}>Properties</h2>
         {selected.length === 1 && <span className={styles.badge}>{layerTypeLabel(selected[0].type)}</span>}
       </header>
-      <div className={styles.body}>
+      <SectionTabs layers={selected} />
+      <div className={styles.body} data-sections>
         {selected.length === 0 && (audioClip ? <AudioProperties key={audioClip.id} clip={audioClip} /> : <ProjectSettings />)}
         {selected.length === 1 && <LayerProperties key={selected[0].id} layer={selected[0]} />}
         {selected.length > 1 && <MultiSelection layers={selected} />}
@@ -84,6 +86,8 @@ function LayerProperties({ layer }: { layer: Layer }) {
 
   return (
     <>
+      {layer.type === 'text' && <TextProperties layer={layer} onUpdate={update} />}
+
       <Section id="transform" title="Transform">
         <Row label="Position">
           <NumberField label="X" value={shown.x} min={-max} max={max} onCommit={(x) => update({ x })} testId="prop-x" keyframe={keyframe('x')} />
@@ -211,10 +215,6 @@ function LayerProperties({ layer }: { layer: Layer }) {
       </Section>
 
       {layer.type === 'video' && <SpeedProperties layer={layer} onUpdate={update} />}
-      {(layer.type === 'video' || layer.type === 'image') && <BlendProperties layer={layer} onUpdate={update} />}
-      {(layer.type === 'video' || layer.type === 'image') && <BackgroundProperties key={layer.assetId} layer={layer} onUpdate={update} />}
-      {(layer.type === 'video' || layer.type === 'image') && <PictureProperties layer={layer} onUpdate={update} />}
-
       {layer.type === 'video' && video?.hasSound && (
         <Section id="sound" title="Sound">
           <Row label="Volume">
@@ -238,9 +238,10 @@ function LayerProperties({ layer }: { layer: Layer }) {
         </Section>
       )}
 
-      {layer.type === 'text' && <TextProperties layer={layer} onUpdate={update} />}
-
+      {(layer.type === 'video' || layer.type === 'image') && <PictureProperties layer={layer} onUpdate={update} />}
+      {(layer.type === 'video' || layer.type === 'image') && <BlendProperties layer={layer} onUpdate={update} />}
       <EffectProperties layer={layer} onUpdate={update} />
+      {(layer.type === 'video' || layer.type === 'image') && <BackgroundProperties key={layer.assetId} layer={layer} onUpdate={update} />}
 
       <TransitionProperties key={layer.id} layers={[layer]} />
 
@@ -279,7 +280,7 @@ function PresetPicker({ layers }: { layers: Layer[] }) {
   const applyPreset = useProjectStore((state) => state.applyPreset)
   const frame = useEditorStore((state) => state.currentFrame)
   return (
-    <Section id="animate" title="Animate from playhead">
+    <Section id="animate" title="More animation, from the playhead">
       {PRESET_GROUPS.map((group) => (
       <div key={group.id} className={styles.presetGroup}>
       <span className={styles.rowLabel}>{group.label}</span>
@@ -369,6 +370,10 @@ function TextProperties({ layer, onUpdate }: { layer: TextLayer; onUpdate: (patc
           rows={3}
           aria-label="Text content"
           data-testid="prop-text"
+          onKeyDown={(event) => {
+            // Out of the text, so that the editor's own keys work again.
+            if (event.key === 'Escape') event.currentTarget.blur()
+          }}
           onChange={(event) => onUpdate({ text: event.target.value }, `text-${layer.id}`)}
         />
       </Row>}
@@ -509,7 +514,7 @@ function ProjectSettings() {
           <p className={styles.note}>Then select any text to change its words.</p>
         </div>
       ) : (
-        <p className={styles.note}>Nothing selected. Pick a tool or select a layer.</p>
+        <p className={styles.note}>Nothing selected. These settings are for the whole video.</p>
       )}
       <Section id="canvas" title="Canvas">
         <Row label="Resolution">

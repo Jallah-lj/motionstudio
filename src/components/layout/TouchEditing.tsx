@@ -4,6 +4,7 @@ import type { TextLayer } from '../../engine/types'
 import { duplicateSelection } from '../../services/clipboard'
 import { deleteSelection } from '../../services/delete-selection'
 import { editSelectedText } from '../../services/edit-text'
+import { showSection } from '../../services/show-section'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectLayers, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
@@ -28,7 +29,7 @@ export function SelectionBar() {
   const text = useEditableText()
   if (previewing || (selectedIds.length === 0 && !audioId && keyframes === 0)) return null
   return (
-    <div className={styles.bar} role="toolbar" aria-label="Selection" data-testid="selection-bar">
+    <div className={styles.bar} role="toolbar" aria-label="Selection" data-panel={panelOpen || undefined} data-testid="selection-bar">
       <button type="button" onClick={() => useSelectionStore.getState().clearSelection()} data-testid="selection-done">
         <Icons.Check />
         Done
@@ -37,6 +38,12 @@ export function SelectionBar() {
         <button type="button" onClick={editSelectedText} data-testid="selection-edit-text">
           <Icons.Text />
           Edit text
+        </button>
+      )}
+      {selectedIds.length > 0 && (
+        <button type="button" onClick={() => showSection('transitions')} data-testid="selection-transitions">
+          <Icons.Transition />
+          Transitions
         </button>
       )}
       {!panelOpen && (

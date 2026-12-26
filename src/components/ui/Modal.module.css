@@ -97,6 +97,15 @@
   }
 }
 
+/* On narrow screens it lies over the black preview. */
+@media (max-width: 700px) {
+  .header[data-bare] .close {
+    background: rgb(20 18 14 / 0.72);
+    border-radius: 50%;
+    color: #fffdf8;
+  }
+}
+
 @media (max-width: 480px), (max-height: 480px) {
   .backdrop {
     padding: 10px;

@@ -1,6 +1,7 @@
 import { LayerPanel } from '../../editor/layers/LayerPanel'
 import { PropertiesPanel } from '../../editor/properties/PropertiesPanel'
 import { useEditorStore } from '../../stores/editor-store'
+import { usePanelStore } from '../../stores/panel-store'
 import { PanelResizer } from '../ui/PanelResizer'
 import styles from './RightPropertiesPanel.module.css'
 
@@ -8,8 +9,9 @@ import styles from './RightPropertiesPanel.module.css'
 export function RightPropertiesPanel() {
   const open = useEditorStore((state) => state.rightPanelOpen)
   const toggle = useEditorStore((state) => state.toggleRightPanel)
+  const divided = usePanelStore((state) => state.sizes.propertiesShare !== undefined)
   return (
-    <aside className={styles.sidebar} data-open={open || undefined} aria-label="Inspector">
+    <aside className={styles.sidebar} data-open={open || undefined} data-divided={divided || undefined} aria-label="Inspector">
       <header className={styles.sheetHeader}>
         <strong>Adjust</strong>
         <button type="button" onClick={toggle} data-testid="adjust-done">

@@ -77,7 +77,7 @@ export function LayerPanel() {
         </span>
       </header>
       {ordered.length === 0 ? (
-        <p className={styles.empty}>No layers yet. Choose the Rectangle, Circle or Text tool and click the canvas.</p>
+        <p className={styles.empty}>Nothing here yet. Add a photo, words or a shape, and it shows up in this list.</p>
       ) : (
         <ul className={styles.list} role="listbox" aria-label="Layer list" aria-multiselectable="true" data-testid="layer-list">
           {rows.map((row) => 'fold' in row ? (

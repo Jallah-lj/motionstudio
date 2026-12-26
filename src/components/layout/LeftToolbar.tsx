@@ -22,6 +22,7 @@ export function LeftToolbar() {
   const isPreviewing = useEditorStore((state) => state.isPreviewing)
   const setLibraryOpen = useEditorStore((state) => state.setLibraryOpen)
   const openLibrary = useEditorStore((state) => state.openLibrary)
+  const setProjectDialog = useEditorStore((state) => state.setProjectDialog)
   const libraryOpen = useEditorStore((state) => state.libraryOpen)
   const libraryTab = useEditorStore((state) => state.libraryTab)
   const imageInputRef = useRef<HTMLInputElement>(null)
@@ -63,6 +64,10 @@ export function LeftToolbar() {
       >
         <Icons.Image />
         <span>Photos</span>
+      </button>
+      <button type="button" className={styles.tool} disabled={isPreviewing} title="Auto edit: your photos and videos cut to a song" data-testid="tool-auto-edit" onClick={() => setProjectDialog('auto-edit')}>
+        <Icons.AutoEdit />
+        <span>Auto edit</span>
       </button>
       {SHORTCUTS.map(({ tab, name, title, icon: Glyph }) => {
         const active = libraryOpen && libraryTab === tab

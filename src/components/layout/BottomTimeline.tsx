@@ -17,6 +17,7 @@ import { BezierEditor } from '../ui/BezierEditor'
 import { IconButton } from '../ui/IconButton'
 import styles from './BottomTimeline.module.css'
 import { LayerBar } from './LayerBar'
+import { showSection } from '../../services/show-section'
 import { PlaybackSpeed } from './PlaybackSpeed'
 import { AudioRow } from './AudioRow'
 import { clampScale, labelStep, snapToMarkers } from './timeline-scale'
@@ -318,6 +319,11 @@ export function BottomTimeline() {
           {scene.markers.length > 0 && (
             <button type="button" className={`${styles.clearMarkers} ${styles.inMore}`} onClick={() => updateActiveScene({ markers: [] })} data-testid="clear-markers">
               Clear {scene.markers.length} marker{scene.markers.length === 1 ? '' : 's'}
+            </button>
+          )}
+          {selectedIds.length > 0 && (
+            <button type="button" className={`${styles.motion} ${styles.inMore}`} title="How the selection arrives and leaves" onClick={() => showSection('transitions')} data-testid="timeline-transitions">
+              <Icons.Transition /> Transitions
             </button>
           )}
           <div className={styles.readout} data-testid="current-frame">

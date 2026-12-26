@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { resolveLayerAtFrame } from '../../src/engine/animation'
-import { bakeTransitions, createLayerTransition, joinOf, layerOnCanvas, LAYER_TRANSITIONS, neighbourOf, sanitizeTransition, setLayerTransition, transitionLengths, transitionOn } from '../../src/engine/layer-transitions'
+import { bakeTransitions, closeBrokenJoins, createLayerTransition, joinOf, layerOnCanvas, LAYER_TRANSITIONS, neighbourOf, sanitizeTransition, setLayerTransition, transitionLengths, transitionOn } from '../../src/engine/layer-transitions'
 import { createLayer, createProject } from '../../src/engine/project-factory'
 import { parseProjectData } from '../../src/engine/project-serializer'
 import type { ImageLayer, Layer } from '../../src/engine/types'
@@ -107,5 +107,35 @@ describe('layer transitions', () => {
   it('repairs impossible values', () => {
     const wild = { ...createLayerTransition('scale', 'enter', stage), frames: Number.NaN, state: { x: Infinity, y: 0, scale: -3, rotation: 1e9, opacity: 7 } }
     expect(sanitizeTransition(wild)).toMatchObject({ frames: 1, state: { x: 0, scale: 0, rotation: 1080, opacity: 1 } })
+  })
+})
+
+describe('blended clips that are pulled apart', () => {
+  const pair = () => setLayerTransition([photo('one', 0, 0, 30), photo('two', 1, 30, 90)], 'two', 'enter', createLayerTransition('crossfade', 'enter', stage), stage)
+  const ends = (layers: Layer[]) => layers.map(({ id, inFrame, outFrame, enter, exit }) => [id, inFrame, outFrame, enter?.kind ?? null, exit?.kind ?? null])
+
+  it('gives the cut-away frames back when the second clip is deleted', () => {
+    const joined = pair()
+    expect(joined[0].outFrame).toBe(48)
+    expect(ends(closeBrokenJoins(joined, [joined[0]]))).toEqual([['one', 0, 30, null, null]])
+  })
+
+  it('does the same when it is moved away, and keeps a movement that works alone', () => {
+    const [one, two] = pair()
+    expect(ends(closeBrokenJoins([one, two], [one, { ...two, inFrame: 60, outFrame: 120 }]))).toEqual([['one', 0, 30, null, null], ['two', 60, 120, null, null]])
+    const slid = setLayerTransition([photo('one', 0, 0, 30), photo('two', 1, 30, 90)], 'two', 'enter', createLayerTransition('slideLeft', 'enter', stage, true), stage)
+    const [, after] = closeBrokenJoins(slid, [slid[0], { ...slid[1], inFrame: 60, outFrame: 120 }])
+    expect(after.enter).toMatchObject({ kind: 'slideLeft', overlap: 0 })
+  })
+
+  it('leaves joins alone that still hold: moved together, copied, or edited in other ways', () => {
+    const [one, two] = pair()
+    const together = [one, two].map((layer) => ({ ...layer, inFrame: layer.inFrame + 5, outFrame: layer.outFrame! + 5 }))
+    expect(closeBrokenJoins([one, two], together)).toBe(together)
+    const copy = { ...two, id: 'copy' }
+    const without = [one, two]
+    expect(closeBrokenJoins([one, two, copy], without)).toBe(without)
+    const trimmed = closeBrokenJoins([one, two], [{ ...one, outFrame: 20 }, two])
+    expect(ends(trimmed)).toEqual([['one', 0, 20, null, null], ['two', 30, 90, null, null]])
   })
 })

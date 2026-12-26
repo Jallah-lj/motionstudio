@@ -1,10 +1,7 @@
-import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { useSectionStore } from '../../stores/section-store'
 import { Icons } from '../icons'
 import styles from './Section.module.css'
-
-/** Which sections the user opened or closed, kept while they move between layers. */
-const remembered = new Map<string, boolean>()
 
 interface SectionProps {
   id: string
@@ -16,19 +13,16 @@ interface SectionProps {
 
 /** Titled block of the inspector that folds away. */
 export function Section({ id, title, defaultOpen = true, children }: SectionProps) {
-  const [chosen, setChosen] = useState(remembered.get(id))
-  const open = chosen ?? defaultOpen
+  const open = useSectionStore((state) => state.open[id]) ?? defaultOpen
+  const setOpen = useSectionStore((state) => state.setOpen)
   return (
-    <section className={styles.section}>
+    <section className={styles.section} data-section={id}>
       <h3>
         <button
           type="button"
           className={styles.toggle}
           aria-expanded={open}
-          onClick={() => {
-            remembered.set(id, !open)
-            setChosen(!open)
-          }}
+          onClick={() => setOpen(id, !open)}
           data-testid={`section-${id}`}
         >
           {title}

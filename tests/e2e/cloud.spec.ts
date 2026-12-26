@@ -89,5 +89,5 @@ test('verifies the email and deletes the account after confirming the password',
   await expect(page.getByTestId('sign-in')).toBeVisible()
   expect(cloud.accountExists).toBe(false)
   expect(cloud.documents.size).toBe(0)
-  await expect(page.getByTestId('layer-list').or(page.getByText('No layers yet'))).toBeVisible()
+  await expect(page.getByTestId('layer-list').or(page.getByText('Nothing here yet'))).toBeVisible()
 })

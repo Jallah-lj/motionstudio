@@ -6,7 +6,7 @@ import { groupLayers as groupLayersOp, ungroupLayers as ungroupLayersOp } from '
 import { applyPreset as applyPresetOp } from '../engine/presets'
 import type { PresetId } from '../engine/presets'
 import { replacePictures as replacePicturesOp } from '../engine/picture-frames'
-import { coversCanvas, setLayerTransition, transitionOn } from '../engine/layer-transitions'
+import { closeBrokenJoins, coversCanvas, setLayerTransition, transitionOn } from '../engine/layer-transitions'
 import type { TransitionSide } from '../engine/layer-transitions'
 import { shiftLayerInTime } from '../engine/video-operations'
 import { createEffect } from '../engine/effects'
@@ -263,7 +263,7 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
       (project) =>
         replaceScene(project, getActiveScene(project, activeSceneId).id, (scene) => {
           const layers = transform(scene.layers)
-          return layers === scene.layers ? scene : { ...scene, layers }
+          return layers === scene.layers ? scene : { ...scene, layers: closeBrokenJoins(scene.layers, layers) }
         }),
       options,
     )
@@ -288,7 +288,7 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
             if (next !== layer) changed = true
             return next
           })
-          return changed ? { ...scene, layers } : scene
+          return changed ? { ...scene, layers: closeBrokenJoins(scene.layers, layers) } : scene
         }),
       options,
     )
@@ -558,7 +558,7 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
         pruneAssets(
           replaceScene(project, getActiveScene(project, activeSceneId).id, (scene) => {
             const layers = removeLayersOp(scene.layers, ids)
-            return layers.length === scene.layers.length ? scene : { ...scene, layers }
+            return layers.length === scene.layers.length ? scene : { ...scene, layers: closeBrokenJoins(scene.layers, layers) }
           }),
         ),
       )

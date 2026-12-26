@@ -9,6 +9,7 @@ import { EFFECT_STAGE, effectPreviewLayers, PREVIEW_FPS, TRANSITION_STAGE, trans
 import { TRANSITIONS } from '../../engine/transitions'
 import type { Layer } from '../../engine/types'
 import { AUDIO_ACCEPT_ATTRIBUTE, importAndPlaceSound, placeSound } from '../../services/audio-import'
+import { showSection } from '../../services/show-section'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
@@ -153,7 +154,9 @@ function Library() {
         )}
         {tab === 'transitions' && (
           <>
-            <p className={styles.lead}>Covers the canvas at the playhead. Select layers and press S to split them at the same point.</p>
+            <OnSelection onOpen={handleAdded} />
+            <h3 className={styles.heading}>Across the whole screen</h3>
+            <p className={styles.lead}>One tap covers the picture at the playhead and opens it again. Good for hiding a cut.</p>
             <div className={`${styles.grid} ${styles.stages}`}>
               {TRANSITIONS.map((transition) => (
                 <button
@@ -163,7 +166,7 @@ function Library() {
                   onClick={() => add(() => useProjectStore.getState().addTransition(transition.id, useEditorStore.getState().currentFrame))}
                   data-testid={`transition-${transition.id}`}
                 >
-                  <MotionPreview layers={TRANSITION_PREVIEWS[transition.id]} {...TRANSITION_STAGE} fps={PREVIEW_FPS} stillFrame={transition.id === 'flashWhite' ? TRANSITION_STAGE.coveredFrame : TRANSITION_STAGE.coveredFrame - 5} themed fill />
+                  <MotionPreview layers={TRANSITION_PREVIEWS[transition.id]} {...TRANSITION_STAGE} fps={PREVIEW_FPS} stillFrame={TRANSITION_STAGE.coveredFrame - (transition.id === 'flashWhite' ? 2 : 5)} changesAt={TRANSITION_STAGE.coveredFrame} fill />
                   {transition.label}
                 </button>
               ))}
@@ -185,6 +188,29 @@ function Library() {
         )}
       </div>
     </aside>
+  )
+}
+
+/** The way to the transitions of a single photo, video or text, which live with its other properties. */
+function OnSelection({ onOpen }: { onOpen: () => void }) {
+  const selected = useSelectionStore((state) => state.selectedIds.length)
+  return (
+    <button
+      type="button"
+      className={styles.import}
+      disabled={selected === 0}
+      onClick={() => {
+        onOpen()
+        showSection('transitions')
+      }}
+      data-testid="library-layer-transitions"
+    >
+      <Icons.Transition />
+      <span>
+        For a photo, video or text
+        <small>{selected === 0 ? 'Select one first. Then choose how it arrives and leaves: slide, zoom, crossfade and more.' : 'Choose how it arrives and leaves: slide, zoom, crossfade and more.'}</small>
+      </span>
+    </button>
   )
 }
 

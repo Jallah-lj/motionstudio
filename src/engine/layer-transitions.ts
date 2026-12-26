@@ -323,6 +323,32 @@ export function setLayerTransition(current: readonly Layer[], id: string, side: 
   ])
 }
 
+/**
+ * Tidies up after an edit that pulled two blended clips apart: one was deleted,
+ * moved or trimmed. The earlier clip gives back the frames it only got for the
+ * transition, which the user had cut away, and what is left moves on its own.
+ */
+export function closeBrokenJoins(before: readonly Layer[], after: Layer[]): Layer[] {
+  if (before === after || !before.some((layer) => layer.enter?.overlap || layer.exit?.overlap)) return after
+  const now = new Map(after.map((layer) => [layer.id, layer]))
+  const changed = new Map<string, Layer>()
+  const current = (id: string) => changed.get(id) ?? now.get(id)
+  // A crossfade is nothing without its other clip.
+  const alone = (transition: LayerTransition | null) => (!transition || transition.overlap === 0 ? transition : transition.kind === 'crossfade' ? null : { ...transition, overlap: 0 })
+  for (const layer of before) {
+    const join = joinOf(before, layer, 'enter')
+    if (!join) continue
+    const early = current(join.early.id)
+    const late = current(join.late.id)
+    if (late && !joinOf(after, late, 'enter') && late.enter) changed.set(late.id, { ...late, enter: alone(late.enter) })
+    if (!early || early.outFrame === null || joinOf(after, early, 'exit')) continue
+    // Trimmed or cut by the user: that end is the one they want.
+    const untouched = early.outFrame - early.inFrame === join.early.outFrame! - join.early.inFrame
+    changed.set(early.id, { ...early, exit: alone(early.exit), outFrame: untouched ? Math.max(early.inFrame + 1, early.outFrame - join.transition.overlap) : early.outFrame })
+  }
+  return changed.size === 0 ? after : after.map((layer) => changed.get(layer.id) ?? layer)
+}
+
 /** The transition someone sees on this side of a layer, also when the neighbouring clip holds it. */
 export function transitionOn(layers: readonly Layer[], layer: Layer, side: TransitionSide): LayerTransition | null {
   const join = joinOf(layers, layer, side)

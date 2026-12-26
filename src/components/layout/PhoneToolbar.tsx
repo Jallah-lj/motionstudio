@@ -67,6 +67,15 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
   return (
     <ToolSheet title="More" onClose={onClose}>
       <Tool
+        name="Auto edit"
+        icon={<Icons.AutoEdit />}
+        onClick={() => {
+          onClose()
+          setProjectDialog('auto-edit')
+        }}
+        testId="more-auto-edit"
+      />
+      <Tool
         name="Full preview"
         icon={<Icons.Play />}
         onClick={() => {

@@ -21,6 +21,45 @@
   color: var(--color-text);
 }
 
+/* Straight to a part of the panel, however long it is. */
+.tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.tabs button {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.tabs button:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.tabs button[aria-current] {
+  background: var(--color-accent-soft-solid);
+  color: var(--color-accent-text);
+}
+
+@media (pointer: coarse) {
+  .tabs button {
+    height: 38px;
+    font-size: 13px;
+  }
+}
+
 .badge {
   padding: 2px 6px;
   border-radius: 4px;

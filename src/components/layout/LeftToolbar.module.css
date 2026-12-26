@@ -83,7 +83,7 @@
 }
 
 /* Very little room: the icons alone, their names in the tooltips. */
-@media (max-width: 1100px), (max-height: 560px) {
+@media (max-height: 560px) {
   .toolbar {
     padding: 6px;
   }
