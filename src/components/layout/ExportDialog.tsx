@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CODEC_LABELS, GIF_FPS_OPTIONS, outputFrameCount, QUALITIES, qualityScale, SCALE_OPTIONS } from '../../export/export-types'
 import type { Quality, VideoCodecName, VideoFormat } from '../../export/export-types'
+import { checkExport } from '../../engine/export-check'
+import { mediaBlob } from '../../media/media-library'
 import { projectToLottie } from '../../export/lottie-export'
 import { effectiveScale, ExportCancelledError, exportVideo, outputSize, probeVideoCodec, updateHint } from '../../export/video-export'
 import { count } from '../../services/usage-counts'
@@ -96,6 +98,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const seconds = scene.durationFrames / project.fps / speed
   const lottieWarnings = useMemo(() => (format === 'lottie' ? projectToLottie(project, sceneIndex).warnings : []), [format, project, sceneIndex])
 
+  const review = useMemo(() => checkExport(project, scene, (id) => format === 'lottie' || !!mediaBlob(id), format === 'mp4'), [project, scene, format])
   const credits = musicCredits({ ...project, scenes: [scene] })
 
   const start = async () => {
@@ -150,7 +153,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const hasPictures = original.scenes.some(({ layers }) => layers.some(({ type }) => type === 'image' || type === 'video'))
   const length = `${Number(seconds.toFixed(1))} second${seconds === 1 ? '' : 's'}`
   const title =
-    status.kind === 'running' ? `Making your ${FORMAT_NAMES[format]}` : status.kind === 'ready' ? 'Now save it.' : status.kind === 'error' ? 'That did not work.' : format === 'mp4' ? 'Your video is ready.' : `Save as a ${FORMAT_NAMES[format]}.`
+    status.kind === 'running' ? `Making your ${FORMAT_NAMES[format]}` : status.kind === 'ready' ? 'Now save it.' : status.kind === 'error' ? 'That did not work.' : format === 'mp4' ? 'Export your video' : `Save as a ${FORMAT_NAMES[format]}.`
 
   return (
     <Modal title="Export" onClose={onClose} testId="export-dialog" locked={running} size="stage" bare>
@@ -158,6 +161,13 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       <ExportPreview key={project.id} project={project} scene={scene} startFrame={startFrame} speed={speed} disabled={running} />
       <div className={look.settings}>
       <h2 className={look.title}>{title}</h2>
+      {!running && status.kind !== 'ready' && review.notes.length > 0 && (
+        <div className={review.blocked ? styles.error : styles.warning} role="status" data-testid="export-check">
+          <strong>{review.blocked ? 'Resolve before exporting' : 'Check before exporting'}</strong>
+          <ul>{review.notes.map((note) => <li key={note}>{note}</li>)}</ul>
+        </div>
+      )}
+      {format === 'mp4' && outWidth * outHeight >= 3840 * 2160 && <p className={styles.lead}>Large exports need more memory and time. Choose High for a smaller file.</p>}
 
       {format === 'mp4' && (
         <>
@@ -367,7 +377,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             Save to phone
           </button>
         ) : (
-          <button type="button" className={look.primary} onClick={() => void start()} disabled={codec === null} data-testid="export-start">
+          <button type="button" className={look.primary} onClick={() => void start()} disabled={review.blocked || (format === 'mp4' && !codec)} data-testid="export-start">
             Export {FORMAT_NAMES[format]}
           </button>
         )}

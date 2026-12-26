@@ -45,6 +45,7 @@ export function LayerBar({ layer, durationFrames, view }: { layer: Layer; durati
     },
   )
   const { start, end } = range(mode, delta)
+  const duration = ((end - start) / fps).toFixed(2) + 's'
   const lengths = transitionLengths({ ...layer, inFrame: start, outFrame: end }, durationFrames)
 
   return (
@@ -53,15 +54,20 @@ export function LayerBar({ layer, durationFrames, view }: { layer: Layer; durati
         className={styles.trackBar}
         style={{ left: start * scale, width: (end - start) * scale, backgroundImage: image && `url(${image.dataUrl})` }}
         data-media={video || image ? '' : undefined}
-        title={layer.locked ? undefined : 'Drag to move this layer in time'}
+        title={layer.name + ' · ' + duration + (layer.locked ? ' · Locked' : ' · Drag to move')}
         data-testid="layer-bar"
         data-in={start}
         data-out={end}
         {...(layer.locked ? {} : handlers('move'))}
       >
-        {!video && !image && <span className={styles.clipName}>{layer.name}</span>}
         {layer.type === 'video' && video && (
           <ClipThumbnails layer={mode === 'move' ? { ...layer, inFrame: layer.inFrame + start - range(null, 0).start, startFrame: layer.startFrame + start - range(null, 0).start } : { ...layer, inFrame: Math.min(layer.inFrame, start) }} asset={video} fps={fps} scale={scale} start={start} end={end} view={view} />
+        )}
+        {(end - start) * scale > 50 && (
+          <span className={styles.clipName}>
+            <span>{layer.name}</span>
+            {(end - start) * scale > 120 && <small>{duration}</small>}
+          </span>
         )}
         {(['enter', 'exit'] as const).map((side) => layer[side] && <span key={side} className={styles.transitionMark} data-side={side} style={{ width: lengths[side] * scale }} data-testid={`transition-mark-${side}`} />)}
       </div>

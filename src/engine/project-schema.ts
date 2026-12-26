@@ -229,6 +229,7 @@ export const projectSchema: z.ZodType<Project> = z
     scenes: z.array(sceneSchema).min(1).max(LIMITS.scenesPerProject),
     assets: z.array(imageAssetSchema).max(LIMITS.assetsPerProject),
     audioAssets: z.array(audioAssetSchema).max(LIMITS.audioAssetsPerProject),
+    mediaIds: z.array(id).max(LIMITS.assetsPerProject + LIMITS.videoAssetsPerProject + LIMITS.audioAssetsPerProject).optional(),
     videoAssets: z.array(videoAssetSchema).max(LIMITS.videoAssetsPerProject),
   })
   .superRefine((project, ctx) => {
@@ -238,6 +239,10 @@ export const projectSchema: z.ZodType<Project> = z
     if (audioIds.size !== project.audioAssets.length) ctx.addIssue({ code: 'custom', message: 'Duplicate audio asset id', path: ['audioAssets'] })
     const videoIds = new Set(project.videoAssets.map((asset) => asset.id))
     if (videoIds.size !== project.videoAssets.length) ctx.addIssue({ code: 'custom', message: 'Duplicate video asset id', path: ['videoAssets'] })
+    const kept = new Set(project.mediaIds)
+    if (kept.size !== (project.mediaIds?.length ?? 0) || [...kept].some((key) => !assetIds.has(key) && !audioIds.has(key) && !videoIds.has(key))) {
+      ctx.addIssue({ code: 'custom', message: 'Invalid project media references', path: ['mediaIds'] })
+    }
     project.scenes.forEach((scene, sceneIndex) => {
       const clipIds = new Set<string>()
       scene.audio.forEach((clip, clipIndex) => {

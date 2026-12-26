@@ -419,6 +419,8 @@ export interface Project {
   audioAssets: AudioAsset[]
   /** Videos referenced by video layers. */
   videoAssets: VideoAsset[]
+  /** Media explicitly kept in the project even without a timeline clip. */
+  mediaIds?: string[]
 }
 
 export interface ProjectSummary {

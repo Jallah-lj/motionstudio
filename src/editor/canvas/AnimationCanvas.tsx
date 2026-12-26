@@ -5,7 +5,8 @@ import type Konva from 'konva'
 import { Group, Layer as KonvaLayer, Line, Rect, Stage } from 'react-konva'
 import { resolveLayerAtFrame } from '../../engine/animation'
 import { withTransitions } from '../../engine/layer-transitions'
-import { pivotOffset } from '../../engine/geometry'
+import { isPhotoSlot } from '../../engine/picture-frames'
+import { layerBounds, pivotOffset } from '../../engine/geometry'
 import { expandToGroups } from '../../engine/group-operations'
 import { DEFAULT_SIZES, DEFAULT_TEXT_SIZE } from '../../engine/project-factory'
 import type { Layer, LayerPatch } from '../../engine/types'
@@ -17,7 +18,7 @@ import { selectWithGroup } from '../../services/grouping'
 import { boxAttrs } from '../../render/layer-shapes'
 import { editSelectedText } from '../../services/edit-text'
 import { importAndPlaceSound } from '../../services/audio-import'
-import { importAndPlaceMedia } from '../../services/media-import'
+import { addToProject } from '../../services/replace-photos'
 import { clamp, roundTo } from '../../utils/math'
 import { computeSnap } from '../../utils/snapping'
 import type { Box, SnapGuide } from '../../utils/snapping'
@@ -219,9 +220,14 @@ export function AnimationCanvas() {
       if (sound) void importAndPlaceSound(sound)
       const rect = event.currentTarget.getBoundingClientRect()
       const point = screenToLogical({ x: event.clientX - rect.left, y: event.clientY - rect.top }, origin, scale)
-      void importAndPlaceMedia(files.filter((file) => !file.type.startsWith('audio/')), point)
+      const target = resolvedLayers.findLast((layer) => {
+        if (!isPhotoSlot(layer) || layer.locked || !layer.visible) return false
+        const box = layerBounds(layer)
+        return point.x >= box.x && point.x <= box.x + box.width && point.y >= box.y && point.y <= box.y + box.height
+      })
+      void addToProject(files.filter((file) => !file.type.startsWith('audio/')), point, target?.id)
     },
-    [editing, origin, scale],
+    [editing, origin, scale, resolvedLayers],
   )
 
   const handleTransformEnd = useCallback(
@@ -399,6 +405,7 @@ export function AnimationCanvas() {
       className={styles.container}
       data-testid="canvas-container"
       data-tool={activeTool}
+      data-dock={fitMode && !phone && viewport.height >= 310 && viewport.width - project.width * scale >= 150 && viewport.width - project.width * scale < 510 ? 'side' : undefined}
       data-scale={scale.toFixed(4)}
       data-origin-x={origin.x.toFixed(2)}
       data-origin-y={origin.y.toFixed(2)}
@@ -458,6 +465,22 @@ export function AnimationCanvas() {
                 />
               ))}
             </Group>
+            {/* Dim the pasteboard while keeping objects outside the export visible and draggable. */}
+            {!isPreviewing && (
+              <Rect
+                x={-origin.x / scale} y={-origin.y / scale}
+                width={viewport.width / scale} height={viewport.height / scale}
+                fill="rgba(8,10,16,0.45)" listening={false}
+                sceneFunc={(ctx, shape) => {
+                  const x = origin.x / scale
+                  const y = origin.y / scale
+                  ctx.beginPath()
+                  ctx.rect(0, 0, viewport.width / scale, viewport.height / scale)
+                  ctx.rect(x, y + project.height, project.width, -project.height)
+                  ctx.fillShape(shape)
+                }}
+              />
+            )}
             {/* Canvas boundary */}
             <Rect
               width={project.width}
@@ -520,7 +543,7 @@ export function AnimationCanvas() {
           />
         </KonvaLayer>
       </Stage>
-      <ZoomControls scale={scale} />
+      <ZoomControls scale={scale} selection={selectedLayers} />
       {isPreviewing && <div className={styles.previewBadge}>Preview</div>}
       {phone && activeTool !== 'select' && <div className={styles.previewBadge}>Tap the picture where you want it</div>}
     </div>

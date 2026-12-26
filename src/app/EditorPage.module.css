@@ -207,3 +207,64 @@
 .notFound a {
   color: var(--color-accent-text);
 }
+
+.focusCanvas {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: var(--color-panel-raised);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.focusCanvas:hover, .focusCanvas[aria-pressed=true] {
+  color: var(--color-accent-text);
+}
+
+.shell[data-focus=canvas] .center {
+  grid-area: 1 / 1 / -1 / -1;
+}
+
+.shell[data-focus=canvas] > :is(.left, .top, .bottom, .library, .right, .selection),
+.shell[data-focus=timeline] .bottom > :last-child {
+  display: none;
+}
+
+.shell[data-focus=timeline] {
+  --timeline-row: min(62dvh, max(130px, 100dvh - 220px));
+}
+@media (max-width: 700px) {
+  .shell[data-focus=timeline] {
+    --timeline-row: min(58dvh, max(110px, 100dvh - 285px));
+  }
+}
+
+@media (min-width: 901px) and (max-height: 690px) {
+  .shell:not([data-focus]) {
+    --timeline-default: clamp(150px, 27dvh, 182px);
+  }
+}
+
+.focusCanvas span { display: none; }
+@media (max-width: 700px) {
+  .focusCanvas {
+    display: flex;
+    width: auto;
+    align-items: center;
+    gap: 5px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .focusCanvas span { display: inline; }
+}
+@media (min-width: 901px) {
+  .shell:has(.right > :not([data-open])) {
+    --inspector-column: 0px;
+  }
+  .right > :not([data-open]) { display: none; }
+}

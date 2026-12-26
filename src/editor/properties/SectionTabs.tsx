@@ -22,6 +22,7 @@ export function SectionTabs({ layers }: { layers: readonly Layer[] }) {
   const tabs = tabsFor(layers)
   const ref = useRef<HTMLElement>(null)
   const [current, setCurrent] = useState<string | null>(null)
+  const selectedId = layers.length === 1 ? layers[0].id : null
   const sections = tabs.map(({ section }) => section).join()
 
   useEffect(() => {
@@ -38,7 +39,7 @@ export function SectionTabs({ layers }: { layers: readonly Layer[] }) {
     update()
     body.addEventListener('scroll', update, { passive: true })
     return () => body.removeEventListener('scroll', update)
-  }, [sections])
+  }, [sections, selectedId])
 
   if (tabs.length === 0) return null
   return (

@@ -242,7 +242,7 @@
   --clip-ink: var(--track-effect-ink);
 }
 
-.rowContents[data-kind='media'] {
+.rowContents[data-kind='image'] {
   --clip: var(--track-media);
 }
 
@@ -382,7 +382,7 @@
   background: var(--color-text);
   border-radius: 2px;
   cursor: ew-resize;
-  opacity: 0;
+  opacity: 0.32;
   touch-action: none;
 }
 
@@ -656,4 +656,76 @@
   .header .inMore {
     display: none;
   }
+}
+
+.rowContents[data-kind='video'] { --clip: #529eea; }
+.timeline[data-expanded] .grid { grid-auto-rows: minmax(56px, auto); }
+.cornerCell {
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 0 5px 0 12px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+.cornerCell span { margin-right: auto; }
+.cornerCell button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+.cornerCell button:hover, .cornerCell button[aria-pressed=true] {
+  color: var(--color-accent-text);
+  background: var(--color-accent-soft-solid);
+}
+.rowContents[data-selected] .rowLabel {
+  background: var(--color-accent-soft-solid);
+}
+.trackBar[data-media] .clipName {
+  background: rgba(12,14,20,.78);
+  color: white;
+  border-radius: 4px;
+  height: 21px;
+  margin: 2px 8px;
+  padding: 0 6px;
+}
+.clipName {
+  gap: 8px;
+  max-width: calc(100% - 16px);
+  vertical-align: top;
+}
+.clipName > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.clipName small { font-variant-numeric: tabular-nums; }
+.trimHandle {
+  background: linear-gradient(var(--color-text), var(--color-text)) center / 2px 60% no-repeat;
+}
+.rowContents[data-selected] .trimHandle {
+  background-color: var(--color-panel);
+  opacity: 1;
+}
+@media (max-width: 720px) {
+  .cornerCell { padding: 0 2px; }
+  .cornerCell span { display: none; }
+}
+@media (min-width: 721px) and (max-height: 690px) {
+  .header { height: 46px; }
+  .play { width: 36px; height: 36px; }
+  .grid { grid-auto-rows: minmax(36px, auto); }
+}
+
+.cornerCell button span { display: none; }
+@media (max-width: 720px) {
+  .cornerCell button:not(:last-child) { display: none; }
+  .cornerCell button:last-child {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .cornerCell button span { display: inline; margin: 0; }
 }

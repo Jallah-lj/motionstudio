@@ -248,7 +248,8 @@
 }
 
 .panelToggle {
-  display: none;
+  display: inline-flex;
+  flex: none;
 }
 
 @media (max-width: 1100px) {
@@ -265,9 +266,6 @@
 }
 
 @media (max-width: 900px) {
-  .panelToggle {
-    display: inline-flex;
-  }
   .saveLabel {
     display: none;
   }

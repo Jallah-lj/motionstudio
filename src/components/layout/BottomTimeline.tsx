@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Maximize2, Minimize2, AudioLines, Layers3 } from 'lucide-react'
 import { flushSync } from 'react-dom'
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import { foldLayers } from '../../engine/layer-rows'
@@ -61,7 +62,7 @@ interface KeyDrag {
 const VIEW_STEP = 400
 
 /** Decides the colour of a clip. */
-const kindOf = ({ type }: Layer) => (type === 'text' ? 'text' : type === 'image' || type === 'video' ? 'media' : 'shape')
+const kindOf = ({ type }: Layer) => (type === 'text' ? 'text' : type === 'image' || type === 'video' ? type : 'shape')
 
 function labelWidth(scroller: HTMLElement): number {
   return scroller.querySelector<HTMLElement>('[data-corner]')?.offsetWidth ?? 0
@@ -72,7 +73,8 @@ function labelWidth(scroller: HTMLElement): number {
  * keyframes (expand a layer to see per-property tracks). Keyframes can be
  * selected (Shift/Ctrl to add), dragged in time, given an easing, or deleted.
  */
-export function BottomTimeline() {
+export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: boolean; onExpand: () => void }) {
+  const expandLabel = maximized ? 'Restore timeline' : 'Maximize timeline'
   const scene = useProjectStore(selectActiveScene)
   const fps = useProjectStore((state) => state.project.fps)
   const moveKeyframes = useProjectStore((state) => state.moveKeyframes)
@@ -205,6 +207,19 @@ export function BottomTimeline() {
     setTimelineScale(Math.min(8, Math.max(1, fit)))
   }, [sceneId, setTimelineScale])
 
+  // Follow selection from the canvas or inspector without moving the playhead.
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current
+    if (!scroller || selectedIds.length > 1) return
+    const label = scroller.querySelector<HTMLElement>('[data-selected] > :first-child')
+    if (!label) return
+    const bounds = scroller.getBoundingClientRect()
+    const row = label.getBoundingClientRect()
+    const top = bounds.top + 30
+    if (row.top < top) scroller.scrollTop += row.top - top
+    else if (row.bottom > bounds.bottom) scroller.scrollTop += row.bottom - bounds.bottom
+  }, [selectedIds, selectedAudioId])
+
   // Turn the page when playback runs out of view.
   useEffect(() => {
     const scroller = scrollerRef.current
@@ -297,7 +312,7 @@ export function BottomTimeline() {
     })
 
   return (
-    <section className={styles.timeline} aria-label="Timeline">
+    <section className={styles.timeline} data-expanded={maximized || undefined} aria-label="Timeline">
       <header className={styles.header} data-keys={selectedKeyframes.length > 0 || undefined}>
         <div className={styles.transport}>
           <IconButton
@@ -408,7 +423,23 @@ export function BottomTimeline() {
         <div ref={scrollerRef} className={styles.scroller} onScroll={measure}>
           <div className={styles.grid} style={{ width: `calc(var(--label-width) + ${trackWidth}px)`, '--tick': `${step * scale}px`, '--tick-small': `${step === 1 ? scale : (step * scale) / (step % 10 === 0 ? 10 : step < 10 ? step : 5)}px` } as CSSProperties}>
             {/* Ruler row */}
-            <div className={styles.cornerCell} data-corner="">Layers</div>
+            <div className={styles.cornerCell} data-corner="">
+              <span>Tracks</span>
+              {scene.audio.length > 0 && (
+                <>
+                  <button type="button" title="Jump to layers" aria-label="Jump to layers" onClick={() => scrollerRef.current?.scrollTo({ top: 0 })}><Layers3 size={14} /></button>
+                  <button type="button" title="Jump to audio" aria-label="Jump to audio" onClick={() => {
+                    const panel = scrollerRef.current
+                    const audio = panel?.querySelector<HTMLElement>('[data-kind=audio] > :first-child')
+                    if (panel && audio) panel.scrollTop += audio.getBoundingClientRect().top - panel.getBoundingClientRect().top - 30
+                  }}><AudioLines size={15} /></button>
+                </>
+              )}
+              <button type="button" aria-pressed={maximized} title={expandLabel} aria-label={expandLabel} onClick={onExpand} data-testid="focus-timeline">
+                {maximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                <span>{maximized ? 'Back' : 'Tracks'}</span>
+              </button>
+            </div>
             <div
               className={styles.ruler}
               style={{ width: trackWidth }}
@@ -500,6 +531,7 @@ export function BottomTimeline() {
                         type="button"
                         className={styles.rowName}
                         onClick={(event) => select(layer.id, { additive: event.shiftKey || event.ctrlKey || event.metaKey })}
+                        title={layer.name}
                         data-testid="timeline-row"
                       >
                         {layer.name}

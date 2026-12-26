@@ -1,5 +1,7 @@
 import { photoSlots } from '../engine/picture-frames'
 import type { ImageAsset } from '../engine/types'
+import type { Point } from '../utils/viewport'
+import { useSelectionStore } from '../stores/selection-store'
 import { useEditorStore } from '../stores/editor-store'
 import { selectLayers, useProjectStore } from '../stores/project-store'
 import { importImageFile } from './image-import'
@@ -25,14 +27,20 @@ export async function replacePhotos(layerIds: readonly string[], files: readonly
 }
 
 /** Photos go where the template waits for them; videos and photos left over are placed on the canvas. */
-export async function addToProject(files: readonly File[]): Promise<void> {
-  const free = photoSlots(selectLayers(useProjectStore.getState())).length
-  const photos = files.filter((file) => file.type.startsWith('image/')).slice(0, free)
-  if (photos.length > 0) await fillPhotoSlots(photos)
-  await importAndPlaceMedia(files.filter((file) => !photos.includes(file)))
+export async function addToProject(files: readonly File[], center?: Point, targetId?: string): Promise<void> {
+  const slots = availableSlots(targetId)
+  const photos = files.filter((file) => file.type.startsWith('image/')).slice(0, slots.length)
+  if (photos.length > 0) await replacePhotos(slots.map(({ id }) => id), photos)
+  await importAndPlaceMedia(files.filter((file) => !photos.includes(file)), center)
+}
+
+export function availableSlots(targetId?: string) {
+  const selected = targetId ?? useSelectionStore.getState().selectedIds[0]
+  const slots = photoSlots(selectLayers(useProjectStore.getState())).filter((layer) => !layer.locked && layer.visible)
+  return slots.sort((a, b) => Number(b.id === selected) - Number(a.id === selected))
 }
 
 export async function fillPhotoSlots(files: readonly File[]): Promise<void> {
-  const slots = photoSlots(selectLayers(useProjectStore.getState()))
+  const slots = availableSlots()
   await replacePhotos(slots.map(({ id }) => id), files)
 }

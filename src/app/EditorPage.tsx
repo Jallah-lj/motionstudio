@@ -1,4 +1,5 @@
-import { useRef } from 'react'
+import { Maximize2, Minimize2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { AutoEditAgain } from '../components/layout/AutoEditAgain'
 import { AutoEditDialog } from '../components/layout/AutoEditDialog'
 import { ReportDialog } from '../components/layout/ReportDialog'
@@ -33,9 +34,21 @@ export function EditorPage() {
   useSelectionPruning()
   const shellRef = useRef<HTMLDivElement>(null)
   usePanelSizes(shellRef)
+  const [focus, setFocus] = useState<'canvas' | 'timeline' | null>(null)
+  useEffect(() => {
+    if (!focus) return
+    const exit = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || useEditorStore.getState().isPreviewing || document.querySelector('[role=dialog]') || (event.target instanceof HTMLElement && event.target.matches('input,textarea,select'))) return
+      event.stopPropagation()
+      setFocus(null)
+    }
+    window.addEventListener('keydown', exit, true)
+    return () => window.removeEventListener('keydown', exit, true)
+  }, [focus])
+  const canvasLabel = focus === 'canvas' ? 'Restore workspace' : 'Maximize canvas'
 
   return (
-    <div ref={shellRef} className={styles.shell} data-testid="editor">
+    <div ref={shellRef} className={styles.shell} data-focus={focus ?? undefined} data-testid="editor">
       <div className={styles.top}>
         <TopBar />
         <TopNotice />
@@ -48,13 +61,17 @@ export function EditorPage() {
       </div>
       <main className={styles.center} aria-label="Canvas">
         <AnimationCanvas />
+        <button type="button" className={styles.focusCanvas} title={canvasLabel} aria-label={canvasLabel} aria-pressed={focus === 'canvas'} data-testid="focus-canvas" onClick={() => setFocus(focus === 'canvas' ? null : 'canvas')}>
+          {focus === 'canvas' ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          <span>{focus === 'canvas' ? 'Back' : 'Focus'}</span>
+        </button>
         <AutoEditAgain />
       </main>
       <div className={styles.right}>
         <RightPropertiesPanel />
       </div>
       <div className={styles.bottom}>
-        <BottomTimeline />
+        <BottomTimeline expanded={focus === 'timeline'} onExpand={() => setFocus(focus === 'timeline' ? null : 'timeline')} />
         <PanelResizer size="timelineHeight" edge="top" label="Resize the timeline" />
       </div>
       <div className={styles.selection}>

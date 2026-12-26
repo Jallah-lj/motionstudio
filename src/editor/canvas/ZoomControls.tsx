@@ -1,10 +1,14 @@
+import { ScanSearch } from 'lucide-react'
+import { layerBounds } from '../../engine/geometry'
+import type { Layer } from '../../engine/types'
+import { computeFitScale } from '../../utils/viewport'
 import { Icons } from '../../components/icons'
 import { useCanvasStore } from '../../stores/canvas-store'
 import { selectCanRedo, selectCanUndo, useProjectStore } from '../../stores/project-store'
 import styles from './AnimationCanvas.module.css'
 import { ZOOM_STEP } from './zoom-step'
 
-export function ZoomControls({ scale }: { scale: number }) {
+export function ZoomControls({ scale, selection }: { scale: number; selection: Layer[] }) {
   const width = useProjectStore((state) => state.project.width)
   const height = useProjectStore((state) => state.project.height)
   const fitMode = useCanvasStore((state) => state.fitMode)
@@ -16,6 +20,15 @@ export function ZoomControls({ scale }: { scale: number }) {
   const onionSkin = useCanvasStore((state) => state.onionSkin)
   const toggleOnionSkin = useCanvasStore((state) => state.toggleOnionSkin)
   const canvas = { width, height }
+  const focusSelection = () => {
+    const boxes = selection.map(layerBounds)
+    const left = Math.min(...boxes.map((box) => box.x))
+    const top = Math.min(...boxes.map((box) => box.y))
+    const right = Math.max(...boxes.map((box) => box.x + box.width))
+    const bottom = Math.max(...boxes.map((box) => box.y + box.height))
+    const zoom = computeFitScale(useCanvasStore.getState().viewport, { width: right - left, height: bottom - top })
+    useCanvasStore.setState({ fitMode: false, zoom, pan: { x: (width - left - right) * zoom / 2, y: (height - top - bottom) * zoom / 2 } })
+  }
 
   return (
     <>
@@ -45,6 +58,11 @@ export function ZoomControls({ scale }: { scale: number }) {
       >
         <Icons.Onion />
       </button>
+      {selection.length > 0 && (
+        <button type="button" className={styles.zoomButton} onClick={focusSelection} aria-label="Zoom to selection" title="Zoom to selection" data-testid="zoom-selection">
+          <ScanSearch size={16} /><span className={styles.phoneName}>Zoom</span>
+        </button>
+      )}
       <span className={styles.zoomDivider} />
       <button type="button" className={`${styles.zoomButton} ${styles.inMore}`} onClick={() => zoomBy(1 / ZOOM_STEP, canvas)} aria-label="Zoom out" title="Zoom out (Ctrl + -)">
         <Icons.Minus />

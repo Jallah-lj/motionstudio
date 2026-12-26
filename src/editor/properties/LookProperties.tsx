@@ -132,6 +132,23 @@ export function PictureProperties({ layer, onUpdate }: { layer: ImageLayer | Vid
         </button>
       </Section>
       <Section id="crop" title="Crop" defaultOpen={layer.crop !== null}>
+        {!layer.locked && (
+          <div className={styles.chips} role="group" aria-label="Size to canvas">
+            {(['Fit', 'Fill'] as const).map((mode) => (
+              <button type="button" key={mode} data-testid={'canvas-' + mode.toLowerCase()} onClick={() => {
+                const source = (layer.type === 'image' ? project.assets : project.videoAssets).find(({ id }) => id === layer.assetId)
+                if (!source) return
+                const ratio = (mode === 'Fit' ? Math.min : Math.max)(project.width / source.width, project.height / source.height)
+                const width = source.width * ratio
+                const height = source.height * ratio
+                onUpdate({
+                  width, height, scale: 1, rotation: 0, x: (project.width - width) / 2, y: (project.height - height) / 2,
+                  crop: mode === 'Fit' ? null : cropToAspect(width, height, project.width / project.height),
+                })
+              }}>{mode} to canvas</button>
+            ))}
+          </div>
+        )}
         <div className={styles.chips} role="group" aria-label="Crop shape">
           {SHAPES.map(({ label, aspect, radius }) => (
             <button key={label} type="button" onClick={() => onUpdate({ crop: aspect === null ? null : cropToAspect(layer.width, layer.height, aspect, radius) })} data-testid={`crop-${label}`}>

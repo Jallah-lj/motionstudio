@@ -16,6 +16,8 @@ import { useSelectionStore } from '../../stores/selection-store'
 import { Icons } from '../icons'
 import { IconButton } from '../ui/IconButton'
 import { MotionPreview } from '../ui/MotionPreview'
+import { PHOTO_SLOT_ID } from '../../engine/picture-frames'
+import { ProjectMedia } from './ProjectMedia'
 import { MusicSearch } from './MusicSearch'
 import { AutoCaptions } from './AutoCaptions'
 import { BrandPanel } from './BrandPanel'
@@ -49,6 +51,8 @@ function Library() {
   const setOpen = useEditorStore((state) => state.setLibraryOpen)
   const notify = useEditorStore((state) => state.notify)
   const tab = useEditorStore((state) => state.libraryTab)
+  const assets = useProjectStore((state) => state.project.assets)
+  const pictures = assets.filter(({ id }) => id !== PHOTO_SLOT_ID).slice(0, 2).map(({ dataUrl }) => dataUrl)
   const setTab = useEditorStore((state) => state.openLibrary)
   const close = () => setOpen(false)
   /** On small screens the panel covers the canvas, so it steps aside to show the result. */
@@ -89,6 +93,7 @@ function Library() {
     >
       <header className={styles.header}>
         <h2>Library</h2>
+        <button type="button" className={styles.projectMedia} aria-pressed={tab === 'media'} onClick={() => setTab('media')} data-testid="library-tab-media">Project media</button>
         <IconButton label="Close library" icon={<Icons.Close />} onClick={close} data-testid="library-close" />
       </header>
       <div className={styles.tabs} role="tablist" aria-label="Library sections">
@@ -100,6 +105,7 @@ function Library() {
         ))}
       </div>
       <div key={tab} role="tabpanel" className={styles.panel}>
+        {tab === 'media' && <ProjectMedia onAdded={handleAdded} />}
         {tab === 'music' && (
           <>
             <MusicSearch onAdded={handleAdded} />
@@ -156,7 +162,7 @@ function Library() {
           <>
             <OnSelection onOpen={handleAdded} />
             <h3 className={styles.heading}>Across the whole screen</h3>
-            <p className={styles.lead}>One tap covers the picture at the playhead and opens it again. Good for hiding a cut.</p>
+            <p className={styles.lead}>Applies at the playhead.</p>
             <div className={`${styles.grid} ${styles.stages}`}>
               {TRANSITIONS.map((transition) => (
                 <button
@@ -166,7 +172,7 @@ function Library() {
                   onClick={() => add(() => useProjectStore.getState().addTransition(transition.id, useEditorStore.getState().currentFrame))}
                   data-testid={`transition-${transition.id}`}
                 >
-                  <MotionPreview layers={TRANSITION_PREVIEWS[transition.id]} {...TRANSITION_STAGE} fps={PREVIEW_FPS} stillFrame={TRANSITION_STAGE.coveredFrame - (transition.id === 'flashWhite' ? 2 : 5)} changesAt={TRANSITION_STAGE.coveredFrame} fill />
+                  <MotionPreview layers={TRANSITION_PREVIEWS[transition.id]} {...TRANSITION_STAGE} fps={PREVIEW_FPS} stillFrame={TRANSITION_STAGE.coveredFrame - (transition.id === 'flashWhite' ? 2 : 5)} changesAt={TRANSITION_STAGE.coveredFrame} pictures={pictures} fill />
                   {transition.label}
                 </button>
               ))}
@@ -207,8 +213,8 @@ function OnSelection({ onOpen }: { onOpen: () => void }) {
     >
       <Icons.Transition />
       <span>
-        For a photo, video or text
-        <small>{selected === 0 ? 'Select one first. Then choose how it arrives and leaves: slide, zoom, crossfade and more.' : 'Choose how it arrives and leaves: slide, zoom, crossfade and more.'}</small>
+        Layer transitions
+        <small>{selected === 0 ? 'Select a photo, video or text first.' : 'Edit entrances and exits.'}</small>
       </span>
     </button>
   )

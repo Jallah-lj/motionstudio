@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { TOOLS } from '../../editor/tools'
 import { usePhoneLayout } from '../../hooks/usePhoneLayout'
-import { importAndPlaceMedia, MEDIA_ACCEPT_ATTRIBUTE } from '../../services/media-import'
+import { MEDIA_ACCEPT_ATTRIBUTE } from '../../services/media-import'
 import { addToProject } from '../../services/replace-photos'
 import { useEditorStore } from '../../stores/editor-store'
 import { Icons } from '../icons'
@@ -114,7 +114,7 @@ export function LeftToolbar() {
         onChange={(event) => {
           const files = [...(event.target.files ?? [])]
           event.target.value = ''
-          void (phone ? addToProject(files) : importAndPlaceMedia(files))
+          void addToProject(files)
         }}
       />
     </>

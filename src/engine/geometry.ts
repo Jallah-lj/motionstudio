@@ -1,3 +1,4 @@
+import { cropBox } from './layer-looks'
 import { resolveLayerAtFrame } from './animation'
 import type { Layer, Pivot } from './types'
 
@@ -27,4 +28,25 @@ export function withPivot<T extends Layer>(layer: T, pivot: Pivot, frame: number
   if (tracks.x) tracks.x = tracks.x.map((key) => ({ ...key, value: key.value + dx }))
   if (tracks.y) tracks.y = tracks.y.map((key) => ({ ...key, value: key.value + dy }))
   return { ...layer, pivot, x: layer.x + dx, y: layer.y + dy, animation: { tracks } }
+}
+
+/** Visible crop, with the same pivot, scale and rotation as the canvas. */
+export function layerBounds(layer: Layer) {
+  const box = cropBox(layer.crop, layer.width, layer.height)
+  const pivot = pivotOffset(layer)
+  const angle = layer.rotation * Math.PI / 180
+  const cos = Math.cos(angle) * layer.scale
+  const sin = Math.sin(angle) * layer.scale
+  const dx = box.x + box.width / 2 - pivot.x
+  const dy = box.y + box.height / 2 - pivot.y
+  const cx = layer.x + pivot.x + dx * cos - dy * sin
+  const cy = layer.y + pivot.y + dx * sin + dy * cos
+  const width = Math.abs(box.width * cos) + Math.abs(box.height * sin)
+  const height = Math.abs(box.width * sin) + Math.abs(box.height * cos)
+  return { x: cx - width / 2, y: cy - height / 2, width, height, cx, cy }
+}
+
+export function outsideCanvas(layer: Layer, canvas: { width: number; height: number }) {
+  const { x, y, width, height } = layerBounds(layer)
+  return x >= canvas.width || y >= canvas.height || x + width <= 0 || y + height <= 0
 }

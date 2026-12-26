@@ -130,3 +130,16 @@
     display: inline;
   }
 }
+
+.container[data-dock=side] .zoomControls:not(.history) {
+  flex-direction: column;
+  bottom: 8px;
+}
+.container[data-dock=side] .zoomDivider {
+  width: 22px;
+  height: 1px;
+  margin: 2px 0;
+}
+@media (max-width: 360px) {
+  .zoomButton { padding: 0 6px; gap: 3px; }
+}

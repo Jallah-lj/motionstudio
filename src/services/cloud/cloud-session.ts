@@ -1,6 +1,7 @@
 import { getPublicOrigin } from '../desktop'
 import { useAuthStore } from '../../stores/auth-store'
 import { useEditorStore } from '../../stores/editor-store'
+import { mediaForShare } from '../../engine/project-media'
 import { useProjectStore } from '../../stores/project-store'
 import { SyncedProjectRepository } from '../persistence/synced-repository'
 import type { SyncBaseStore } from '../persistence/sync-base-store'
@@ -244,7 +245,7 @@ export async function publishCurrentShare(existingShareId?: string): Promise<Sha
   if (typeof target === 'string') return { ok: false, error: target }
   const { project } = useProjectStore.getState()
   return attempt(async () => {
-    const serialized = await serializePortable(project, MAX_CLOUD_LENGTH)
+    const serialized = await serializePortable(mediaForShare(project), MAX_CLOUD_LENGTH)
     if (serialized === null) throw new CloudError('This project is too large to share (9 MB limit). Export an MP4 instead.', 'too-large')
     if (existingShareId) {
       await target.backend.updateShare(target.uid, existingShareId, project.id, project.name, serialized)

@@ -23,6 +23,8 @@ import { selectActiveScene, selectLayers, useProjectStore } from '../../stores/p
 import { useSelectionStore } from '../../stores/selection-store'
 import { PhotoButton } from '../../components/ui/PhotoButton'
 import { photoSlots } from '../../engine/picture-frames'
+import { layerBounds, outsideCanvas } from '../../engine/geometry'
+import { showSection } from '../../services/show-section'
 import { fillPhotoSlots, replacePhotos } from '../../services/replace-photos'
 import { BackgroundProperties } from './BackgroundProperties'
 import { BlendProperties } from './BlendProperties'
@@ -48,7 +50,7 @@ export function PropertiesPanel() {
         {selected.length === 1 && <span className={styles.badge}>{layerTypeLabel(selected[0].type)}</span>}
       </header>
       <SectionTabs layers={selected} />
-      <div className={styles.body} data-sections>
+      <div key={selected.length === 1 ? selected[0].id : selectedAudioId ?? 'project'} className={styles.body} data-sections>
         {selected.length === 0 && (audioClip ? <AudioProperties key={audioClip.id} clip={audioClip} /> : <ProjectSettings />)}
         {selected.length === 1 && <LayerProperties key={selected[0].id} layer={selected[0]} />}
         {selected.length > 1 && <MultiSelection layers={selected} />}
@@ -72,7 +74,8 @@ function LayerProperties({ layer }: { layer: Layer }) {
   const removeLayers = useProjectStore((state) => state.removeLayers)
   const setPivot = useProjectStore((state) => state.setPivot)
   const frame = useEditorStore((state) => state.currentFrame)
-  const assets = useProjectStore((state) => state.project.assets)
+  const project = useProjectStore((state) => state.project)
+  const assets = project.assets
   // Fields show the layer as it appears at the playhead.
   const shown = resolveLayerAtFrame(layer, frame)
   const update = (patch: LayerPatch, coalesceKey?: string) => editLayers(new Map([[layer.id, patch]]), frame, { coalesceKey })
@@ -88,6 +91,24 @@ function LayerProperties({ layer }: { layer: Layer }) {
     <>
       {layer.type === 'text' && <TextProperties layer={layer} onUpdate={update} />}
 
+      {!layer.locked && (
+        <div className={styles.quickActions}>
+          {layer.type === 'image' && (
+            <PhotoButton className={styles.actionButton} onFiles={(files) => replacePhotos([layer.id], files)} testId="replace-photo">
+              Replace photo
+            </PhotoButton>
+          )}
+          {(layer.type === 'image' || layer.type === 'video') && (
+            <button type="button" className={styles.actionButton} onClick={() => showSection('crop')}>Crop &amp; size</button>
+          )}
+          {outsideCanvas(shown, project) && (
+            <button type="button" className={styles.actionButton} data-testid="center-layer" onClick={() => {
+              const box = layerBounds(shown)
+              update({ x: shown.x + project.width / 2 - box.cx, y: shown.y + project.height / 2 - box.cy })
+            }}>Move into canvas</button>
+          )}
+        </div>
+      )}
       <Section id="transform" title="Transform">
         <Row label="Position">
           <NumberField label="X" value={shown.x} min={-max} max={max} onCommit={(x) => update({ x })} testId="prop-x" keyframe={keyframe('x')} />
@@ -196,9 +217,7 @@ function LayerProperties({ layer }: { layer: Layer }) {
             <span className={styles.hint} data-testid="prop-image-info">
               {asset ? `${asset.width} × ${asset.height} px` : 'Missing image'}
             </span>
-            <PhotoButton className={styles.actionButton} onFiles={(files) => replacePhotos([layer.id], files)} testId="replace-photo">
-              Replace
-            </PhotoButton>
+
           </Row>
         ) : (
           <Row label="Fill">
@@ -499,7 +518,7 @@ function MultiSelection({ layers }: { layers: Layer[] }) {
 function ProjectSettings() {
   const project = useProjectStore((state) => state.project)
   const scene = useProjectStore(selectActiveScene)
-  const slots = photoSlots(scene.layers).length
+  const slots = photoSlots(scene.layers).filter((layer) => layer.visible && !layer.locked).length
   const setProjectDialog = useEditorStore((state) => state.setProjectDialog)
   const updateProjectSettings = useProjectStore((state) => state.updateProjectSettings)
   const updateActiveScene = useProjectStore((state) => state.updateActiveScene)

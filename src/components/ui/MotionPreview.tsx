@@ -18,8 +18,13 @@ interface MotionPreviewProps {
   dark?: boolean
   /** Two pictures underneath, the second one from this frame on. */
   changesAt?: number
+  pictures?: string[]
   /** Grows to the width of what it is in. */
   fill?: boolean
+}
+
+function pictureStyle(url?: string) {
+  return url ? { backgroundImage: 'url("' + url + '")', backgroundSize: 'cover', backgroundPosition: 'center' } : undefined
 }
 
 function styleAt(layer: Layer, frame: number, durationFrames: number): Keyframe {
@@ -37,7 +42,7 @@ function styleAt(layer: Layer, frame: number, durationFrames: number): Keyframe 
  * Plays the engine's own keyframes in miniature while the pointer or focus is
  * on the surrounding button, so a preview always matches what the button adds.
  */
-export function MotionPreview({ layers, width, height, fps, durationFrames, stillFrame, themed, dark, changesAt, fill }: MotionPreviewProps) {
+export function MotionPreview({ layers, width, height, fps, durationFrames, stillFrame, themed, dark, changesAt, pictures, fill }: MotionPreviewProps) {
   const stageRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
@@ -90,11 +95,11 @@ export function MotionPreview({ layers, width, height, fps, durationFrames, stil
     <span ref={stageRef} className={styles.stage} data-dark={dark || undefined} style={{ width, height }} aria-hidden="true">
       {changesAt !== undefined && (
         <>
-          <span className={styles.before} />
-          <span className={styles.after} data-after />
+          <span className={styles.before} style={pictureStyle(pictures?.[0])} />
+          <span className={styles.after} data-after style={pictureStyle(pictures?.[1])} />
         </>
       )}
-      {layers.map((layer) => (
+      {layers.map((layer, index) => (
         <span
           key={layer.id}
           className={styles.shape}
@@ -105,6 +110,7 @@ export function MotionPreview({ layers, width, height, fps, durationFrames, stil
             ...(styleAt(layer, stillFrame, durationFrames) as object),
             borderRadius: layer.type === 'circle' ? '50%' : layer.type === 'rectangle' ? layer.cornerRadius : 0,
             background: themed ? undefined : layer.fill,
+            ...(changesAt === undefined && pictureStyle(pictures?.[index])),
           }}
         >
           {layer.type === 'text' ? layer.text : null}

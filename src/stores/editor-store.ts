@@ -4,7 +4,7 @@ import { createId } from '../utils/id'
 
 export type ToolId = 'select' | 'rectangle' | 'circle' | 'text'
 
-export type LibraryTab = 'music' | 'effects' | 'text' | 'shapes' | 'decor' | 'transitions' | 'stickers' | 'brand'
+export type LibraryTab = 'media' | 'music' | 'effects' | 'text' | 'shapes' | 'decor' | 'transitions' | 'stickers' | 'brand'
 
 export type NotificationKind = 'info' | 'success' | 'error'
 export interface EditorNotification {

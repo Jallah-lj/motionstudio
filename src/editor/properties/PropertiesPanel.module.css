@@ -409,3 +409,30 @@
   color: var(--color-text-muted);
   font-size: 12px;
 }
+
+.quickActions:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 10px 12px 0;
+  gap: 6px;
+}
+
+.quickActions button {
+  flex: 1 1 0;
+  min-width: max-content;
+  min-height: 34px;
+  color: var(--color-accent-text);
+}
+
+.body { container-type: inline-size; }
+.rowFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rowFields > * { min-width: 0; }
+
+@container (max-width: 330px) {
+  .row:has(input:not([type=checkbox])) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .row + .row { margin-top: 10px; }
+  .rowLabel { font-weight: 500; }
+}

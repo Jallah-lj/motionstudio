@@ -17,7 +17,7 @@ export const FIT_PADDING = 48
 const fitPadding = (viewport: Size) => (viewport.height < 300 ? 14 : FIT_PADDING)
 
 /** Largest scale at which the logical canvas fits inside the viewport with padding. */
-export function computeFitScale(viewport: Size, canvas: Size, padding = fitPadding(viewport)): number {
+export function computeFitScale(viewport: Size, canvas: Size, padding = canvas.height > canvas.width && viewport.width >= 500 ? 16 : fitPadding(viewport)): number {
   const availableWidth = Math.max(1, viewport.width - padding * 2)
   const availableHeight = Math.max(1, viewport.height - padding * 2)
   const scale = Math.min(availableWidth / canvas.width, availableHeight / canvas.height)

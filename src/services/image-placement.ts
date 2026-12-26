@@ -1,3 +1,4 @@
+import type { ImageAsset } from '../engine/types'
 import { useEditorStore } from '../stores/editor-store'
 import { useProjectStore } from '../stores/project-store'
 import { useSelectionStore } from '../stores/selection-store'
@@ -12,12 +13,17 @@ export async function importAndPlaceImage(file: File, center?: Point): Promise<b
     editor.notify('error', `Image import failed: ${result.error}`)
     return false
   }
+  return placeImage(result.asset, center)
+}
+
+export function placeImage(asset: ImageAsset, center?: Point): boolean {
+  const editor = useEditorStore.getState()
   const { project, addImageLayer } = useProjectStore.getState()
   // Start at most 60% of the canvas so the image is easy to grab and resize.
-  const size = fitWithin(result.asset.width, result.asset.height, Math.round(Math.min(project.width, project.height) * 0.6))
-  const point = center ?? { x: project.width / 2, y: project.height / 2 }
+  const size = fitWithin(asset.width, asset.height, Math.round(Math.min(project.width, project.height) * 0.6))
+  const point = center && center.x >= 0 && center.x <= project.width && center.y >= 0 && center.y <= project.height ? center : { x: project.width / 2, y: project.height / 2 }
   try {
-    const layer = addImageLayer(result.asset, {
+    const layer = addImageLayer(asset, {
       x: Math.round(point.x - size.width / 2),
       y: Math.round(point.y - size.height / 2),
       width: size.width,

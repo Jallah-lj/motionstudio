@@ -6,6 +6,7 @@ import { Section } from '../../components/ui/Section'
 import { createLayerTransition, CURVE_LABELS, LAYER_TRANSITIONS, layerEnd, neighbourOf, TRANSITION_SECONDS, transitionOn } from '../../engine/layer-transitions'
 import type { TransitionSide } from '../../engine/layer-transitions'
 import { layerTransitionPreview, PRESET_STAGE, PREVIEW_FPS } from '../../engine/preset-previews'
+import { PHOTO_SLOT_ID } from '../../engine/picture-frames'
 import { LIMITS, TRANSITION_CURVES } from '../../engine/types'
 import type { HiddenState, Layer, LayerTransition, TransitionKind } from '../../engine/types'
 import { useEditorStore } from '../../stores/editor-store'
@@ -50,6 +51,9 @@ export function TransitionProperties({ layers }: { layers: Layer[] }) {
   const isPlayingPart = useEditorStore((state) => state.isPlaying && state.playPart !== null)
   const setPlaying = useEditorStore((state) => state.setPlaying)
   const primary = layers[layers.length - 1]
+  const pictures = primary.type === 'image' && primary.assetId !== PHOTO_SLOT_ID
+    ? [project.assets.find((asset) => asset.id === primary.assetId)?.dataUrl ?? '', project.assets.find((asset) => asset.id !== primary.assetId && asset.id !== PHOTO_SLOT_ID)?.dataUrl ?? '']
+    : undefined
   const ids = layers.map((layer) => layer.id)
   const shown = transitionOn(scene.layers, primary, side)
   const neighbour = neighbourOf(scene.layers, primary, side, project.fps)
@@ -91,7 +95,7 @@ export function TransitionProperties({ layers }: { layers: Layer[] }) {
               onClick={() => choose(id)}
               data-testid={`layer-transition-${id}`}
             >
-              <MotionPreview layers={sample} {...PRESET_STAGE} fps={PREVIEW_FPS} stillFrame={stillFrame} themed />
+              <MotionPreview layers={sample} {...PRESET_STAGE} fps={PREVIEW_FPS} stillFrame={stillFrame} pictures={pictures} themed />
               {label}
             </button>
           )

@@ -1,3 +1,4 @@
+import { pruneAssets } from '../engine/project-media'
 import { create } from 'zustand'
 import { applyClipPatch, createAudioClip, splitClip } from '../engine/audio-operations'
 import { isOnScreen } from '../engine/animation'
@@ -109,6 +110,8 @@ export interface ProjectStoreState {
 
   // ---- Layer slice ----
   addLayer: (type: ShapeLayerType, bounds: LayerBounds) => Layer
+  keepMedia: (asset: ImageAsset | VideoAsset | AudioAsset) => void
+  unpinMedia: (id: string) => void
   addImageLayer: (asset: ImageAsset, bounds: LayerBounds) => Layer
   /** Adds a video that fills the canvas from `startFrame`, making the scene longer if it doesn't fit. */
   addVideoLayer: (asset: VideoAsset, startFrame: number) => VideoLayer
@@ -189,22 +192,6 @@ function replaceScene(project: Project, sceneId: string, update: (scene: Scene) 
     return next
   })
   return changed ? { ...project, scenes } : project
-}
-
-/** Drops assets no layer references any more, so deleted images and sounds free their storage. */
-function pruneAssets(project: Project): Project {
-  const used = new Set<string>()
-  for (const scene of project.scenes) for (const layer of scene.layers) {
-    if (!('assetId' in layer)) continue
-    used.add(layer.assetId)
-    if (layer.original) used.add(layer.original.assetId)
-  }
-  for (const scene of project.scenes) for (const clip of scene.audio) used.add(clip.assetId)
-  const assets = project.assets.filter((asset) => used.has(asset.id))
-  const audioAssets = project.audioAssets.filter((asset) => used.has(asset.id))
-  const videoAssets = project.videoAssets.filter((asset) => used.has(asset.id))
-  if (assets.length === project.assets.length && videoAssets.length === project.videoAssets.length && audioAssets.length === project.audioAssets.length) return project
-  return { ...project, assets, audioAssets, videoAssets }
 }
 
 function groupRefsByLayer(refs: readonly KeyframeRef[]): Map<string, KeyframeRef[]> {
@@ -412,6 +399,23 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
       return selectLayers(get()).find((candidate) => candidate.id === layer.id) ?? layer
     },
 
+    keepMedia: (asset) => {
+      commit((project) => {
+        if (project.mediaIds?.includes(asset.id)) return project
+        const keep = { ...project, mediaIds: [...(project.mediaIds ?? []), asset.id] }
+        function include<T extends { id: string }>(assets: T[], item: T, limit: number) {
+          if (assets.some(({ id }) => id === item.id)) return assets
+          if (assets.length >= limit) throw new Error('This project has reached its media limit.')
+          return [...assets, item]
+        }
+        if (!('width' in asset)) return { ...keep, audioAssets: include(project.audioAssets, asset, LIMITS.audioAssetsPerProject) }
+        if ('durationSeconds' in asset) return { ...keep, videoAssets: include(project.videoAssets, asset, LIMITS.videoAssetsPerProject) }
+        return { ...keep, assets: include(project.assets, asset, LIMITS.assetsPerProject) }
+      })
+    },
+
+    unpinMedia: (id) => commit((project) => pruneAssets({ ...project, mediaIds: project.mediaIds?.filter((key) => key !== id) })),
+
     addImageLayer: (asset, bounds) => {
       const { project, activeSceneId } = get()
       const scene = getActiveScene(project, activeSceneId)
@@ -440,7 +444,10 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
 
     replacePictures: (pictures) => {
       const { id } = selectActiveScene(get())
-      if (get().project.assets.length + pictures.size > LIMITS.assetsPerProject) throw new Error(`A project can contain at most ${LIMITS.assetsPerProject} images.`)
+      const assets = get().project.assets
+      const added = new Set([...pictures.values()].map(({ id }) => id))
+      for (const asset of assets) added.delete(asset.id)
+      if (assets.length + added.size > LIMITS.assetsPerProject) throw new Error(`A project can contain at most ${LIMITS.assetsPerProject} images.`)
       commit((project) => pruneAssets(replacePicturesOp(project, id, pictures)))
     },
 
@@ -497,10 +504,11 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
       const { project, activeSceneId } = get()
       const scene = getActiveScene(project, activeSceneId)
       if (scene.layers.length >= LIMITS.layersPerScene) throw new Error(`A scene can contain at most ${LIMITS.layersPerScene} layers.`)
-      if (project.videoAssets.length >= LIMITS.videoAssetsPerProject) throw new Error(`A project can contain at most ${LIMITS.videoAssetsPerProject} videos.`)
+      const known = project.videoAssets.some((item) => item.id === asset.id)
+      if (!known && project.videoAssets.length >= LIMITS.videoAssetsPerProject) throw new Error(`A project can contain at most ${LIMITS.videoAssetsPerProject} videos.`)
       const layer = createVideoLayer(asset, asset.name || nextLayerName(scene.layers, 'video'), startFrame, project)
       commit((current) =>
-        replaceScene({ ...current, videoAssets: [...current.videoAssets, asset] }, scene.id, (target) => ({
+        replaceScene(known ? current : { ...current, videoAssets: [...current.videoAssets, asset] }, scene.id, (target) => ({
           ...target,
           durationFrames: Math.min(LIMITS.maxDurationFrames, Math.max(target.durationFrames, layer.outFrame ?? 0)),
           layers: addLayerOp(target.layers, layer),
