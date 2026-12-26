@@ -149,6 +149,35 @@ export interface CaptionStyle {
   color: string
 }
 
+export const TRANSITION_KINDS = ['fade', 'crossfade', 'slideLeft', 'slideRight', 'slideUp', 'slideDown', 'zoomIn', 'zoomOut', 'scale', 'rotate'] as const
+export type TransitionKind = (typeof TRANSITION_KINDS)[number]
+
+export const TRANSITION_CURVES = ['smooth', 'gentle', 'snappy', 'spring', 'even'] as const
+export type TransitionCurve = (typeof TRANSITION_CURVES)[number]
+
+/** How a layer looks at the hidden end of a transition, compared with how it looks in place. */
+export interface HiddenState {
+  /** Canvas pixels away from its place. */
+  x: number
+  y: number
+  /** Times its size. */
+  scale: number
+  /** Degrees. */
+  rotation: number
+  /** 0..1, times its own opacity. */
+  opacity: number
+}
+
+/** How a layer arrives or leaves; see layer-transitions.ts. */
+export interface LayerTransition {
+  kind: TransitionKind
+  frames: number
+  curve: TransitionCurve
+  state: HiddenState
+  /** Frames by which the earlier of two clips was lengthened to stay under this transition. */
+  overlap: number
+}
+
 export interface LayerAnimation {
   tracks: KeyframeTracks
 }
@@ -197,6 +226,8 @@ export interface BaseLayer {
   inFrame: number
   /** Frame at which the layer leaves the screen (exclusive); null = until the scene ends. */
   outFrame: number | null
+  enter: LayerTransition | null
+  exit: LayerTransition | null
   animation: LayerAnimation
 }
 
@@ -417,6 +448,8 @@ export const LIMITS = {
   maxAssetDataUrlLength: 2_100_000,
   maxImageDimension: 2048,
   maxImportImageBytes: 15 * 1024 * 1024,
+  maxTransitionScale: 10,
+  maxTransitionTurn: 1080,
   minScale: 0.01,
   maxScale: 50,
   maxStrokeWidth: 200,

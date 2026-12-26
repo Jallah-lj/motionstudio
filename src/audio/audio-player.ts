@@ -1,3 +1,4 @@
+import { slowSounds } from '../engine/slow-motion'
 import type { Project, Scene } from '../engine/types'
 import { soundClips } from '../engine/video-operations'
 import { loadSounds } from './audio-buffers'
@@ -14,10 +15,11 @@ export class AudioPlayer {
   private sources: AudioScheduledSourceNode[] = []
   private run = 0
 
-  /** `position` returns the current time in the scene, in seconds. */
-  async play(project: Project, scene: Scene, position: () => number): Promise<void> {
+  /** `position` returns the current time in the scene, in seconds as it is played: at half speed the scene lasts twice as long. */
+  async play(source: Project, scene: Scene, position: () => number, speed = 1): Promise<void> {
     this.stop()
-    const clips = soundClips(project, scene)
+    const project = { ...source, fps: source.fps * speed }
+    const clips = slowSounds(soundClips(source, scene), speed)
     if (clips.length === 0 || typeof AudioContext === 'undefined') return
     const run = this.run
     const context = (this.context ??= new AudioContext({ latencyHint: 'interactive' }))

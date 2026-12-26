@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, BLEND_MODES, CAPTION_MOTIONS, CURRENT_SCHEMA_VERSION, EASINGS, FADE_SIDES, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES, SHAPE_IDS } from './types'
+import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, BLEND_MODES, CAPTION_MOTIONS, CURRENT_SCHEMA_VERSION, EASINGS, FADE_SIDES, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES, SHAPE_IDS, TRANSITION_CURVES, TRANSITION_KINDS } from './types'
 import type { AudioAsset, AudioClip, ImageAsset, KeyframeTracks, Layer, Project, ProjectSummary, VideoAsset } from './types'
 
 /**
@@ -39,6 +39,23 @@ const tracksSchema = z.object(
   >,
 ) satisfies z.ZodType<KeyframeTracks>
 
+const transitionSchema = z
+  .object({
+    kind: z.enum(TRANSITION_KINDS),
+    frames: z.number().int().min(1).max(LIMITS.maxDurationFrames),
+    curve: z.enum(TRANSITION_CURVES),
+    state: z.object({
+      x: coordinate,
+      y: coordinate,
+      scale: z.number().min(0).max(LIMITS.maxTransitionScale),
+      rotation: z.number().min(-LIMITS.maxTransitionTurn).max(LIMITS.maxTransitionTurn),
+      opacity: fraction,
+    }),
+    overlap: frameNumber,
+  })
+  .nullable()
+  .default(null)
+
 const baseLayerShape = {
   id,
   name,
@@ -76,6 +93,8 @@ const baseLayerShape = {
   gradient: z.object({ type: z.enum(['linear', 'radial']), angle: z.number().min(0).max(360), color: colour, startOpacity: fraction, endOpacity: fraction }).nullable(),
   inFrame: z.number().int().min(0).max(LIMITS.maxDurationFrames),
   outFrame: z.number().int().min(1).max(LIMITS.maxDurationFrames).nullable(),
+  enter: transitionSchema,
+  exit: transitionSchema,
   animation: z.object({ tracks: tracksSchema }),
 }
 

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { AudioPlayer } from '../audio/audio-player'
-import { useEditorStore } from '../stores/editor-store'
+import { pictureAt } from '../engine/slow-motion'
+import { selectShownFrame, useEditorStore } from '../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../stores/project-store'
 
 const audio = new AudioPlayer()
@@ -10,31 +11,41 @@ const audio = new AudioPlayer()
  * scene. Time-based (not frame-counting) so playback speed is independent of
  * the display refresh rate. Sound restarts with each loop and whenever the
  * playhead or the sounds change, so it never drifts from the picture.
+ *
+ * In slow motion the same clock moves through the scene's frames more slowly;
+ * nothing in the project changes.
  */
 export function usePlayback(): void {
   const isPlaying = useEditorStore((state) => state.isPlaying)
+  // A voice is recorded in time with the finished video, so it always plays at normal speed.
+  const speed = useEditorStore((state) => (state.silentPlayback ? 1 : state.playbackSpeed))
 
   useEffect(() => {
     if (!isPlaying) return
     let rafId = 0
     let startTime = performance.now()
-    let startFrame = useEditorStore.getState().currentFrame
-    let shownFrame = startFrame
+    let startFrame = selectShownFrame(useEditorStore.getState())
+    let shownFrame = Math.floor(startFrame)
     let loop = 0
 
     const position = () => {
       const { project } = useProjectStore.getState()
       const duration = Math.max(1, selectActiveScene(useProjectStore.getState()).durationFrames)
-      const frames = startFrame + ((performance.now() - startTime) / 1000) * project.fps
-      return { frame: frames % duration, loop: Math.floor(frames / duration), fps: project.fps }
+      const frames = startFrame + ((performance.now() - startTime) / 1000) * project.fps * speed
+      return { frame: frames % duration, loop: Math.floor(frames / duration), fps: project.fps * speed, reached: frames }
     }
     const playAudio = () => {
       if (useEditorStore.getState().silentPlayback) return
       const state = useProjectStore.getState()
-      void audio.play(state.project, selectActiveScene(state), () => {
-        const { frame, fps } = position()
-        return frame / fps
-      })
+      void audio.play(
+        state.project,
+        selectActiveScene(state),
+        () => {
+          const { frame, fps } = position()
+          return frame / fps
+        },
+        speed,
+      )
     }
 
     const tick = () => {
@@ -47,6 +58,11 @@ export function usePlayback(): void {
         playAudio()
       }
       const now = position()
+      const part = useEditorStore.getState().playPart
+      if (part && now.reached >= part.to) {
+        useEditorStore.setState({ isPlaying: false, currentFrame: part.back, exactFrame: null, playPart: null })
+        return
+      }
       if (now.loop !== loop) {
         loop = now.loop
         if (useEditorStore.getState().silentPlayback) {
@@ -56,8 +72,10 @@ export function usePlayback(): void {
         }
         playAudio()
       }
-      shownFrame = Math.floor(now.frame)
-      if (shownFrame !== current) useEditorStore.setState({ currentFrame: shownFrame })
+      const picture = pictureAt(now.frame, speed)
+      shownFrame = Math.floor(picture)
+      const exactFrame = speed === 1 ? null : picture
+      if (shownFrame !== current || exactFrame !== useEditorStore.getState().exactFrame) useEditorStore.setState({ currentFrame: shownFrame, exactFrame })
       rafId = requestAnimationFrame(tick)
     }
     playAudio()
@@ -72,5 +90,5 @@ export function usePlayback(): void {
       unsubscribe()
       audio.stop()
     }
-  }, [isPlaying])
+  }, [isPlaying, speed])
 }

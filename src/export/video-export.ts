@@ -113,13 +113,16 @@ async function exportAtSize(
   if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') {
     throw new Error(`This browser cannot make videos. ${updateHint()}`)
   }
-  const total = outputFrameCount(scene.durationFrames, project.fps, settings.fps)
+  const speed = settings.speed ?? 1
+  // In slow motion fewer of the scene's frames go by each second; pictures between them are drawn, not repeated.
+  const sceneFps = project.fps * speed
+  const total = outputFrameCount(scene.durationFrames, sceneFps, settings.fps)
   const warnings: string[] = []
-  const mix = settings.format === 'mp4' ? openSceneMix(project, scene) : null
+  const mix = settings.format === 'mp4' ? openSceneMix(project, scene, undefined, undefined, undefined, speed) : null
   if (signal.aborted) throw new ExportCancelledError()
   const images = await loadProjectImages(project)
-  const timeline = Array.from({ length: total }, (_, index) => timelineFrameAt(index, project.fps, settings.fps))
-  const videos = await openVideoFrames(project, scene, timeline)
+  const timeline = Array.from({ length: total }, (_, index) => timelineFrameAt(index, sceneFps, settings.fps))
+  const videos = await openVideoFrames(project, scene, timeline, speed)
   if (videos.failed.length > 0) warnings.push(`These videos could not be read and are missing: ${videos.failed.join(', ')}.`)
   const renderer = new SceneRenderer(project, scene, { scale: effectiveScale(project, settings), images, videos: videos.pictures })
   const worker = new Worker(new URL('./encoder.worker.ts', import.meta.url), { type: 'module' })

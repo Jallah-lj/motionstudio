@@ -3,7 +3,7 @@ import type { RefObject } from 'react'
 import type Konva from 'konva'
 import type { VideoLayer } from '../engine/types'
 import { LiveVideo } from '../render/live-video'
-import { useEditorStore } from '../stores/editor-store'
+import { selectShownFrame, useEditorStore } from '../stores/editor-store'
 import { useProjectStore } from '../stores/project-store'
 
 /**
@@ -30,8 +30,8 @@ export function useLiveVideo(layer: VideoLayer, nodeRef: RefObject<Konva.Node | 
 
   useEffect(() => {
     const sync = () => {
-      const { currentFrame, isPlaying } = useEditorStore.getState()
-      videoRef.current?.sync(layer, currentFrame, fps, isPlaying)
+      const state = useEditorStore.getState()
+      videoRef.current?.sync(layer, selectShownFrame(state), fps, state.isPlaying, state.silentPlayback ? 1 : state.playbackSpeed)
     }
     sync()
     return useEditorStore.subscribe(sync)

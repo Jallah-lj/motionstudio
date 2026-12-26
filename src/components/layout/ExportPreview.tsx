@@ -9,13 +9,13 @@ import styles from './ExportDialog.module.css'
 const LONGEST_SIDE = 960
 
 /** The finished video, in the shape it will have. */
-export function ExportPreview({ project, scene, startFrame, disabled }: { project: Project; scene: Scene; startFrame: number; disabled: boolean }) {
+export function ExportPreview({ project, scene, startFrame, speed, disabled }: { project: Project; scene: Scene; startFrame: number; speed: number; disabled: boolean }) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const scale = Math.min(1, LONGEST_SIDE / Math.max(project.width, project.height))
   const width = project.width * scale
   const height = project.height * scale
   const [fit, setFit] = useState(0)
-  const { stageRef, frame, playing, setPlaying, setSoundOn, ready, duration } = useScenePlayer(project, scene, { scale, startFrame })
+  const { stageRef, frame, playing, setPlaying, setSoundOn, ready, duration } = useScenePlayer(project, scene, { scale, startFrame, speed })
 
   useEffect(() => {
     const viewport = viewportRef.current
@@ -53,7 +53,7 @@ export function ExportPreview({ project, scene, startFrame, disabled }: { projec
           {playing ? <Icons.Pause /> : <Icons.Play />}
         </button>
         <span>
-          {formatSeconds(frame / project.fps)} <i>{formatSeconds(duration / project.fps)}</i>
+          {formatSeconds(frame / project.fps / speed)} <i>{formatSeconds(duration / project.fps / speed)}</i>
         </span>
       </div>
     </div>

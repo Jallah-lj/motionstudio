@@ -1,5 +1,5 @@
 import Konva from 'konva'
-import { resolveLayerAtFrame } from '../engine/animation'
+import { layerOnCanvas } from '../engine/layer-transitions'
 import { sortByZIndex } from '../engine/layer-operations'
 import type { Layer, Project, Scene } from '../engine/types'
 import { baseAttrs, geometryAttrs, shapeKind } from './layer-shapes'
@@ -27,6 +27,7 @@ export class SceneRenderer {
   private readonly content: Konva.Group
   private readonly nodes = new Map<string, Konva.Shape>()
   private readonly ordered: Layer[]
+  private readonly durationFrames: number
   private readonly images: ReadonlyMap<string, CanvasImageSource>
   private readonly videos: ReadonlyMap<string, CanvasImageSource>
   private readonly detachedContainer: HTMLDivElement | null
@@ -54,6 +55,7 @@ export class SceneRenderer {
     )
     this.content = new Konva.Group({ scaleX: this.width / project.width, scaleY: this.height / project.height })
     this.layer.add(this.content)
+    this.durationFrames = scene.durationFrames
     this.ordered = sortByZIndex(scene.layers)
     for (const layer of this.ordered) {
       // A video has no picture yet; it draws nothing until it gets one.
@@ -80,7 +82,7 @@ export class SceneRenderer {
     for (const layer of this.ordered) {
       const node = this.nodes.get(layer.id)
       if (!node) continue
-      const resolved = resolveLayerAtFrame(layer, frame)
+      const resolved = layerOnCanvas(layer, frame, this.durationFrames)
       const imageReady = resolved.type === 'video' || (resolved.type === 'image' && this.images.has(resolved.assetId))
       if (resolved.type === 'video') (node as Konva.Image).image(this.pictureOf(resolved))
       node.setAttrs({ ...baseAttrs(resolved), ...geometryAttrs(resolved, imageReady) })

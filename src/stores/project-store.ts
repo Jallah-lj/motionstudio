@@ -6,6 +6,8 @@ import { groupLayers as groupLayersOp, ungroupLayers as ungroupLayersOp } from '
 import { applyPreset as applyPresetOp } from '../engine/presets'
 import type { PresetId } from '../engine/presets'
 import { replacePictures as replacePicturesOp } from '../engine/picture-frames'
+import { coversCanvas, setLayerTransition, transitionOn } from '../engine/layer-transitions'
+import type { TransitionSide } from '../engine/layer-transitions'
 import { shiftLayerInTime } from '../engine/video-operations'
 import { createEffect } from '../engine/effects'
 import type { EffectId } from '../engine/effects'
@@ -44,6 +46,7 @@ import type {
   Pivot,
   Layer,
   LayerPatch,
+  LayerTransition,
   Project,
   Scene,
   ShapeLayerType,
@@ -140,6 +143,12 @@ export interface ProjectStoreState {
   setPivot: (id: string, pivot: Pivot, frame: number) => void
   /** Adds a ready-made animation starting at `frame`. */
   applyPreset: (layerIds: readonly string[], preset: PresetId, frame: number) => void
+
+  /**
+   * Sets how layers arrive or leave. `change` gets the transition there is now and whether
+   * the layer fills the canvas; null means none. Keyframes are never touched.
+   */
+  setTransitions: (layerIds: readonly string[], side: TransitionSide, change: (now: LayerTransition | null, covers: boolean) => LayerTransition | null, options?: CommitOptions) => void
 
   /** Cuts layers in two at `frame`; returns the ids of the second halves. */
   splitLayers: (ids: readonly string[], frame: number) => string[]
@@ -582,6 +591,19 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
       )
     },
 
+    setTransitions: (layerIds, side, change, options) => {
+      const { fps, width, height } = get().project
+      const stage = { fps, width, height, durationFrames: selectActiveScene(get()).durationFrames }
+      commitLayers(
+        (layers) =>
+          layerIds.reduce((current, id) => {
+            const layer = current.find((candidate) => candidate.id === id)
+            return layer ? setLayerTransition(current, id, side, change(transitionOn(current, layer, side), coversCanvas(layer, stage)), stage) : current
+          }, layers),
+        options,
+      )
+    },
+
     setKeyframesEasing: (refs, easing, bezier, options) => {
       const byLayer = groupRefsByLayer(refs)
       commitPerLayer(byLayer.keys(), (layer) => setKeyframesEasingInLayer(layer, byLayer.get(layer.id) ?? [], easing, bezier), options)
@@ -627,13 +649,13 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
         if (id && !groups.has(id)) groups.set(id, createId())
         return id && cut.filter((layer) => layer.groupId === id).length > 1 ? groups.get(id)! : null
       }
-      const halves = new Map(cut.map((layer) => [layer.id, { ...cloneLayerWithNewIds(layer, 0, groupFor(layer.groupId)), inFrame: frame }]))
+      const halves = new Map(cut.map((layer) => [layer.id, { ...cloneLayerWithNewIds(layer, 0, groupFor(layer.groupId)), inFrame: frame, enter: null }]))
       if (selectLayers(get()).length + halves.size > LIMITS.layersPerScene) throw new Error(`A scene can contain at most ${LIMITS.layersPerScene} layers.`)
       // Each second half sits just above its first half, so the picture doesn't change.
       commitLayers((layers) =>
         [...layers]
           .sort((a, b) => a.zIndex - b.zIndex)
-          .flatMap((layer) => (halves.has(layer.id) ? [{ ...layer, outFrame: frame }, halves.get(layer.id)!] : [layer]))
+          .flatMap((layer) => (halves.has(layer.id) ? [{ ...layer, outFrame: frame, exit: null }, halves.get(layer.id)!] : [layer]))
           .map((layer, zIndex) => ({ ...layer, zIndex })),
       )
       return [...halves.values()].map((layer) => layer.id)

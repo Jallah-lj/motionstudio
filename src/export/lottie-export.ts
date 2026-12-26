@@ -1,5 +1,6 @@
 import { shapeVertices } from '../engine/shapes'
 import { keyframeValueOf, resolveLayerAtFrame, sampleTrack } from '../engine/animation'
+import { bakeTransitions } from '../engine/layer-transitions'
 import { sortByZIndex } from '../engine/layer-operations'
 import { DEFAULT_BEZIER } from '../engine/types'
 import { revealedText } from '../render/layer-shapes'
@@ -289,7 +290,7 @@ export interface LottieExportResult {
   warnings: string[]
 }
 
-export function projectToLottie(project: Project, sceneIndex = 0): LottieExportResult {
+export function projectToLottie(project: Project, sceneIndex = 0, speed = 1): LottieExportResult {
   const scene = project.scenes[sceneIndex]
   if (!scene) throw new Error('Scene not found.')
   const warnings: string[] = []
@@ -299,7 +300,9 @@ export function projectToLottie(project: Project, sceneIndex = 0): LottieExportR
   const layers: Record<string, unknown>[] = []
 
   // Lottie draws the first layer on top; our highest zIndex is on top.
-  const ordered = [...sortByZIndex(scene.layers)].reverse()
+  const ordered = sortByZIndex(scene.layers)
+    .map((layer) => bakeTransitions(layer, scene.durationFrames))
+    .reverse()
   ordered.forEach((layer, position) => {
     const index = position + 1
     if (layer.type === 'rectangle' || layer.type === 'circle' || layer.type === 'shape') layers.push(shapeLayer(layer, index, scene))
@@ -348,7 +351,7 @@ export function projectToLottie(project: Project, sceneIndex = 0): LottieExportR
   return {
     json: {
       v: '5.7.4',
-      fr: project.fps,
+      fr: project.fps * speed,
       ip: 0,
       op: scene.durationFrames,
       w: project.width,

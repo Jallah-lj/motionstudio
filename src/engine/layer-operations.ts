@@ -1,6 +1,7 @@
 import { clamp } from '../utils/math'
 import { dissolveSingletons } from './group-operations'
 import { captionBoxHeight, sanitizeAdjust, sanitizeBlend, sanitizeCaptions, sanitizeCaptionStyle, sanitizeCrop, sanitizeGradient, sanitizeKey, sanitizeSpeed } from './layer-looks'
+import { sanitizeTransition } from './layer-transitions'
 import { LIMITS } from './types'
 import type { Layer, LayerPatch, LayerShadow, LayerType } from './types'
 
@@ -77,6 +78,8 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
     // A layer always stays on screen for at least one frame.
     next.outFrame = end === null ? null : Math.round(clamp(end, start + 1, LIMITS.maxDurationFrames))
   }
+  if (patch.enter !== undefined) next.enter = patch.enter && sanitizeTransition(patch.enter)
+  if (patch.exit !== undefined) next.exit = patch.exit && sanitizeTransition(patch.exit)
   if (patch.zIndex !== undefined) next.zIndex = Math.max(0, Math.round(finite(patch.zIndex, layer.zIndex)))
 
   if (layer.type === 'text') {

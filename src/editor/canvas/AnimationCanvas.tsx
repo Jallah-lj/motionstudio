@@ -4,12 +4,13 @@ import type { CSSProperties, DragEvent as ReactDragEvent } from 'react'
 import type Konva from 'konva'
 import { Group, Layer as KonvaLayer, Line, Rect, Stage } from 'react-konva'
 import { resolveLayerAtFrame } from '../../engine/animation'
+import { withTransitions } from '../../engine/layer-transitions'
 import { pivotOffset } from '../../engine/geometry'
 import { expandToGroups } from '../../engine/group-operations'
 import { DEFAULT_SIZES, DEFAULT_TEXT_SIZE } from '../../engine/project-factory'
 import type { Layer, LayerPatch } from '../../engine/types'
 import { getEffectiveScale, useCanvasStore } from '../../stores/canvas-store'
-import { useEditorStore } from '../../stores/editor-store'
+import { selectShownFrame, useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import { selectWithGroup } from '../../services/grouping'
@@ -72,7 +73,7 @@ export function AnimationCanvas() {
   const setSelection = useSelectionStore((state) => state.setSelection)
 
   const activeTool = useEditorStore((state) => state.activeTool)
-  const currentFrame = useEditorStore((state) => state.currentFrame)
+  const currentFrame = useEditorStore(selectShownFrame)
   const isPreviewing = useEditorStore((state) => state.isPreviewing)
   const setTool = useEditorStore((state) => state.setTool)
   const notify = useEditorStore((state) => state.notify)
@@ -106,9 +107,14 @@ export function AnimationCanvas() {
     return () => observer.disconnect()
   }, [setViewport])
 
-  const resolvedLayers = useMemo(
-    () => scene.layers.map((layer) => resolveLayerAtFrame(layer, currentFrame)),
+  /** Layers at the playhead without their transitions: what edits change. */
+  const restingLayers = useMemo(
+    () => new Map(scene.layers.map((layer) => [layer.id, resolveLayerAtFrame(layer, currentFrame)])),
     [scene.layers, currentFrame],
+  )
+  const resolvedLayers = useMemo(
+    () => [...restingLayers.values()].map((layer) => withTransitions(layer, currentFrame, scene.durationFrames)),
+    [restingLayers, currentFrame, scene.durationFrames],
   )
   const layersById = useMemo(() => new Map(resolvedLayers.map((layer) => [layer.id, layer])), [resolvedLayers])
 
@@ -167,15 +173,17 @@ export function AnimationCanvas() {
         for (const dragId of pendingDragIds.current) {
           const node = nodesRef.current.get(dragId)
           const layer = layersById.get(dragId)
-          if (!node || !layer) continue
+          const resting = restingLayers.get(dragId)
+          if (!node || !layer || !resting) continue
+          // In the middle of a transition only the distance it was dragged counts, not where the transition had it.
           const pivot = pivotOffset(layer)
-          patches.set(dragId, { x: roundTo(node.x() - pivot.x), y: roundTo(node.y() - pivot.y) })
+          patches.set(dragId, { x: roundTo(node.x() - pivot.x - layer.x + resting.x), y: roundTo(node.y() - pivot.y - layer.y + resting.y) })
         }
         pendingDragIds.current.clear()
         editLayers(patches, useEditorStore.getState().currentFrame)
       })
     },
-    [editLayers, layersById],
+    [editLayers, layersById, restingLayers],
   )
 
   /** Snaps a single dragged object to the canvas and other objects (hold Alt to bypass). */
@@ -221,7 +229,8 @@ export function AnimationCanvas() {
       const patches = new Map<string, LayerPatch>()
       for (const node of nodes) {
         const layer = layersById.get(node.id())
-        if (!layer) continue
+        const resting = restingLayers.get(node.id())
+        if (!layer || !resting) continue
         const scaleX = Math.abs(node.scaleX()) / layer.scale
         const scaleY = Math.abs(node.scaleY()) / layer.scale
         // Bake scale into width/height so strokes and text never render stretched.
@@ -231,10 +240,10 @@ export function AnimationCanvas() {
         // The node sits on the pivot; convert back to the box's top-left at its new size.
         const pivot = pivotOffset({ pivot: layer.pivot, width, height })
         const patch: LayerPatch = {
-          x: roundTo(node.x() - pivot.x),
-          y: roundTo(node.y() - pivot.y),
+          x: roundTo(node.x() - pivot.x - layer.x + resting.x),
+          y: roundTo(node.y() - pivot.y - layer.y + resting.y),
           width: roundTo(width),
-          rotation: roundTo(node.rotation()),
+          rotation: roundTo(node.rotation() - layer.rotation + resting.rotation),
         }
         if (layer.type === 'text') {
           // Text height follows its content; vertical scaling changes the font size instead.
@@ -246,7 +255,7 @@ export function AnimationCanvas() {
       }
       editLayers(patches, useEditorStore.getState().currentFrame)
     },
-    [layersById, editLayers],
+    [layersById, restingLayers, editLayers],
   )
 
   const handleTextMeasured = useCallback(

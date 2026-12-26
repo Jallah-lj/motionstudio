@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { sanitizePlaybackSpeed } from '../engine/slow-motion'
 import { createId } from '../utils/id'
 
 export type ToolId = 'select' | 'rectangle' | 'circle' | 'text'
@@ -17,6 +18,12 @@ export interface EditorStoreState {
   activeTool: ToolId
   currentFrame: number
   isPlaying: boolean
+  /** 1 is normal; below 1 the scene plays in slow motion. A way of playing, never part of the project. */
+  playbackSpeed: number
+  /** Slow motion shows pictures between two frames; this is where it is. Only means something while it lies within `currentFrame`. */
+  exactFrame: number | null
+  /** Plays only this part once, then puts the playhead at `back`. */
+  playPart: { to: number; back: number } | null
   /** Plays without sound, so a microphone doesn't record the video's own. */
   silentPlayback: boolean
   /** Preview hides editing chrome (selection, handles) and plays the scene. */
@@ -41,6 +48,9 @@ export interface EditorStoreState {
   setFrame: (frame: number, durationFrames: number) => void
   setPlaying: (playing: boolean) => void
   togglePlaying: () => void
+  setPlaybackSpeed: (speed: number) => void
+  /** Plays from `from` until `to` once, to show what a setting does, and leaves the playhead at `back`. */
+  showPart: (from: number, to: number, back: number) => void
   startPreview: () => void
   stopPreview: () => void
   toggleRightPanel: () => void
@@ -60,6 +70,9 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   activeTool: 'select',
   currentFrame: 0,
   isPlaying: false,
+  playbackSpeed: 1,
+  exactFrame: null,
+  playPart: null,
   silentPlayback: false,
   isPreviewing: false,
   // On narrow screens the inspector overlays the canvas, so it starts closed there.
@@ -76,10 +89,12 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   setTool: (tool) => set({ activeTool: tool }),
   setFrame: (frame, durationFrames) =>
     set({ currentFrame: Math.min(Math.max(0, Math.round(frame)), Math.max(0, durationFrames - 1)) }),
-  setPlaying: (playing) => set((state) => ({ isPlaying: playing, isPreviewing: playing ? state.isPreviewing : false })),
-  togglePlaying: () => set((state) => ({ isPlaying: !state.isPlaying, isPreviewing: state.isPlaying ? false : state.isPreviewing })),
-  startPreview: () => set({ isPreviewing: true, isPlaying: true, activeTool: 'select' }),
-  stopPreview: () => set({ isPreviewing: false, isPlaying: false }),
+  setPlaying: (playing) => set((state) => ({ isPlaying: playing, playPart: null, isPreviewing: playing ? state.isPreviewing : false })),
+  togglePlaying: () => set((state) => ({ isPlaying: !state.isPlaying, playPart: null, isPreviewing: state.isPlaying ? false : state.isPreviewing })),
+  setPlaybackSpeed: (speed) => set({ playbackSpeed: sanitizePlaybackSpeed(speed) }),
+  showPart: (from, to, back) => set({ currentFrame: from, exactFrame: null, isPlaying: true, isPreviewing: false, playPart: { to, back } }),
+  startPreview: () => set({ isPreviewing: true, isPlaying: true, playPart: null, activeTool: 'select' }),
+  stopPreview: () => set({ isPreviewing: false, isPlaying: false, playPart: null }),
   toggleRightPanel: () => set((state) => ({ rightPanelOpen: !state.rightPanelOpen })),
   setWelcomeOpen: (welcomeOpen) => set({ welcomeOpen }),
   setProjectDialog: (projectDialog) => set({ projectDialog }),
@@ -95,3 +110,8 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   },
   dismissNotification: (id) => set((state) => ({ notifications: state.notifications.filter((item) => item.id !== id) })),
 }))
+
+/** The scene position to draw: a whole frame, or in between while playing in slow motion. */
+export function selectShownFrame({ isPlaying, exactFrame, currentFrame }: Pick<EditorStoreState, 'isPlaying' | 'exactFrame' | 'currentFrame'>): number {
+  return isPlaying && exactFrame !== null && Math.floor(exactFrame) === currentFrame ? exactFrame : currentFrame
+}

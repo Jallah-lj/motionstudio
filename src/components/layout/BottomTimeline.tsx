@@ -6,7 +6,7 @@ import type { LayerRow } from '../../engine/layer-rows'
 import { listKeyframes } from '../../engine/keyframe-operations'
 import { DEFAULT_BEZIER, EASINGS } from '../../engine/types'
 import type { AnimatableProperty, EasingName, KeyframeRef, Layer } from '../../engine/types'
-import { useEditorStore } from '../../stores/editor-store'
+import { selectShownFrame, useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import type { BezierCurve } from '../../utils/bezier'
@@ -17,6 +17,7 @@ import { BezierEditor } from '../ui/BezierEditor'
 import { IconButton } from '../ui/IconButton'
 import styles from './BottomTimeline.module.css'
 import { LayerBar } from './LayerBar'
+import { PlaybackSpeed } from './PlaybackSpeed'
 import { AudioRow } from './AudioRow'
 import { clampScale, labelStep, snapToMarkers } from './timeline-scale'
 import type { TimelineView } from './timeline-scale'
@@ -77,6 +78,7 @@ export function BottomTimeline() {
   const removeKeyframes = useProjectStore((state) => state.removeKeyframes)
   const setKeyframesEasing = useProjectStore((state) => state.setKeyframesEasing)
   const currentFrame = useEditorStore((state) => state.currentFrame)
+  const shownFrame = useEditorStore(selectShownFrame)
   const isPlaying = useEditorStore((state) => state.isPlaying)
   const setFrame = useEditorStore((state) => state.setFrame)
   const togglePlaying = useEditorStore((state) => state.togglePlaying)
@@ -387,6 +389,7 @@ export function BottomTimeline() {
         ) : (
           <span className={styles.hint}>Click ◇ next to a property to animate it</span>
         )}
+        <PlaybackSpeed seconds={duration / fps} />
         <div className={`${styles.zoom} ${styles.inMore}`} role="group" aria-label="Timeline zoom">
           <IconButton label="Zoom timeline out (Ctrl + scroll)" icon={<Icons.Minus />} onClick={() => zoomBy(1 / 1.6)} data-testid="timeline-zoom-out" />
           <IconButton label="Show the whole timeline" icon={<Icons.Fit />} onClick={zoomToFit} data-testid="timeline-fit" />
@@ -529,7 +532,7 @@ export function BottomTimeline() {
               <div key={frame} className={styles.markerLine} style={{ left: `calc(var(--label-width) + ${frame * scale}px)` }} aria-hidden="true" />
             ))}
 
-            <div className={styles.playhead} style={{ left: `calc(var(--label-width) + ${currentFrame * scale + scale / 2}px)` }} data-testid="playhead">
+            <div className={styles.playhead} style={{ left: `calc(var(--label-width) + ${shownFrame * scale + scale / 2}px)` }} data-testid="playhead">
               <span className={styles.playheadHandle} />
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { transitionLengths } from '../../engine/layer-transitions'
 import type { Layer } from '../../engine/types'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
@@ -44,6 +45,7 @@ export function LayerBar({ layer, durationFrames, view }: { layer: Layer; durati
     },
   )
   const { start, end } = range(mode, delta)
+  const lengths = transitionLengths({ ...layer, inFrame: start, outFrame: end }, durationFrames)
 
   return (
     <>
@@ -61,6 +63,7 @@ export function LayerBar({ layer, durationFrames, view }: { layer: Layer; durati
         {layer.type === 'video' && video && (
           <ClipThumbnails layer={mode === 'move' ? { ...layer, inFrame: layer.inFrame + start - range(null, 0).start, startFrame: layer.startFrame + start - range(null, 0).start } : { ...layer, inFrame: Math.min(layer.inFrame, start) }} asset={video} fps={fps} scale={scale} start={start} end={end} view={view} />
         )}
+        {(['enter', 'exit'] as const).map((side) => layer[side] && <span key={side} className={styles.transitionMark} data-side={side} style={{ width: lengths[side] * scale }} data-testid={`transition-mark-${side}`} />)}
       </div>
       {!layer.locked && (
         <>

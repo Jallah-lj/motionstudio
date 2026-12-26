@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AudioPlayer } from '../audio/audio-player'
 import { sortByZIndex } from '../engine/layer-operations'
+import { pictureAt } from '../engine/slow-motion'
 import type { Project, Scene, VideoLayer } from '../engine/types'
 import { soundClips, videoAssetOf } from '../engine/video-operations'
 import { LiveVideo } from '../render/live-video'
@@ -11,7 +12,7 @@ import { loadProjectImages, SceneRenderer } from '../render/scene-renderer'
  * file, so what people see is what they get. Used by the share viewer and the
  * export screen.
  */
-export function useScenePlayer(project: Project, scene: Scene, { scale = 1, autoplay = false, startFrame = 0 }: { scale?: number; autoplay?: boolean; startFrame?: number } = {}) {
+export function useScenePlayer(project: Project, scene: Scene, { scale = 1, autoplay = false, startFrame = 0, speed = 1 }: { scale?: number; autoplay?: boolean; startFrame?: number; speed?: number } = {}) {
   const stageRef = useRef<HTMLDivElement>(null)
   const rendererRef = useRef<SceneRenderer | null>(null)
   const [frame, setFrame] = useState(startFrame)
@@ -53,9 +54,9 @@ export function useScenePlayer(project: Project, scene: Scene, { scale = 1, auto
 
   useEffect(() => {
     if (!ready) return
-    for (const [layer, video] of videosRef.current) video.sync(layer, frame, project.fps, playing)
+    for (const [layer, video] of videosRef.current) video.sync(layer, frame, project.fps, playing, speed)
     rendererRef.current?.renderFrame(frame)
-  }, [frame, ready, playing, project.fps])
+  }, [frame, ready, playing, project.fps, speed])
 
   // Playback clock: advance by elapsed time so speed is right at any refresh rate.
   useEffect(() => {
@@ -64,17 +65,18 @@ export function useScenePlayer(project: Project, scene: Scene, { scale = 1, auto
     let last = performance.now()
     let position = frame
     const audio = new AudioPlayer()
+    const rate = project.fps * speed
     const playSound = () => {
       if (!soundOn) return
-      void audio.play(project, scene, () => ((position + ((performance.now() - last) / 1000) * project.fps) % duration) / project.fps)
+      void audio.play(project, scene, () => ((position + ((performance.now() - last) / 1000) * rate) % duration) / rate, speed)
     }
     playSound()
     const tick = (now: number) => {
-      const next = position + ((now - last) / 1000) * project.fps
+      const next = position + ((now - last) / 1000) * rate
       position = next % duration
       last = now
       if (next >= duration) playSound()
-      setFrame(Math.floor(position))
+      setFrame(pictureAt(position, speed))
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
@@ -84,7 +86,7 @@ export function useScenePlayer(project: Project, scene: Scene, { scale = 1, auto
     }
     // `frame` is only the starting point; restarting on every frame would stall playback.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, ready, project, scene, duration, soundOn])
+  }, [playing, ready, project, scene, duration, soundOn, speed])
 
   return { stageRef, frame, setFrame, playing, setPlaying, soundOn, setSoundOn, hasSound, duration, ready }
 }

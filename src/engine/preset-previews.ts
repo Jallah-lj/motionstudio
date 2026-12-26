@@ -2,10 +2,12 @@ import { createEffect } from './effects'
 import type { EffectId } from './effects'
 import { applyPreset } from './presets'
 import type { PresetId } from './presets'
+import { createLayerTransition } from './layer-transitions'
+import type { TransitionSide } from './layer-transitions'
 import { createLayer } from './project-factory'
 import { createTransition } from './transitions'
 import type { TransitionId } from './transitions'
-import type { Layer } from './types'
+import type { Layer, TransitionKind } from './types'
 
 export const PREVIEW_FPS = 30
 export const PRESET_STAGE = { width: 76, height: 40, durationFrames: 45 }
@@ -21,6 +23,27 @@ export function presetPreviewLayer(id: PresetId): Layer {
   const base = { ...createLayer(typed ? 'text' : 'rectangle', { name: 'Preview', x: 0, y: 0 }), ...size, x: (width - size.width) / 2, y: (height - size.height) / 2 } as Layer
   const layer: Layer = base.type === 'text' ? { ...base, text: 'Title' } : base.type === 'rectangle' ? { ...base, cornerRadius: 4 } : base
   return applyPreset(layer, id, { frame: 6, fps: PREVIEW_FPS, durationFrames, canvasWidth: width, canvasHeight: height })
+}
+
+/** A small sample with a transition on one side, and a moment at which its movement can be told from a still. */
+export function layerTransitionPreview(kind: TransitionKind, side: TransitionSide): { layers: Layer[]; stillFrame: number } {
+  const { width, height } = PRESET_STAGE
+  const enters = side === 'enter'
+  const frames = 20
+  const box = (x: number, size: number): Layer => ({ ...createLayer('rectangle', { name: 'Preview', x, y: (height - size) / 2, width: size, height: size }), cornerRadius: 4 }) as Layer
+  const start = enters ? 8 : 14
+  const made = createLayerTransition(kind, side, { width, height, fps: PREVIEW_FPS })
+  // Moves further and stays visible, so that small stills differ from each other.
+  const state = kind === 'fade' || kind === 'crossfade' ? made.state : { ...made.state, x: Math.sign(made.state.x) * 24, y: Math.sign(made.state.y) * 14, opacity: 0.45 }
+  const transition = { ...made, frames, state }
+  if (kind === 'crossfade') {
+    // One steps aside for the other, drawn apart so that both can be seen.
+    const leaving = { ...box(width / 2 - 21, 22), outFrame: start + frames, exit: { ...transition } }
+    const arriving = { ...box(width / 2 - 1, 22), inFrame: start, enter: { ...transition } }
+    return { layers: [leaving, arriving], stillFrame: start + 9 }
+  }
+  const layer = { ...box((width - 22) / 2, 22), ...(enters ? { inFrame: start, enter: transition } : { outFrame: start + frames, exit: transition }) }
+  return { layers: [layer], stillFrame: enters ? start + (kind === 'fade' ? 9 : 2) : start + frames - (kind === 'fade' ? 9 : 2) }
 }
 
 export function transitionPreviewLayers(id: TransitionId): Layer[] {

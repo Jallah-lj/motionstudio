@@ -26,6 +26,7 @@ import { photoSlots } from '../../engine/picture-frames'
 import { fillPhotoSlots, replacePhotos } from '../../services/replace-photos'
 import { BackgroundProperties } from './BackgroundProperties'
 import { BlendProperties } from './BlendProperties'
+import { TransitionProperties } from './TransitionProperties'
 import { CaptionList, CaptionStyleProperties, GradientProperties, PictureProperties, SpeedProperties } from './LookProperties'
 import styles from './PropertiesPanel.module.css'
 
@@ -240,6 +241,8 @@ function LayerProperties({ layer }: { layer: Layer }) {
       {layer.type === 'text' && <TextProperties layer={layer} onUpdate={update} />}
 
       <EffectProperties layer={layer} onUpdate={update} />
+
+      <TransitionProperties key={layer.id} layers={[layer]} />
 
       <PresetPicker layers={[layer]} />
 
@@ -482,6 +485,7 @@ function MultiSelection({ layers }: { layers: Layer[] }) {
         </button>
       </Row>
     </div>
+    <TransitionProperties layers={layers} />
     <PresetPicker layers={layers} />
     </>
   )

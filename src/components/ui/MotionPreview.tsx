@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { resolveLayerAtFrame } from '../../engine/animation'
+import { layerOnCanvas } from '../../engine/layer-transitions'
 import type { Layer } from '../../engine/types'
 import styles from './MotionPreview.module.css'
 
@@ -20,8 +20,8 @@ interface MotionPreviewProps {
   fill?: boolean
 }
 
-function styleAt(layer: Layer, frame: number): Keyframe {
-  const at = resolveLayerAtFrame(layer, frame)
+function styleAt(layer: Layer, frame: number, durationFrames: number): Keyframe {
+  const at = layerOnCanvas(layer, frame, durationFrames)
   return {
     width: `${at.width}px`,
     height: `${at.height}px`,
@@ -63,7 +63,7 @@ export function MotionPreview({ layers, width, height, fps, durationFrames, stil
       running = [...stage.children].flatMap((element, index) => {
         const layer = layers[index]
         if (!layer || typeof element.animate !== 'function') return []
-        const frames = Array.from({ length: durationFrames }, (_, frame) => styleAt(layer, frame))
+        const frames = Array.from({ length: durationFrames }, (_, frame) => styleAt(layer, frame, durationFrames))
         return [element.animate(frames, { duration: (durationFrames / fps) * 1000, iterations: Infinity })]
       })
     }
@@ -89,7 +89,7 @@ export function MotionPreview({ layers, width, height, fps, durationFrames, stil
           data-themed={themed || undefined}
           data-text={layer.type === 'text' || undefined}
           style={{
-            ...(styleAt(layer, stillFrame) as object),
+            ...(styleAt(layer, stillFrame, durationFrames) as object),
             borderRadius: layer.type === 'circle' ? '50%' : layer.type === 'rectangle' ? layer.cornerRadius : 0,
             background: themed ? undefined : layer.fill,
           }}

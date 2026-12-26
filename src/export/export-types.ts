@@ -11,6 +11,8 @@ export interface VideoExportSettings {
   fps: number
   /** Output size relative to the project resolution. */
   scale: number
+  /** Below 1 the scene plays in slow motion. */
+  speed?: number
 }
 
 export interface AudioFormat {

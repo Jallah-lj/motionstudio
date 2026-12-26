@@ -3,6 +3,7 @@ import { clamp } from '../utils/math'
 import { resolveLayerAtFrame, sampleTrack } from './animation'
 import { captionBoxHeight, cropBox, NEUTRAL_ADJUST } from './layer-looks'
 import { sortByZIndex } from './layer-operations'
+import { resizeTransitions } from './layer-transitions'
 import type { ImageLayer, KeyframeTracks, Layer, Project, Scene, TextLayer, VideoLayer } from './types'
 
 /**
@@ -229,7 +230,7 @@ export function resizeScene(scene: Scene, from: Size, to: Size, fit: PictureFit)
     } else loose.push(item)
   }
   const moved = moveClusters(loose, from, to)
-  const layers = items.flatMap(({ layer }) => done.get(layer.id) ?? [moved.get(layer.id) ?? layer]).map((layer, zIndex) => ({ ...layer, zIndex }))
+  const layers = items.flatMap(({ layer }) => done.get(layer.id) ?? [moved.get(layer.id) ?? layer]).map((layer, zIndex) => ({ ...resizeTransitions(layer, to.width / from.width, to.height / from.height), zIndex }))
   return { ...scene, layers }
 }
 

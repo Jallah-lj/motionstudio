@@ -1,4 +1,5 @@
 import { planClip } from '../engine/audio-operations'
+import { slowSounds } from '../engine/slow-motion'
 import type { SoundClip } from '../engine/audio-operations'
 import type { Project, Scene } from '../engine/types'
 import { soundClips } from '../engine/video-operations'
@@ -51,8 +52,10 @@ export interface SceneMix {
   failed: ReadonlySet<string>
 }
 
-/** Null when there is nothing to hear. `clips` defaults to every sound in the scene. */
-export function openSceneMix(project: Project, scene: Scene, clips: readonly SoundClip[] = soundClips(project, scene), sampleRate = MIX_SAMPLE_RATE, channelCount = 2): SceneMix | null {
+/** Null when there is nothing to hear. `sounds` defaults to every sound in the scene. `speed` below 1 is slow motion. */
+export function openSceneMix(source: Project, scene: Scene, sounds: readonly SoundClip[] = soundClips(source, scene), sampleRate = MIX_SAMPLE_RATE, channelCount = 2, speed = 1): SceneMix | null {
+  const project = { ...source, fps: source.fps * speed }
+  const clips = slowSounds(sounds, speed)
   const duration = scene.durationFrames / project.fps
   if (!clips.some((clip) => planClip(clip, project.fps, 0, duration))) return null
   const failed = new Set<string>()

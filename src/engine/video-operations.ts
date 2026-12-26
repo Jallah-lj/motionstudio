@@ -1,6 +1,7 @@
 import { clamp } from '../utils/math'
 import { createAudioClip } from './audio-operations'
 import { sanitizeCaptions } from './layer-looks'
+import { soundFades } from './layer-transitions'
 import type { SoundClip } from './audio-operations'
 import type { Layer, Project, Scene, VideoAsset, VideoLayer } from './types'
 
@@ -29,7 +30,10 @@ export function videoSoundClips(project: Project, scene: Scene): SoundClip[] {
     const end = Math.min(layer.outFrame ?? scene.durationFrames, scene.durationFrames)
     const duration = Math.min((end - start) / project.fps, (asset.durationSeconds - offset) / layer.speed)
     if (duration <= CUT_FADE_SECONDS * 2) return []
-    return [{ ...createAudioClip(asset, start), id: layer.id, startFrame: start, speed: layer.speed, offset, duration, volume: layer.volume, fadeIn: CUT_FADE_SECONDS, fadeOut: CUT_FADE_SECONDS }]
+    const fades = soundFades(scene.layers, layer, scene.durationFrames)
+    const fadeIn = clamp(fades.enter / project.fps, CUT_FADE_SECONDS, duration - CUT_FADE_SECONDS)
+    const fadeOut = clamp(fades.exit / project.fps, CUT_FADE_SECONDS, duration - fadeIn)
+    return [{ ...createAudioClip(asset, start), id: layer.id, startFrame: start, speed: layer.speed, offset, duration, volume: layer.volume, fadeIn, fadeOut }]
   })
 }
 

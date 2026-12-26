@@ -38,7 +38,7 @@ function mix(canvas: HTMLCanvasElement, first: WrappedCanvas, second: WrappedCan
  * Exact video pictures for export. All timestamps are known up front and only
  * move forward, so each video is decoded once, straight through.
  */
-export async function openVideoFrames(project: Project, scene: Scene, frames: readonly number[]): Promise<VideoFrameFeed> {
+export async function openVideoFrames(project: Project, scene: Scene, frames: readonly number[], speed = 1): Promise<VideoFrameFeed> {
   const pictures: VideoPictures = new Map()
   const failed: string[] = []
   const inputs: Input[] = []
@@ -70,7 +70,7 @@ export async function openVideoFrames(project: Project, scene: Scene, frames: re
         const wanted = times.map((time) => first + time + halfFrame)
         const read = (at: number[]) => new CanvasSink(track, { poolSize: 3, alpha: asset.mimeType === 'video/webm' }).canvasesAtTimestamps(at)
         readers.set(layer, read(wanted))
-        if (layer.speed < 1 && layer.smooth) {
+        if (layer.speed * speed < 1 && layer.smooth) {
           const { averagePacketRate } = await track.computePacketStats(60)
           if (averagePacketRate > 0) following.set(layer, { reader: read(wanted.map((time) => time + 1 / averagePacketRate)), times: wanted, done: 0, mixed: document.createElement('canvas') })
         }

@@ -280,6 +280,27 @@
 }
 
 
+/* The time a clip takes to arrive or leave, as a slope at its end. */
+.transitionMark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: rgb(0 0 0 / 0.2);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+  pointer-events: none;
+}
+
+.trackBar[data-media] .transitionMark {
+  background: rgb(0 0 0 / 0.5);
+}
+
+.transitionMark[data-side='exit'] {
+  right: 0;
+  left: auto;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
 .thumbnails {
   position: absolute;
   top: 0;

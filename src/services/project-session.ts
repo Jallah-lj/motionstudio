@@ -8,6 +8,7 @@ import { createId } from '../utils/id'
 import { saveFile } from '../utils/download'
 import { toSafeFilename } from '../utils/format'
 import { CloudError } from './cloud/cloud-backend'
+import { restorePlaybackSpeed } from './playback-speed'
 import { needsContainer, packProject, unpackProject } from './project-container'
 import { createAutosave } from './persistence/autosave'
 import type { AutosaveController } from './persistence/autosave'
@@ -33,7 +34,8 @@ function requireRepository(): ProjectRepository {
 
 function resetEditorState(): void {
   useSelectionStore.getState().clearSelection()
-  useEditorStore.setState({ currentFrame: 0, isPlaying: false, isPreviewing: false, activeTool: 'select' })
+  useEditorStore.setState({ currentFrame: 0, exactFrame: null, isPlaying: false, playPart: null, isPreviewing: false, activeTool: 'select' })
+  restorePlaybackSpeed()
   useCanvasStore.getState().fitToScreen()
 }
 

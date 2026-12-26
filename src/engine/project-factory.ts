@@ -39,6 +39,8 @@ export const DEFAULT_LAYER_EFFECTS = {
   gradient: null,
   inFrame: 0,
   outFrame: null,
+  enter: null,
+  exit: null,
 } as const
 
 export interface CreateProjectOptions {

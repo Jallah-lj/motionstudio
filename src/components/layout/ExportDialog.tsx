@@ -10,6 +10,7 @@ import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { downloadBlob, saveFile, savesByShareSheet } from '../../utils/download'
 import { toSafeFilename } from '../../utils/format'
+import { PLAYBACK_SPEEDS } from '../../engine/slow-motion'
 import { Modal } from '../ui/Modal'
 import { musicCredits } from '../../engine/credits'
 import { soundClips } from '../../engine/video-operations'
@@ -61,6 +62,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const quality = QUALITIES.find(({ id }) => id === size)
   const scale = quality ? (format === 'gif' ? Math.min(1, qualityScale(project, quality)) : qualityScale(project, quality)) : (size as number)
   const [startFrame] = useState(() => useEditorStore.getState().currentFrame)
+  const [speed, setSpeed] = useState(() => useEditorStore.getState().playbackSpeed)
+  const speeds = [...new Set<number>([...PLAYBACK_SPEEDS, speed])].sort((a, b) => b - a)
   const [gifFps, setGifFps] = useState<number>(Math.min(20, project.fps))
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [warnings, setWarnings] = useState<string[]>([])
@@ -89,8 +92,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       active = false
     }
   }, [format, outWidth, outHeight])
-  const frames = outputFrameCount(scene.durationFrames, project.fps, fps)
-  const seconds = scene.durationFrames / project.fps
+  const frames = outputFrameCount(scene.durationFrames, project.fps * speed, fps)
+  const seconds = scene.durationFrames / project.fps / speed
   const lottieWarnings = useMemo(() => (format === 'lottie' ? projectToLottie(project, sceneIndex).warnings : []), [format, project, sceneIndex])
 
   const credits = musicCredits({ ...project, scenes: [scene] })
@@ -98,7 +101,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const start = async () => {
     setWarnings([])
     if (format === 'lottie') {
-      const { json, warnings: notes } = projectToLottie(project, sceneIndex)
+      const { json, warnings: notes } = projectToLottie(project, sceneIndex, speed)
       downloadBlob(new Blob([JSON.stringify(json)], { type: 'application/json' }), toSafeFilename(project.name, 'lottie.json'))
       notify('success', 'Lottie animation exported.')
       if (notes.length === 0) onClose()
@@ -111,7 +114,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     abortRef.current = controller
     setStatus({ kind: 'running', done: 0, total: frames })
     try {
-      const { blob, warnings: notes } = await exportVideo(project, sceneIndex, { format, fps, scale }, (progress) => setStatus({ kind: 'running', ...progress }), controller.signal)
+      const { blob, warnings: notes } = await exportVideo(project, sceneIndex, { format, fps, scale, speed }, (progress) => setStatus({ kind: 'running', ...progress }), controller.signal)
       count('exports')
       const file = new File([blob], toSafeFilename(project.name, format), { type: blob.type })
       if (savesByShareSheet(file)) {
@@ -152,7 +155,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Export" onClose={onClose} testId="export-dialog" locked={running} size="stage" bare>
       <div className={look.layout}>
-      <ExportPreview key={project.id} project={project} scene={scene} startFrame={startFrame} disabled={running} />
+      <ExportPreview key={project.id} project={project} scene={scene} startFrame={startFrame} speed={speed} disabled={running} />
       <div className={look.settings}>
       <h2 className={look.title}>{title}</h2>
 
@@ -255,6 +258,25 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
               </select>
             </label>
           )}
+      <label className={look.labelRow}>
+        Speed
+        <select
+          className={look.exact}
+          value={speed}
+          onChange={(event) => {
+            setSpeed(Number(event.target.value))
+            reset()
+          }}
+          disabled={running}
+          data-testid="export-speed"
+        >
+          {speeds.map((option) => (
+            <option key={option} value={option}>
+              {option === 1 ? 'Normal (1×)' : `Slow motion (${option}×)`}
+            </option>
+          ))}
+        </select>
+      </label>
           <p className={look.promise}>
             {length}
             {format === 'mp4' && soundClips(project, scene).length > 0 ? ' with sound' : ''}. No watermark.

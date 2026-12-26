@@ -6,6 +6,9 @@ import { mediaBlob } from '../media/media-library'
 /** While playing, the picture may run this far from the playhead before it is pulled back. */
 const MAX_DRIFT_SECONDS = 0.2
 
+/** Chrome refuses anything below this. */
+const SLOWEST_RATE = 0.0625
+
 /**
  * One layer's video on screen, following the playhead. It plays freely while the
  * scene plays (seeking every frame would stutter) and seeks while it is still.
@@ -31,11 +34,14 @@ export class LiveVideo {
     this.element.src = this.url
   }
 
-  sync(layer: VideoLayer, frame: number, fps: number, playing: boolean): void {
+  sync(layer: VideoLayer, frame: number, fps: number, playing: boolean, speed = 1): void {
     const time = videoTimeAt(layer, frame, fps)
-    if (this.element.playbackRate !== layer.speed) this.element.playbackRate = layer.speed
+    const rate = layer.speed * speed
+    // Slower than browsers can play: step through the pictures instead.
+    const plays = rate >= SLOWEST_RATE
+    if (plays && this.element.playbackRate !== rate) this.element.playbackRate = rate
     const finished = Number.isFinite(this.element.duration) && time >= this.element.duration
-    if (playing && layer.visible && isOnScreen(layer, frame) && !finished) {
+    if (playing && plays && layer.visible && isOnScreen(layer, frame) && !finished) {
       this.wanted = null
       if (Math.abs(this.element.currentTime - time) > MAX_DRIFT_SECONDS) this.element.currentTime = time
       // Rejected when a pause follows straight away, which is fine.
