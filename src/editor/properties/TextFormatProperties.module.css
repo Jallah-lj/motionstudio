@@ -1,0 +1,168 @@
+.tip {
+  margin: 8px 0 14px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.format {
+  margin: 8px 0 16px;
+  padding: 10px 12px 12px;
+  background: var(--color-panel-raised);
+  border-radius: var(--radius-md);
+}
+
+.format header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  gap: 10px;
+}
+
+.format header span {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.format header button {
+  flex: none;
+  min-height: 28px;
+  color: var(--color-accent-text);
+  font-size: 12px;
+}
+
+.format header button:disabled {
+  opacity: 0.4;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+  gap: 4px;
+}
+
+.tools > button,
+.cases button {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.tools > button:hover,
+.cases button:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.tools > button[aria-pressed='true'],
+.cases button[aria-pressed='true'] {
+  background: var(--color-accent-soft-solid);
+  color: var(--color-accent-text);
+}
+
+.tools svg,
+.cases svg {
+  width: 17px;
+  height: 17px;
+}
+
+.size {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  margin-left: 8px;
+  gap: 8px;
+}
+
+.size input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--color-accent);
+}
+
+.size output {
+  width: 40px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.cases {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr 1fr;
+  padding: 3px;
+  background: var(--color-input);
+  border-radius: var(--radius-md);
+}
+
+.cases button {
+  height: 30px;
+}
+
+.motions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  margin-bottom: 14px;
+  gap: 6px;
+}
+
+.motions button {
+  display: grid;
+  justify-items: center;
+  padding: 8px 4px 7px;
+  overflow: hidden;
+  background: var(--color-input);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  gap: 2px;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.motions button:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.motions button[aria-pressed='true'] {
+  background: var(--color-accent-soft-solid);
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.sample,
+.none {
+  width: 84px;
+  height: 40px;
+  color: var(--color-text);
+}
+
+.none {
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  font-weight: 700;
+  opacity: 0.45;
+}
+
+@media (pointer: coarse) {
+  .tools > button {
+    min-width: 42px;
+    height: 42px;
+  }
+  .cases button { height: 38px; }
+  .format header button { min-height: 38px; }
+}

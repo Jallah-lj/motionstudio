@@ -1,0 +1,294 @@
+.picture {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.thirds {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(var(--line), var(--line)) 33.333% 0 / 1px 100% no-repeat,
+    linear-gradient(var(--line), var(--line)) 66.667% 0 / 1px 100% no-repeat,
+    linear-gradient(var(--line), var(--line)) 0 33.333% / 100% 1px no-repeat,
+    linear-gradient(var(--line), var(--line)) 0 66.667% / 100% 1px no-repeat;
+  /* Seen on light and on dark pictures alike. */
+  --line: rgb(150 150 150 / 0.9);
+}
+
+.phone {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+}
+
+.covered {
+  position: absolute;
+  background: rgb(10 12 18 / 0.42);
+}
+
+.safe {
+  position: absolute;
+  border: 1.5px dashed var(--color-gold);
+  border-radius: 6px;
+}
+
+/* Sketches of the app's own controls, sized with the picture. */
+.tabs,
+.buttons,
+.texts {
+  position: absolute;
+  display: flex;
+  opacity: 0.75;
+}
+
+.tabs {
+  left: 0;
+  right: 0;
+  justify-content: center;
+  gap: 4cqw;
+}
+
+.tabs i {
+  width: 11cqw;
+  height: 1.8cqw;
+  background: #fff;
+  border-radius: 2cqw;
+  opacity: 0.55;
+}
+
+.tabs i:nth-child(2) { opacity: 1; }
+
+.buttons {
+  right: 0;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 3cqw;
+  gap: 5.5cqw;
+}
+
+.buttons i {
+  width: 7cqw;
+  height: 7cqw;
+  background: #fff;
+  border-radius: 50%;
+}
+
+.texts {
+  flex-direction: column;
+  gap: 2.2cqw;
+}
+
+.texts i {
+  width: 52cqw;
+  height: 2.2cqw;
+  background: #fff;
+  border-radius: 2cqw;
+  opacity: 0.6;
+}
+
+.texts i:first-child { width: 28cqw; opacity: 1; }
+.texts i:last-child { width: 40cqw; }
+
+.area {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.guide {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.guide:active:not(:disabled) { scale: 1; }
+
+.guide::before {
+  position: absolute;
+  background: #18b6d9;
+  content: '';
+}
+
+.guide[data-axis='x'] {
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  margin-left: -4px;
+  cursor: ew-resize;
+}
+
+.guide[data-axis='x']::before { inset: 0 4px; }
+
+.guide[data-axis='y'] {
+  left: 0;
+  right: 0;
+  height: 9px;
+  margin-top: -4px;
+  cursor: ns-resize;
+}
+
+.guide[data-axis='y']::before { inset: 4px 0; }
+
+.guide:hover::before,
+.guide:focus-visible::before {
+  box-shadow: 0 0 0 1px #18b6d9;
+}
+
+.guide[data-gone] { opacity: 0.35; }
+
+.guide output {
+  position: absolute;
+  top: 28px;
+  left: 28px;
+  padding: 2px 7px;
+  background: #0f7c95;
+  border-radius: var(--radius-sm);
+  color: #fff;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ruler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--color-panel);
+  color: var(--color-text-muted);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.ruler canvas { display: block; }
+
+.ruler[data-axis='x'] {
+  right: 0;
+  height: 20px;
+  border-bottom: 1px solid var(--color-border);
+  cursor: ns-resize;
+}
+
+.ruler[data-axis='y'] {
+  bottom: 0;
+  width: 20px;
+  border-right: 1px solid var(--color-border);
+  cursor: ew-resize;
+}
+
+.corner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  background: var(--color-panel);
+}
+
+/* Not positioned: the menu opens beside the whole bar, whichever way the bar runs. */
+.menuAnchor {
+  display: inline-flex;
+}
+
+[data-dock='side'] .menu {
+  right: calc(100% + 10px);
+  bottom: 0;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 20;
+  width: 272px;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 14px 16px 16px;
+  background: var(--color-panel-raised);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 1px var(--color-border), var(--shadow-float);
+  color: var(--color-text);
+  font-size: 13px;
+  animation: rise 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+.menu h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.menu p {
+  margin: 8px 0 14px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.menu label {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  gap: 10px;
+}
+
+.menu input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.zones,
+.menuActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.zones button,
+.menuActions button {
+  min-height: 30px;
+  padding: 0 11px;
+  background: var(--color-input);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+}
+
+.zones button:hover:not(:disabled),
+.menuActions button:hover:not(:disabled) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.zones button[aria-checked='true'] {
+  background: var(--color-accent-soft-solid);
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.zones button:disabled,
+.menuActions button:disabled { opacity: 0.4; }
+
+@media (pointer: coarse) {
+  .guide[data-axis='x'] { width: 33px; margin-left: -16px; }
+  .guide[data-axis='x']::before { inset: 0 16px; }
+  .guide[data-axis='y'] { height: 33px; margin-top: -16px; }
+  .guide[data-axis='y']::before { inset: 16px 0; }
+  .zones button,
+  .menuActions button,
+  .menu label { min-height: 40px; }
+}
+
+@media (max-width: 700px) {
+  .menuAnchor { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu { animation: none; }
+}

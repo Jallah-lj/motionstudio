@@ -729,3 +729,138 @@
   }
   .cornerCell button span { display: inline; margin: 0; }
 }
+
+/* Where a dragged edge has snapped, and where a clip will be put between the others. */
+.dragGuide {
+  position: absolute;
+  top: 30px;
+  bottom: 0;
+  z-index: 5;
+  width: 1px;
+  background: var(--color-gold);
+  pointer-events: none;
+}
+.dragGuide[data-kind='drop'] {
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 3px;
+  box-shadow: 0 0 12px var(--color-gold);
+}
+.trackBar[data-dragging] {
+  z-index: 3;
+  cursor: grabbing;
+}
+/* After a clip was deleted, trimmed or moved, the others glide to their new places. */
+.grid[data-settling] .trackBar:not([data-dragging]),
+.grid[data-settling] .clip:not([data-dragging]),
+.grid[data-settling] .trimHandle,
+.grid[data-settling] .keyframe {
+  transition: left 260ms cubic-bezier(0.2, 0, 0, 1), width 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .grid[data-settling] * { transition: none !important; }
+}
+.rampLine {
+  position: absolute;
+  bottom: 0;
+  height: 70%;
+  overflow: visible;
+  pointer-events: none;
+}
+.rampLine path {
+  fill: none;
+  stroke: var(--color-gold);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.7));
+}
+.clipName svg { flex: none; }
+
+.volumeLine {
+  position: absolute;
+  inset: 4px 0;
+  pointer-events: none;
+}
+.volumeLine svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.volumeLine polyline {
+  fill: none;
+  stroke: var(--clip-ink);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.volumeLine .volumeHit {
+  stroke: transparent;
+  stroke-width: 14;
+  cursor: copy;
+  pointer-events: stroke;
+}
+.volumeLine button {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: -10px;
+  border-radius: 50%;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+.volumeLine button::before {
+  position: absolute;
+  inset: 5px;
+  background: var(--color-panel);
+  border: 2px solid var(--clip-ink);
+  border-radius: 50%;
+  content: '';
+}
+.volumeLine button:active { cursor: grabbing; }
+.volumeLine output {
+  position: absolute;
+  bottom: 90%;
+  left: 50%;
+  z-index: 4;
+  padding: 1px 6px;
+  background: var(--color-text);
+  border-radius: var(--radius-sm);
+  color: var(--color-panel);
+  font-size: 11px;
+  font-weight: 600;
+  transform: translateX(-50%);
+}
+.meter {
+  --level: 0;
+  --peak: 0;
+  position: relative;
+  width: 76px;
+  height: 6px;
+  margin: 0 8px;
+  overflow: hidden;
+  background: var(--color-input);
+  border-radius: 6px;
+}
+.meter::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--color-gold) 0 78%, #e8743b 88%, #e0453a);
+  clip-path: inset(0 calc((1 - var(--level)) * 100%) 0 0);
+  content: '';
+}
+.meter::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--peak) * 100% - 2px);
+  width: 2px;
+  background: var(--color-text);
+  content: '';
+}
+.meter[data-over] { box-shadow: 0 0 0 2px #e0453a; }
+@media (pointer: coarse) {
+  .volumeLine button { width: 36px; height: 36px; margin: -18px; }
+  .volumeLine button::before { inset: 11px; }
+}

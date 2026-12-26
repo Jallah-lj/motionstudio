@@ -1,13 +1,14 @@
 import { isOnScreen } from '../engine/animation'
 import type { VideoAsset, VideoLayer } from '../engine/types'
-import { videoTimeAt } from '../engine/video-operations'
+import { rateAt, videoTimeAt } from '../engine/clip-timing'
 import { mediaBlob } from '../media/media-library'
 
 /** While playing, the picture may run this far from the playhead before it is pulled back. */
 const MAX_DRIFT_SECONDS = 0.2
 
-/** Chrome refuses anything below this. */
+/** Chrome refuses anything outside these. */
 const SLOWEST_RATE = 0.0625
+const FASTEST_RATE = 16
 
 /**
  * One layer's video on screen, following the playhead. It plays freely while the
@@ -36,10 +37,11 @@ export class LiveVideo {
 
   sync(layer: VideoLayer, frame: number, fps: number, playing: boolean, speed = 1): void {
     const time = videoTimeAt(layer, frame, fps)
-    const rate = layer.speed * speed
-    // Slower than browsers can play: step through the pictures instead.
-    const plays = rate >= SLOWEST_RATE
-    if (plays && this.element.playbackRate !== rate) this.element.playbackRate = rate
+    const rate = rateAt(layer, frame) * speed
+    // Slower than browsers can play, or backwards, which none can: step through the pictures instead.
+    const plays = rate >= SLOWEST_RATE && rate <= FASTEST_RATE && !layer.reversed
+    // Along a speed curve it changes all the time, and every change costs the browser a little.
+    if (plays && (layer.ramp ? Math.abs(this.element.playbackRate / rate - 1) > 0.04 : this.element.playbackRate !== rate)) this.element.playbackRate = rate
     const finished = Number.isFinite(this.element.duration) && time >= this.element.duration
     if (playing && plays && layer.visible && isOnScreen(layer, frame) && !finished) {
       this.wanted = null

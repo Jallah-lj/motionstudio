@@ -268,6 +268,69 @@ export interface TextLayer extends BaseLayer {
   captionStyle: CaptionStyle | null
   /** Only on layers resolved for a frame, never stored: the word being spoken and for how many frames. */
   spoken?: { word: number; since: number }
+  /** Extra room between letters, in percent of the font size. Absent means none. */
+  letterSpacing?: number
+  /** Distance between lines as a multiple of the font size. Absent means 1.2. */
+  lineHeight?: number
+  /** How the text is shown; what was typed stays as it is. */
+  textCase?: TextCase
+  /** Bends the text along a circle: 100 is a full circle upwards, -100 downwards. */
+  bend?: number
+  /** A coloured panel behind the text. */
+  box?: TextBox
+  /** Parts of the text that look different, in order and without overlaps. */
+  spans?: TextSpan[]
+  /** Letters, words or lines moving one after another. */
+  motion?: TextMotion
+  /** Only on layers resolved for a frame, never stored: frames since the layer appeared, and until it leaves. */
+  played?: { since: number; left: number | null }
+}
+
+export const TEXT_CASES = ['upper', 'lower', 'title'] as const
+export type TextCase = (typeof TEXT_CASES)[number]
+
+export const TEXT_BOX_FITS = ['text', 'lines'] as const
+export interface TextBox {
+  /** #RRGGBB */
+  color: string
+  opacity: number
+  /** Percent of the font size. */
+  padding: number
+  /** 0 is square, 100 as round as it gets. */
+  radius: number
+  /** One panel around everything, or one behind each line. */
+  fit: (typeof TEXT_BOX_FITS)[number]
+}
+
+/** Characters `start` up to `end` of the typed text, counted like JavaScript strings. */
+export interface TextSpan {
+  start: number
+  end: number
+  /** #RRGGBB */
+  color?: string
+  fontStyle?: TextLayer['fontStyle']
+  /** Multiple of the layer's font size. */
+  size?: number
+  /** Colour of a marker pen behind the words, #RRGGBB. */
+  mark?: string
+}
+export type TextLook = Omit<TextSpan, 'start' | 'end'>
+
+export const TEXT_MOTIONS = ['fade', 'rise', 'drop', 'pop', 'slide', 'spin', 'marker', 'wave', 'bounce', 'pulse'] as const
+export type TextMotionKind = (typeof TEXT_MOTIONS)[number]
+export const TEXT_UNITS = ['letter', 'word', 'line'] as const
+export type TextUnit = (typeof TEXT_UNITS)[number]
+export interface TextMotion {
+  kind: TextMotionKind
+  by: TextUnit
+  /** Frames one letter, word or line takes. For repeating motions, one round. */
+  frames: number
+  /** Frames between one and the next. */
+  stagger: number
+  /** Colour of the marker pen, #RRGGBB. */
+  color: string
+  /** Leaves the same way, in reverse. */
+  leave: boolean
 }
 
 /** A bitmap placed on the canvas. Pixels live in `Project.assets`, referenced by id. */
@@ -297,6 +360,45 @@ export interface VideoLayer extends BaseLayer {
   /** Loudness multiplier, 0..2. */
   volume: number
   muted: boolean
+  /** Second of the video shown at `startFrame`. Absent means its beginning. */
+  from?: number
+  /** Plays backwards from `from`. */
+  reversed?: boolean
+  /** Holds the picture at `from`: a freeze frame. */
+  still?: boolean
+  /** Speeds up and slows down along the way, on top of `speed`. */
+  ramp?: SpeedRamp
+  enhance?: SoundEnhance
+}
+
+export interface SpeedRamp {
+  /** Scene frames the curve covers, from `startFrame`. Before and after, the speed at its ends holds. */
+  frames: number
+  /** At least two, in order; the first at 0 and the last at 1. */
+  points: SpeedPoint[]
+}
+
+export interface SpeedPoint {
+  /** 0..1 along the curve. */
+  at: number
+  /** 1 is normal. */
+  speed: number
+}
+
+/** Improvements to a sound, made while it is decoded so playback and export are the same. */
+export interface SoundEnhance {
+  /** How much background noise is removed, 0..100. */
+  clean: number
+  /** Clearer, more even speech. */
+  voice: boolean
+  /** Decibels. */
+  bass: number
+  mid: number
+  treble: number
+  /** Semitones, without changing the length. */
+  pitch: number
+  /** Decibels added so that sounds are equally loud. */
+  level: number
 }
 
 export type Layer = RectangleLayer | CircleLayer | OutlineLayer | TextLayer | ImageLayer | VideoLayer
@@ -372,6 +474,16 @@ export interface AudioClip {
   fadeIn: number
   fadeOut: number
   muted: boolean
+  enhance?: SoundEnhance
+  /** Volume that changes along the way, in order. */
+  levels?: VolumePoint[]
+}
+
+export interface VolumePoint {
+  /** Second in the sound itself, so trimming and splitting leave the volume where it was. */
+  at: number
+  /** Multiplies the clip's volume, 0..2. */
+  volume: number
 }
 export type AudioClipPatch = Partial<Omit<AudioClip, 'id' | 'assetId'>>
 
@@ -384,9 +496,9 @@ export interface KeyframeRef {
 
 /** Editable fields common to all layers. */
 export type BaseLayerPatch = Partial<Omit<BaseLayer, 'id' | 'type' | 'animation'>>
-export type TextLayerPatch = Partial<Pick<TextLayer, 'text' | 'fontSize' | 'fontFamily' | 'fontStyle' | 'align' | 'captions' | 'captionStyle'>>
+export type TextLayerPatch = Partial<Pick<TextLayer, 'text' | 'fontSize' | 'fontFamily' | 'fontStyle' | 'align' | 'captions' | 'captionStyle' | 'letterSpacing' | 'lineHeight' | 'textCase' | 'bend' | 'box' | 'spans' | 'motion'>>
 export type RectangleLayerPatch = Partial<Pick<RectangleLayer, 'cornerRadius'>>
-export type VideoLayerPatch = Partial<Pick<VideoLayer, 'volume' | 'muted' | 'speed' | 'smooth'>>
+export type VideoLayerPatch = Partial<Pick<VideoLayer, 'volume' | 'muted' | 'speed' | 'smooth' | 'enhance'>>
 export type LayerPatch = BaseLayerPatch & TextLayerPatch & RectangleLayerPatch & VideoLayerPatch
 
 export interface Scene {
@@ -421,6 +533,14 @@ export interface Project {
   videoAssets: VideoAsset[]
   /** Media explicitly kept in the project even without a timeline clip. */
   mediaIds?: string[]
+  /** Lines to align things with while editing. Never part of the finished video. */
+  guides?: CanvasGuides
+}
+
+export interface CanvasGuides {
+  /** Positions of upright lines and of level ones, in canvas pixels. */
+  x: number[]
+  y: number[]
 }
 
 export interface ProjectSummary {
@@ -474,4 +594,15 @@ export const LIMITS = {
   captionLength: 500,
   captionsPerLayer: 20_000,
   markersPerScene: 20_000,
+  guidesPerAxis: 50,
+  minRampSpeed: 0.1,
+  maxRampSpeed: 8,
+  rampPoints: 12,
+  spansPerText: 500,
+  volumePointsPerClip: 5000,
+  maxEqGain: 12,
+  maxPitch: 12,
+  maxLevelGain: 24,
+  /** Most a text motion or its stagger can take, in frames. */
+  maxTextMotionFrames: 600,
 } as const

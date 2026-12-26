@@ -11,6 +11,7 @@ import { useThemeStore } from '../../stores/theme-store'
 import { Icons } from '../icons'
 import styles from './BottomTimeline.module.css'
 import { useTimelineDrag } from './useTimelineDrag'
+import { VolumeLine } from './VolumeLine'
 
 interface AudioRowProps {
   clip: AudioClip
@@ -34,6 +35,7 @@ export function AudioRow({ clip, fps, durationFrames, onScrubStart, onScrubMove 
     return mode === 'start' ? trimClipStart(clip, delta, fps) : { duration: clip.duration + delta / fps }
   }
   const { mode, delta, handlers } = useTimelineDrag<'move' | 'start' | 'end'>(
+    clip.id,
     () => selectAudio(clip.id),
     (dropped, frames) => updateAudioClip(clip.id, patchFor(dropped, frames)),
     (dragged) => (dragged === 'end' ? [Math.round(clipEndFrame(clip, fps))] : [clip.startFrame]),
@@ -63,12 +65,14 @@ export function AudioRow({ clip, fps, durationFrames, onScrubStart, onScrubMove 
           className={styles.clip}
           style={{ left: shown.startFrame * scale, width }}
           data-muted={clip.muted || undefined}
+          data-dragging={mode ? '' : undefined}
           data-testid="audio-clip"
           data-start={shown.startFrame}
           data-duration={shown.duration.toFixed(3)}
           {...handlers('move')}
         >
           {buffer && <Waveform buffer={buffer} offset={shown.offset} duration={shown.duration} />}
+          {(selected || clip.levels) && <VolumeLine clip={shown} editable={selected} />}
           <div className={styles.trimHandle} style={{ left: 0 }} data-testid="audio-trim-start" {...handlers('start')} />
           <div className={styles.trimHandle} style={{ right: 0 }} data-testid="audio-trim-end" {...handlers('end')} />
         </div>

@@ -2,8 +2,11 @@ import { clamp } from '../utils/math'
 import { dissolveSingletons } from './group-operations'
 import { captionBoxHeight, sanitizeAdjust, sanitizeBlend, sanitizeCaptions, sanitizeCaptionStyle, sanitizeCrop, sanitizeGradient, sanitizeKey, sanitizeSpeed } from './layer-looks'
 import { sanitizeTransition } from './layer-transitions'
+import { createId } from '../utils/id'
+import { sanitizeEnhance } from './sound-settings'
+import { moveSpans, sanitizeBox, sanitizeSpans, sanitizeTextMotion } from './text-format'
 import { LIMITS } from './types'
-import type { Layer, LayerPatch, LayerShadow, LayerType } from './types'
+import type { KeyframeTracks, Layer, LayerPatch, LayerShadow, LayerType } from './types'
 
 /**
  * Pure, immutable operations on a scene's layer list. Every function returns a
@@ -31,6 +34,19 @@ export function removeLayers(layers: readonly Layer[], ids: ReadonlySet<string> 
   return dissolveSingletons(normalizeZIndices(layers.filter((layer) => !toRemove.has(layer.id))))
 }
 
+
+/** Deep-copies a layer with new layer and keyframe ids. */
+export function cloneLayerWithNewIds(layer: Layer, offset = 0, groupId: string | null = null): Layer {
+  const tracks: KeyframeTracks = Object.fromEntries(
+    Object.entries(layer.animation.tracks).map(([property, track]) => [property, track?.map((key) => ({ ...key, id: createId() }))]),
+  )
+  // Position keyframes override x/y, so they are offset too.
+  for (const property of ['x', 'y'] as const) {
+    tracks[property] = tracks[property]?.map((key) => ({ ...key, value: key.value + offset }))
+    if (!tracks[property]) delete tracks[property]
+  }
+  return { ...layer, id: createId(), groupId, x: layer.x + offset, y: layer.y + offset, animation: { tracks } }
+}
 
 function finite(value: number | undefined, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback
@@ -83,7 +99,20 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
   if (patch.zIndex !== undefined) next.zIndex = Math.max(0, Math.round(finite(patch.zIndex, layer.zIndex)))
 
   if (layer.type === 'text') {
-    if (patch.text !== undefined) next.text = patch.text.slice(0, LIMITS.textLength)
+    if (patch.text !== undefined) {
+      const text = patch.text.slice(0, LIMITS.textLength)
+      next.text = text
+      // Coloured words keep their colour while text is typed around them.
+      if (layer.spans && patch.spans === undefined) next.spans = moveSpans(layer.spans, layer.text, text)
+    }
+    if (patch.spans !== undefined) next.spans = sanitizeSpans(patch.spans, String(next.text).length)
+    if (patch.letterSpacing !== undefined) next.letterSpacing = clamp(finite(patch.letterSpacing, 0), -20, 200) || undefined
+    if (patch.lineHeight !== undefined) next.lineHeight = clamp(finite(patch.lineHeight, 1.2), 0.6, 4)
+    // Given as undefined, these are taken away again.
+    if ('textCase' in patch) next.textCase = patch.textCase
+    if (patch.bend !== undefined) next.bend = Math.round(clamp(finite(patch.bend, 0), -100, 100)) || undefined
+    if ('box' in patch) next.box = patch.box && sanitizeBox(patch.box)
+    if ('motion' in patch) next.motion = patch.motion && sanitizeTextMotion(patch.motion)
     if (patch.fontSize !== undefined) {
       next.fontSize = clamp(finite(patch.fontSize, layer.fontSize), LIMITS.minFontSize, LIMITS.maxFontSize)
     }
@@ -101,12 +130,14 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
     if (patch.volume !== undefined) next.volume = clamp(finite(patch.volume, layer.volume), 0, LIMITS.maxVolume)
     if (patch.muted !== undefined) next.muted = patch.muted
     if (patch.smooth !== undefined) next.smooth = patch.smooth
+    if ('enhance' in patch) next.enhance = patch.enhance && sanitizeEnhance(patch.enhance)
     if (patch.speed !== undefined) {
       const speed = sanitizeSpeed(patch.speed)
       const change = layer.speed / speed
       // The first picture stays, and the clip gets longer or shorter so the same part of the video is shown.
       next.speed = speed
       next.startFrame = layer.inFrame - (layer.inFrame - layer.startFrame) * change
+      if (layer.ramp) next.ramp = { ...layer.ramp, frames: layer.ramp.frames * change }
       if (layer.outFrame !== null) next.outFrame = Math.round(clamp(layer.inFrame + (layer.outFrame - layer.inFrame) * change, layer.inFrame + 1, LIMITS.maxDurationFrames))
     }
   } else if (layer.type === 'rectangle') {

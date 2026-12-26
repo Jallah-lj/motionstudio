@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, BLEND_MODES, CAPTION_MOTIONS, CURRENT_SCHEMA_VERSION, EASINGS, FADE_SIDES, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES, SHAPE_IDS, TRANSITION_CURVES, TRANSITION_KINDS } from './types'
+import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, BLEND_MODES, CAPTION_MOTIONS, CURRENT_SCHEMA_VERSION, EASINGS, FADE_SIDES, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES, SHAPE_IDS, TEXT_BOX_FITS, TEXT_CASES, TEXT_MOTIONS, TEXT_UNITS, TRANSITION_CURVES, TRANSITION_KINDS } from './types'
 import type { AudioAsset, AudioClip, ImageAsset, KeyframeTracks, Layer, Project, ProjectSummary, VideoAsset } from './types'
 
 /**
@@ -98,6 +98,16 @@ const baseLayerShape = {
   animation: z.object({ tracks: tracksSchema }),
 }
 
+const enhanceSchema = z.object({
+  clean: percent,
+  voice: z.boolean(),
+  bass: z.number().min(-LIMITS.maxEqGain).max(LIMITS.maxEqGain),
+  mid: z.number().min(-LIMITS.maxEqGain).max(LIMITS.maxEqGain),
+  treble: z.number().min(-LIMITS.maxEqGain).max(LIMITS.maxEqGain),
+  pitch: z.number().min(-LIMITS.maxPitch).max(LIMITS.maxPitch),
+  level: z.number().min(-LIMITS.maxLevelGain).max(LIMITS.maxLevelGain),
+})
+
 export const layerSchema: z.ZodType<Layer> = z.discriminatedUnion('type', [
   z.object({ ...baseLayerShape, type: z.literal('rectangle'), cornerRadius: z.number().min(0).max(LIMITS.maxCoordinate) }),
   z.object({ ...baseLayerShape, type: z.literal('circle') }),
@@ -113,6 +123,18 @@ export const layerSchema: z.ZodType<Layer> = z.discriminatedUnion('type', [
     align: z.enum(['left', 'center', 'right']),
     captions: z.array(z.object({ start: frameNumber, end: frameNumber, text: z.string().max(LIMITS.captionLength), words: z.array(frameNumber).max(LIMITS.captionLength).optional() })).max(LIMITS.captionsPerLayer).nullable(),
     captionStyle: z.object({ motion: z.enum(CAPTION_MOTIONS), color: colour }).nullable(),
+    letterSpacing: z.number().min(-20).max(200).optional(),
+    lineHeight: z.number().min(0.6).max(4).optional(),
+    textCase: z.enum(TEXT_CASES).optional(),
+    bend: signedPercent.optional(),
+    box: z.object({ color: colour, opacity: fraction, padding: z.number().min(0).max(200), radius: percent, fit: z.enum(TEXT_BOX_FITS) }).optional(),
+    spans: z
+      .array(z.object({ start: z.number().int().min(0).max(LIMITS.textLength), end: z.number().int().min(1).max(LIMITS.textLength), color: colour.optional(), fontStyle: z.enum(['normal', 'bold', 'italic', 'italic bold']).optional(), size: z.number().min(0.25).max(4).optional(), mark: colour.optional() }))
+      .max(LIMITS.spansPerText)
+      .optional(),
+    motion: z
+      .object({ kind: z.enum(TEXT_MOTIONS), by: z.enum(TEXT_UNITS), frames: z.number().min(1).max(LIMITS.maxTextMotionFrames), stagger: z.number().min(0).max(LIMITS.maxTextMotionFrames), color: colour, leave: z.boolean() })
+      .optional(),
   }),
   z.object({ ...baseLayerShape, type: z.literal('image'), assetId: id, original }),
   z.object({
@@ -125,6 +147,20 @@ export const layerSchema: z.ZodType<Layer> = z.discriminatedUnion('type', [
     smooth: z.boolean().default(true),
     volume: z.number().min(0).max(LIMITS.maxVolume),
     muted: z.boolean(),
+    from: z.number().min(-LIMITS.maxVideoSeconds).max(LIMITS.maxVideoSeconds * 2).optional(),
+    reversed: z.boolean().optional(),
+    still: z.boolean().optional(),
+    ramp: z
+      .object({
+        frames: z.number().positive().max(LIMITS.maxDurationFrames * 40),
+        points: z
+          .array(z.object({ at: fraction, speed: z.number().min(LIMITS.minRampSpeed).max(LIMITS.maxRampSpeed) }))
+          .min(2)
+          .max(LIMITS.rampPoints)
+          .refine((points) => points[0].at === 0 && points[points.length - 1].at === 1 && points.every((point, index) => index === 0 || point.at > points[index - 1].at), 'Speed points must be in order'),
+      })
+      .optional(),
+    enhance: enhanceSchema.optional(),
   }),
 ])
 
@@ -204,6 +240,8 @@ export const audioClipSchema: z.ZodType<AudioClip> = z.object({
   fadeIn: seconds,
   fadeOut: seconds,
   muted: z.boolean(),
+  enhance: enhanceSchema.optional(),
+  levels: z.array(z.object({ at: seconds, volume: z.number().min(0).max(LIMITS.maxVolume) })).max(LIMITS.volumePointsPerClip).optional(),
 })
 
 export const sceneSchema = z.object({
@@ -231,6 +269,7 @@ export const projectSchema: z.ZodType<Project> = z
     audioAssets: z.array(audioAssetSchema).max(LIMITS.audioAssetsPerProject),
     mediaIds: z.array(id).max(LIMITS.assetsPerProject + LIMITS.videoAssetsPerProject + LIMITS.audioAssetsPerProject).optional(),
     videoAssets: z.array(videoAssetSchema).max(LIMITS.videoAssetsPerProject),
+    guides: z.object({ x: z.array(coordinate).max(LIMITS.guidesPerAxis), y: z.array(coordinate).max(LIMITS.guidesPerAxis) }).optional(),
   })
   .superRefine((project, ctx) => {
     const assetIds = new Set(project.assets.map((asset) => asset.id))

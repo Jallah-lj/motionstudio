@@ -6,6 +6,9 @@ import { selectActiveScene, useProjectStore } from '../stores/project-store'
 
 const audio = new AudioPlayer()
 
+/** How loud the editor plays right now; 1 is as loud as it can be without distorting. */
+export const playbackLevel = (): number => audio.level()
+
 /**
  * Advances the playhead in real time while playing, looping at the end of the
  * scene. Time-based (not frame-counting) so playback speed is independent of

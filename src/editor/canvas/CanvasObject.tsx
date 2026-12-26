@@ -3,6 +3,7 @@ import type { RefObject } from 'react'
 import type Konva from 'konva'
 import { Ellipse, Image as KonvaImage, Path, Rect, Text } from 'react-konva'
 import type { ImageLayer, Layer, VideoLayer } from '../../engine/types'
+import { needsRichText } from '../../engine/text-format'
 import { useImageElement } from '../../hooks/useImageElement'
 import { useLiveVideo } from '../../hooks/useLiveVideo'
 import { baseAttrs, geometryAttrs } from '../../render/layer-shapes'
@@ -51,7 +52,7 @@ function CanvasObjectComponent({
 
   // Text boxes grow/shrink vertically to fit their content (Konva computes the wrapped height).
   const typing = layer.reveal < 1
-  const textKey = layer.type === 'text' ? `${layer.text}|${layer.fontSize}|${layer.fontFamily}|${layer.fontStyle}|${layer.width}` : ''
+  const textKey = layer.type === 'text' ? JSON.stringify([layer.text, layer.fontSize, layer.fontFamily, layer.fontStyle, layer.width, layer.letterSpacing, layer.lineHeight, layer.textCase, layer.bend, layer.spans, layer.align, needsRichText(layer)]) : ''
   useLayoutEffect(() => {
     // Half-typed text is shorter than the box it will fill; captions keep room for two lines.
     if (layer.type !== 'text' || layer.captions || !nodeRef.current || typing) return

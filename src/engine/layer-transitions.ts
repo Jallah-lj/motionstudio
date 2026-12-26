@@ -109,7 +109,9 @@ function apply<T extends Layer>(layer: T, transition: LayerTransition, progress:
 }
 
 /** Lays the layer's transitions over a layer already resolved for `frame`. */
-export function withTransitions<T extends Layer>(resolved: T, frame: number, durationFrames: number): T {
+export function withTransitions<T extends Layer>(source: T, frame: number, durationFrames: number): T {
+  // Text that moves letter by letter needs to know how long it has been there.
+  const resolved = source.type === 'text' && source.motion ? { ...source, played: { since: frame - source.inFrame, left: source.motion.leave ? layerEnd(source, durationFrames) - frame : null } } : source
   const { enter, exit } = resolved
   if (!enter && !exit) return resolved
   const lengths = transitionLengths(resolved, durationFrames)

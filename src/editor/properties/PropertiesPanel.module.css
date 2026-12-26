@@ -436,3 +436,21 @@
   .row + .row { margin-top: 10px; }
   .rowLabel { font-weight: 500; }
 }
+
+/* Two buttons side by side, or below each other where the panel is narrow. */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+.pair .actionButton {
+  height: auto;
+  min-height: 32px;
+  padding: 5px 8px;
+  line-height: 1.25;
+}
+.actionButton[aria-pressed='true'] {
+  background: var(--color-accent-soft-solid);
+  color: var(--color-accent-text);
+}

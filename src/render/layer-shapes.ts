@@ -2,8 +2,10 @@ import { pivotOffset } from '../engine/geometry'
 import { shapePath } from '../engine/shapes'
 import type { Layer, TextLayer } from '../engine/types'
 import { withOpacity } from '../utils/color'
+import { DEFAULT_LINE_HEIGHT, inCase, needsRichText } from '../engine/text-format'
 import { captionScene } from './caption-paint'
 import { pictureAttrs } from './picture-paint'
+import { layoutOf, richTextScene } from './rich-text'
 
 /**
  * Konva geometry for a layer, shared by the editor canvas and the offline
@@ -13,7 +15,6 @@ import { pictureAttrs } from './picture-paint'
  */
 export type ShapeKind = 'Rect' | 'Ellipse' | 'Path' | 'Text' | 'Image'
 
-export const TEXT_LINE_HEIGHT = 1.2
 export const IMAGE_PLACEHOLDER = { fill: '#d5d8de', stroke: '#9aa0ab', strokeWidth: 1, dash: [6, 4] } as const
 
 export function shapeKind(layer: Layer, imageReady: boolean): ShapeKind {
@@ -135,22 +136,25 @@ export function geometryAttrs(layer: Layer, imageReady: boolean): Record<string,
     }
     case 'shape':
       return { data: shapePath(layer.shape, layer.width, layer.height) }
-    case 'text':
+    case 'text': {
+      const rich = needsRichText(layer)
       return {
         width: layer.width,
-        text: revealedText(layer),
+        text: inCase(revealedText(layer), layer.textCase),
         fontSize: layer.fontSize,
         fontFamily: layer.fontFamily,
         fontStyle: layer.fontStyle,
         align: layer.align,
         wrap: 'word',
         // Captions stand on the bottom of a fixed box; other text sets the height itself.
-        height: layer.captions ? layer.height : undefined,
+        height: layer.captions ? layer.height : rich ? layoutOf(layer).height : undefined,
         verticalAlign: layer.captions ? 'bottom' : 'top',
-        lineHeight: TEXT_LINE_HEIGHT,
+        lineHeight: layer.captions ? DEFAULT_LINE_HEIGHT : (layer.lineHeight ?? DEFAULT_LINE_HEIGHT),
+        letterSpacing: layer.captions ? 0 : ((layer.letterSpacing ?? 0) / 100) * layer.fontSize,
         // Undefined keeps Konva's own drawing.
-        sceneFunc: layer.captions && layer.captionStyle ? captionScene(layer, layer.captionStyle) : undefined,
+        sceneFunc: layer.captions && layer.captionStyle ? captionScene(layer, layer.captionStyle) : rich ? richTextScene(layer) : undefined,
       }
+    }
     case 'image':
     case 'video':
       return imageReady

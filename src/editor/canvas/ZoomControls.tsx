@@ -6,6 +6,7 @@ import { Icons } from '../../components/icons'
 import { useCanvasStore } from '../../stores/canvas-store'
 import { selectCanRedo, selectCanUndo, useProjectStore } from '../../stores/project-store'
 import styles from './AnimationCanvas.module.css'
+import { GuidesMenu } from './CanvasOverlays'
 import { ZOOM_STEP } from './zoom-step'
 
 export function ZoomControls({ scale, selection }: { scale: number; selection: Layer[] }) {
@@ -58,6 +59,7 @@ export function ZoomControls({ scale, selection }: { scale: number; selection: L
       >
         <Icons.Onion />
       </button>
+      <GuidesMenu className={`${styles.zoomButton} ${styles.inMore}`} />
       {selection.length > 0 && (
         <button type="button" className={styles.zoomButton} onClick={focusSelection} aria-label="Zoom to selection" title="Zoom to selection" data-testid="zoom-selection">
           <ScanSearch size={16} /><span className={styles.phoneName}>Zoom</span>

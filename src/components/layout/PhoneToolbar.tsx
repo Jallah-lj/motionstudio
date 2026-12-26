@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import { hasSafeZones, SAFE_ZONES } from '../../engine/safe-zones'
+import { gapsBetweenClips } from '../../engine/ripple-operations'
+import { closeAllGaps, rippleDeleteSelection } from '../../services/clip-editing'
+import { useSelectionStore } from '../../stores/selection-store'
+import { useTimelineStore } from '../../stores/timeline-store'
 import { ZOOM_STEP } from '../../editor/canvas/zoom-step'
 import { useAuthStore } from '../../stores/auth-store'
 import { useCanvasStore } from '../../stores/canvas-store'
@@ -63,6 +68,9 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
   const duration = scene.durationFrames
   const zoomTimeline = (factor: number) => setTimelineScale(clampScale(clampScale(timelineScale, duration) * factor, duration))
   const size = { width, height }
+  const hasSelection = useSelectionStore((state) => state.selectedIds.length > 0 || state.selectedAudioId !== null)
+  const magnetic = useTimelineStore((state) => state.magnetic)
+  const toggleMagnetic = useTimelineStore((state) => state.toggleMagnetic)
 
   return (
     <ToolSheet title="More" onClose={onClose}>
@@ -89,6 +97,15 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
       {scene.markers.length > 0 && <Tool name="Clear markers" icon={<Icons.Trash />} onClick={() => updateScene({ markers: [] })} testId="more-clear-markers" />}
       <Tool name="Snapping" icon={<Icons.Magnet />} toggled={canvas.snapEnabled} onClick={canvas.toggleSnap} testId="more-snapping" />
       <Tool name="Ghost frames" icon={<Icons.Onion />} toggled={canvas.onionSkin} onClick={canvas.toggleOnionSkin} testId="more-ghost" />
+      <Tool name="Thirds" icon={<Icons.Thirds />} toggled={canvas.thirds} onClick={canvas.toggleThirds} testId="more-thirds" />
+      <Tool name="Rulers" icon={<Icons.Ruler />} toggled={canvas.rulers} onClick={canvas.toggleRulers} testId="more-rulers" />
+      {hasSafeZones(size) &&
+        SAFE_ZONES.map(({ id, label }) => (
+          <Tool key={id} name={label} label={`Safe zone for ${label}`} icon={<Icons.SafeZone />} toggled={canvas.safeZone === id} onClick={() => canvas.setSafeZone(canvas.safeZone === id ? null : id)} testId={`more-safe-${id}`} />
+        ))}
+      <Tool name="Keep clips joined" icon={<Icons.Magnet />} toggled={magnetic} onClick={toggleMagnetic} testId="more-magnetic" />
+      {hasSelection && <Tool name="Delete and close up" icon={<Icons.RippleDelete />} onClick={rippleDeleteSelection} testId="more-ripple-delete" />}
+      {gapsBetweenClips(scene, size).length > 0 && <Tool name="Close gaps" icon={<Icons.RippleDelete />} onClick={closeAllGaps} testId="more-close-gaps" />}
       <Tool name="Zoom in picture" icon={<Icons.Plus />} onClick={() => canvas.zoomBy(ZOOM_STEP, size)} testId="more-zoom-in" />
       <Tool name="Zoom out picture" icon={<Icons.Minus />} onClick={() => canvas.zoomBy(1 / ZOOM_STEP, size)} testId="more-zoom-out" />
       <Tool name="Zoom in timeline" icon={<Icons.Widen />} onClick={() => zoomTimeline(1.6)} testId="more-timeline-in" />

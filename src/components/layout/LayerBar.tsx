@@ -1,13 +1,20 @@
 import { transitionLengths } from '../../engine/layer-transitions'
 import type { Layer } from '../../engine/types'
 import { useEditorStore } from '../../stores/editor-store'
-import { useProjectStore } from '../../stores/project-store'
+import { rippleDropFrame, rippleTrimRange } from '../../engine/ripple-operations'
+import { followsMagnet, moveWithRipple, trimWithRipple } from '../../services/clip-editing'
+import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import { clamp } from '../../utils/math'
 import styles from './BottomTimeline.module.css'
 import { ClipThumbnails } from './ClipThumbnails'
+import { Icons } from '../icons'
+import { RampLine } from './RampLine'
 import type { TimelineView } from './timeline-scale'
 import { useTimelineDrag } from './useTimelineDrag'
+
+/** Where a dragged clip would be inserted between the others, or null when it is the only one. */
+const dropPlace = (layer: Layer, delta: number) => rippleDropFrame(selectActiveScene(useProjectStore.getState()), layer.id, delta, useProjectStore.getState().project)
 
 /** The time a layer is on screen. Drag it to move the layer in time, or drag either end to trim it. */
 export function LayerBar({ layer, durationFrames, view }: { layer: Layer; durationFrames: number; view: TimelineView }) {
@@ -22,6 +29,12 @@ export function LayerBar({ layer, durationFrames, view }: { layer: Layer; durati
   const range = (mode: 'start' | 'end' | 'move' | null, delta: number) => {
     const end = Math.min(layer.outFrame ?? durationFrames, durationFrames)
     const start = Math.min(layer.inFrame, end - 1)
+    if (mode && mode !== 'move' && followsMagnet(layer)) {
+      // The others make room, so only the video itself is a limit.
+      const { least, most } = rippleTrimRange(selectActiveScene(useProjectStore.getState()), layer, mode, useProjectStore.getState().project)
+      const by = clamp(delta, least, most)
+      return mode === 'start' ? { start: start + Math.max(by, -start), end } : { start, end: end + by }
+    }
     if (mode === 'move') {
       const moved = clamp(delta, -start, durationFrames - 1 - start)
       return { start: start + moved, end: layer.outFrame === null && moved > 0 ? end : Math.min(end + moved, durationFrames) }
@@ -32,8 +45,13 @@ export function LayerBar({ layer, durationFrames, view }: { layer: Layer; durati
     }
   }
   const { mode, delta, handlers } = useTimelineDrag<'start' | 'end' | 'move'>(
+    layer.id,
     () => select(layer.id),
     (dropped, frames) => {
+      if (followsMagnet(layer)) {
+        if (dropped !== 'move') return trimWithRipple(layer.id, dropped, frames)
+        if (dropPlace(layer, frames) !== null) return moveWithRipple(layer.id, frames)
+      }
       if (dropped === 'move') return shiftLayer(layer.id, frames)
       const next = range(dropped, frames)
       // Reaching the end means "until the scene ends", even if the scene gets longer later.
@@ -43,6 +61,7 @@ export function LayerBar({ layer, durationFrames, view }: { layer: Layer; durati
       const { start, end } = range(null, 0)
       return dragged === 'start' ? [start] : dragged === 'end' ? [end] : [start, end]
     },
+    (dragged, frames) => (dragged === 'move' && followsMagnet(layer) ? dropPlace(layer, frames) : null),
   )
   const { start, end } = range(mode, delta)
   const duration = ((end - start) / fps).toFixed(2) + 's'
@@ -52,6 +71,8 @@ export function LayerBar({ layer, durationFrames, view }: { layer: Layer; durati
     <>
       <div
         className={styles.trackBar}
+        data-dragging={mode ? '' : undefined}
+        data-timing={layer.type === 'video' && (layer.still || layer.reversed || layer.ramp) ? '' : undefined}
         style={{ left: start * scale, width: (end - start) * scale, backgroundImage: image && `url(${image.dataUrl})` }}
         data-media={video || image ? '' : undefined}
         title={layer.name + ' · ' + duration + (layer.locked ? ' · Locked' : ' · Drag to move')}
@@ -65,10 +86,13 @@ export function LayerBar({ layer, durationFrames, view }: { layer: Layer; durati
         )}
         {(end - start) * scale > 50 && (
           <span className={styles.clipName}>
+            {layer.type === 'video' && layer.still && <Icons.Freeze size={13} />}
+            {layer.type === 'video' && layer.reversed && <Icons.Reverse size={13} />}
             <span>{layer.name}</span>
             {(end - start) * scale > 120 && <small>{duration}</small>}
           </span>
         )}
+        {layer.type === 'video' && layer.ramp && <RampLine ramp={layer.ramp} left={(layer.startFrame - layer.inFrame) * scale} width={layer.ramp.frames * scale} />}
         {(['enter', 'exit'] as const).map((side) => layer[side] && <span key={side} className={styles.transitionMark} data-side={side} style={{ width: lengths[side] * scale }} data-testid={`transition-mark-${side}`} />)}
       </div>
       {!layer.locked && (

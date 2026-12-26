@@ -9,6 +9,9 @@ import type { AudioClip, AudioClipPatch } from '../../engine/types'
 import { markBeats } from '../../services/beat-markers'
 import { duplicateSelection, splitSelection } from '../../services/clipboard'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
+import { blendWithNext, cutPauses, lowerUnderSpeech } from '../../services/sound-editing'
+import { copyLook, openPasteLook } from '../../services/copy-look'
+import { EnhanceProperties } from './SoundProperties'
 import styles from './PropertiesPanel.module.css'
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -84,6 +87,27 @@ export function AudioProperties({ clip }: { clip: AudioClip }) {
         </Row>
       </div>
       <div className={styles.group}>
+        <EnhanceProperties enhance={clip.enhance} id={clip.id} onChange={(enhance, key) => update({ enhance }, key)}>
+          <button type="button" className={styles.actionButton} title="Makes this sound quieter whenever a voice or video is heard" onClick={() => void lowerUnderSpeech(clip.id)} data-testid="duck">
+            <Icons.Beats /> Dip for voices
+          </button>
+          <button type="button" className={styles.actionButton} onClick={() => void cutPauses(clip.id)} data-testid="cut-pauses">
+            <Icons.Scissors /> Cut pauses
+          </button>
+          <button type="button" className={styles.actionButton} onClick={() => blendWithNext(clip.id)} data-testid="blend-next">
+            <Icons.Transition /> Blend into next
+          </button>
+        </EnhanceProperties>
+        <p className={styles.note}>
+          Double-click the line on the sound in the timeline to change the volume along the way.
+          {clip.levels && (
+            <button type="button" className={styles.actionButton} style={{ width: '100%', marginTop: 8 }} onClick={() => update({ levels: [] })} data-testid="clear-levels">
+              Remove the volume points
+            </button>
+          )}
+        </p>
+      </div>
+      <div className={styles.group}>
         <button type="button" className={styles.actionButton} style={{ width: '100%' }} onClick={() => void markBeats(clip)} data-testid="mark-beats">
           <Icons.Beats /> Mark the beats
         </button>
@@ -112,6 +136,14 @@ export function AudioProperties({ clip }: { clip: AudioClip }) {
           </button>
           <button type="button" className={styles.actionButton} onClick={() => removeAudioClip(clip.id)} data-testid="audio-delete">
             <Icons.Trash /> Delete
+          </button>
+        </Row>
+        <Row label="Settings">
+          <button type="button" className={styles.actionButton} onClick={copyLook} title="Ctrl + Alt + C" data-testid="copy-look">
+            <Icons.Duplicate /> Copy
+          </button>
+          <button type="button" className={styles.actionButton} onClick={openPasteLook} title="Ctrl + Alt + V" data-testid="open-paste-look">
+            <Icons.Paste /> Paste
           </button>
         </Row>
       </div>

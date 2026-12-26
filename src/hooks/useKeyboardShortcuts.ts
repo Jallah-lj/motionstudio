@@ -4,6 +4,8 @@ import { resolveLayerAtFrame } from '../engine/animation'
 import type { LayerPatch } from '../engine/types'
 import { groupSelection, ungroupSelection } from '../services/grouping'
 import { copySelection, cutSelection, duplicateSelection, pasteClipboard, splitSelection } from '../services/clipboard'
+import { rippleDeleteSelection } from '../services/clip-editing'
+import { copyLook, openPasteLook } from '../services/copy-look'
 import { deleteSelection } from '../services/delete-selection'
 import { getDesktop } from '../services/desktop'
 import { openProjectFile, saveProject, saveProjectAs } from '../services/project-files'
@@ -55,6 +57,13 @@ export function useKeyboardShortcuts(): void {
         project.redo()
         return
       }
+      // By key position: Alt changes the letter on many keyboards.
+      if (mod && event.altKey && !editor.isPreviewing && (event.code === 'KeyC' || event.code === 'KeyV')) {
+        event.preventDefault()
+        if (event.code === 'KeyC') copyLook()
+        else openPasteLook()
+        return
+      }
       if (mod && !editor.isPreviewing && (key === 'c' || key === 'x' || key === 'v' || key === 'd')) {
         event.preventDefault()
         if (key === 'c') copySelection()
@@ -99,7 +108,11 @@ export function useKeyboardShortcuts(): void {
       }
       if (editor.isPreviewing) return
 
-      const { selectedIds } = useSelectionStore.getState()
+      const { selectedIds, selectedKeyframes } = useSelectionStore.getState()
+      if ((key === 'delete' || key === 'backspace') && event.shiftKey && selectedKeyframes.length === 0 && rippleDeleteSelection()) {
+        event.preventDefault()
+        return
+      }
       if ((key === 'delete' || key === 'backspace') && deleteSelection()) {
         event.preventDefault()
         return

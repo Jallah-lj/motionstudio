@@ -1,6 +1,7 @@
 import type { Input, WrappedCanvas } from 'mediabunny'
 import { isOnScreen } from '../engine/animation'
 import type { Project, Scene, VideoLayer } from '../engine/types'
+import { rateAt } from '../engine/clip-timing'
 import { videoAssetOf, videoTimeAt } from '../engine/video-operations'
 import { mediaBlob } from '../media/media-library'
 
@@ -34,9 +35,24 @@ function mix(canvas: HTMLCanvasElement, first: WrappedCanvas, second: WrappedCan
   return canvas
 }
 
+/** Pictures of a reversed clip that are kept at once. More would be faster to decode, but large videos would fill the memory. */
+const BACKWARDS_BATCH = 12
+
 /**
- * Exact video pictures for export. All timestamps are known up front and only
- * move forward, so each video is decoded once, straight through.
+ * Videos can only be decoded forwards. So a clip that runs backwards is read in
+ * short stretches, each forwards, and handed on from its end to its beginning.
+ */
+async function* backwards(read: (at: number[]) => AsyncGenerator<WrappedCanvas | null, void, unknown>, wanted: readonly number[]): AsyncGenerator<WrappedCanvas | null, void, unknown> {
+  for (let start = 0; start < wanted.length; start += BACKWARDS_BATCH) {
+    const batch: (WrappedCanvas | null)[] = []
+    for await (const picture of read(wanted.slice(start, start + BACKWARDS_BATCH).reverse())) batch.push(picture)
+    yield* batch.reverse()
+  }
+}
+
+/**
+ * Exact video pictures for export. All timestamps are known up front, so each
+ * video is decoded straight through, or in stretches when it runs backwards.
  */
 export async function openVideoFrames(project: Project, scene: Scene, frames: readonly number[], speed = 1): Promise<VideoFrameFeed> {
   const pictures: VideoPictures = new Map()
@@ -68,9 +84,14 @@ export async function openVideoFrames(project: Project, scene: Scene, frames: re
         // Half a frame in, so rounding never picks the picture before.
         const halfFrame = 0.5 / project.fps
         const wanted = times.map((time) => first + time + halfFrame)
-        const read = (at: number[]) => new CanvasSink(track, { poolSize: 3, alpha: asset.mimeType === 'video/webm' }).canvasesAtTimestamps(at)
+        const read = (at: number[], poolSize = 3) => new CanvasSink(track, { poolSize, alpha: asset.mimeType === 'video/webm' }).canvasesAtTimestamps(at)
+        if (layer.reversed) {
+          readers.set(layer, backwards((at) => read(at, BACKWARDS_BATCH), wanted))
+          continue
+        }
         readers.set(layer, read(wanted))
-        if (layer.speed * speed < 1 && layer.smooth) {
+        const slow = layer.ramp ? frames.some((frame) => isOnScreen(layer, frame) && rateAt(layer, frame) * speed < 1) : layer.speed * speed < 1
+        if (slow && layer.smooth && !layer.still) {
           const { averagePacketRate } = await track.computePacketStats(60)
           if (averagePacketRate > 0) following.set(layer, { reader: read(wanted.map((time) => time + 1 / averagePacketRate)), times: wanted, done: 0, mixed: document.createElement('canvas') })
         }

@@ -222,6 +222,8 @@
   border-radius: var(--radius-md);
 }
 
+.shell[data-rulers]:not([data-previewing]) .focusCanvas { top: 28px; }
+
 .focusCanvas:hover, .focusCanvas[aria-pressed=true] {
   color: var(--color-accent-text);
 }

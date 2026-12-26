@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { Icons } from '../../components/icons'
 import { ColorField } from '../../components/ui/ColorField'
 import { LookGrid } from '../../components/ui/LookGrid'
@@ -9,6 +8,7 @@ import { CAPTION_MOTION_LABELS } from '../../engine/captions'
 import { cropToAspect, GRADIENTS, NEUTRAL_ADJUST, SIGNED } from '../../engine/layer-looks'
 import { LIMITS } from '../../engine/types'
 import type { CaptionCue, ImageLayer, Layer, LayerPatch, PictureAdjust, PictureCrop, TextLayer, VideoLayer } from '../../engine/types'
+import { Row, SliderRow } from './rows'
 import { usePictureSample } from '../../hooks/usePictureSample'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, selectLayers, useProjectStore } from '../../stores/project-store'
@@ -16,64 +16,6 @@ import { formatClock } from '../../utils/format'
 import styles from './PropertiesPanel.module.css'
 
 type Update = (patch: LayerPatch, coalesceKey?: string) => void
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className={styles.row}>
-      <span className={styles.rowLabel}>{label}</span>
-      <div className={styles.rowFields}>{children}</div>
-    </div>
-  )
-}
-
-interface SliderProps {
-  label: string
-  value: number
-  min: number
-  max: number
-  unit?: string
-  onChange: (value: number) => void
-  testId: string
-}
-
-function SliderRow({ label, value, min, max, unit = '', onChange, testId }: SliderProps) {
-  return (
-    <Row label={label}>
-      <input type="range" className={styles.slider} min={min} max={max} value={value} aria-label={`${label} slider`} onChange={(event) => onChange(Number(event.target.value))} />
-      <NumberField label={unit} value={value} min={min} max={max} decimals={0} onCommit={onChange} testId={testId} />
-    </Row>
-  )
-}
-
-const SPEEDS = [0.25, 0.5, 1, 1.5, 2, 4]
-
-export function SpeedProperties({ layer, onUpdate }: { layer: VideoLayer; onUpdate: Update }) {
-  const setVideoSpeed = useProjectStore((state) => state.setVideoSpeed)
-  return (
-    <Section id="speed" title="Speed">
-      <div className={styles.chips} role="group" aria-label="Speed">
-        {SPEEDS.map((speed) => (
-          <button key={speed} type="button" aria-pressed={layer.speed === speed} onClick={() => setVideoSpeed(layer.id, speed)} data-testid={`speed-${speed}`}>
-            {speed}×
-          </button>
-        ))}
-      </div>
-      <Row label="Exact">
-        <NumberField label="×" value={layer.speed} min={LIMITS.minSpeed} max={LIMITS.maxSpeed} decimals={2} onCommit={(speed) => setVideoSpeed(layer.id, speed)} testId="prop-speed" />
-        <span className={styles.hint}>{layer.speed < 1 ? 'Slow motion' : layer.speed > 1 ? 'Faster' : 'Normal'}</span>
-      </Row>
-      {layer.speed < 1 && (
-        <label className={styles.check}>
-          <input type="checkbox" checked={layer.smooth} onChange={(event) => onUpdate({ smooth: event.target.checked })} data-testid="prop-smooth" />
-          <span>
-            Smooth slow motion
-            <small>Blends the pictures in the exported video</small>
-          </span>
-        </label>
-      )}
-    </Section>
-  )
-}
 
 const SHAPES: { label: string; aspect: number | null; radius?: number }[] = [
   { label: 'Whole', aspect: null },

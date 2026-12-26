@@ -2,9 +2,11 @@ import { Maximize2, Minimize2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { AutoEditAgain } from '../components/layout/AutoEditAgain'
 import { AutoEditDialog } from '../components/layout/AutoEditDialog'
+import { PasteLookDialog } from '../components/layout/PasteLookDialog'
 import { ReportDialog } from '../components/layout/ReportDialog'
 import { ResizeDialog } from '../components/layout/ResizeDialog'
 import { useEditorStore } from '../stores/editor-store'
+import { useCanvasStore } from '../stores/canvas-store'
 import { BottomTimeline } from '../components/layout/BottomTimeline'
 import { LeftToolbar } from '../components/layout/LeftToolbar'
 import { AuthDialog } from '../components/layout/AuthDialog'
@@ -34,6 +36,7 @@ export function EditorPage() {
   useSelectionPruning()
   const shellRef = useRef<HTMLDivElement>(null)
   usePanelSizes(shellRef)
+  const rulers = useCanvasStore((state) => state.rulers)
   const [focus, setFocus] = useState<'canvas' | 'timeline' | null>(null)
   useEffect(() => {
     if (!focus) return
@@ -48,7 +51,7 @@ export function EditorPage() {
   const canvasLabel = focus === 'canvas' ? 'Restore workspace' : 'Maximize canvas'
 
   return (
-    <div ref={shellRef} className={styles.shell} data-focus={focus ?? undefined} data-testid="editor">
+    <div ref={shellRef} className={styles.shell} data-focus={focus ?? undefined} data-rulers={rulers || undefined} data-testid="editor">
       <div className={styles.top}>
         <TopBar />
         <TopNotice />
@@ -81,6 +84,7 @@ export function EditorPage() {
       <Notifications />
       <WelcomeDialog />
       <ProjectDialog />
+      <PasteLookDialog />
       <AuthDialog />
       <ConflictDialog />
     </div>

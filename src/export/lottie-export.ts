@@ -3,6 +3,7 @@ import { keyframeValueOf, resolveLayerAtFrame, sampleTrack } from '../engine/ani
 import { bakeTransitions } from '../engine/layer-transitions'
 import { sortByZIndex } from '../engine/layer-operations'
 import { DEFAULT_BEZIER } from '../engine/types'
+import { DEFAULT_LINE_HEIGHT, inCase, needsRichText } from '../engine/text-format'
 import { revealedText } from '../render/layer-shapes'
 import type { BezierCurve } from '../utils/bezier'
 import { numberToColor } from '../utils/color'
@@ -258,10 +259,11 @@ function textLayer(layer: TextLayer, index: number, scene: Scene) {
             s: {
               s: layer.fontSize,
               f: fontName(layer),
-              t: text.replace(/\r?\n/g, '\r'),
+              t: inCase(text, layer.textCase).replace(/\r?\n/g, '\r'),
               j: JUSTIFY[layer.align],
-              tr: 0,
-              lh: round(layer.fontSize * 1.2),
+              // In thousandths of the font size.
+              tr: round((layer.letterSpacing ?? 0) * 10),
+              lh: round(layer.fontSize * (layer.lineHeight ?? DEFAULT_LINE_HEIGHT)),
               ls: 0,
               fc: hexToRgb(resolveLayerAtFrame(layer, 0).fill),
               sz: [layer.width, layer.height],
@@ -327,6 +329,7 @@ export function projectToLottie(project: Project, sceneIndex = 0, speed = 1): Lo
   if (scene.layers.some((layer) => layer.type === 'image' && layer.strokeWidth > 0)) warnings.push('Image outlines are not included in Lottie files.')
   if (scene.layers.some((layer) => layer.gradient)) warnings.push('Gradients are not included in Lottie files; the first colour is used.')
   if (scene.layers.some((layer) => layer.type === 'image' && (layer.adjust || layer.crop || layer.key || layer.blend))) warnings.push('Colour changes, blending, green screen and cropping of images are not included in Lottie files.')
+  if (scene.layers.some((layer) => layer.type === 'text' && needsRichText(layer))) warnings.push('Bent text, text panels, formatted words and letter animation are left out of Lottie files.')
   if (scene.layers.some((layer) => layer.type === 'text' && layer.captions && layer.captionStyle)) warnings.push('Captions don’t follow the spoken word in Lottie files.')
   if (scene.audio.length > 0) warnings.push('Lottie files have no sound. Export an MP4 to keep it.')
   if (fonts.size > 0) warnings.push('Text uses the viewer’s installed fonts, so it may look slightly different in other players.')

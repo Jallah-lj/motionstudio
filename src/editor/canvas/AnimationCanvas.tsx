@@ -27,6 +27,8 @@ import type { Point } from '../../utils/viewport'
 import { TOOLS_BY_ID } from '../tools'
 import { CanvasObject } from './CanvasObject'
 import { CanvasTransformer } from './CanvasTransformer'
+import { CanvasOverlays } from './CanvasOverlays'
+import { hasSafeZones, SAFE_ZONES, safeBox } from '../../engine/safe-zones'
 import { OnionSkin } from './OnionSkin'
 import { ZoomControls } from './ZoomControls'
 import { usePhoneLayout } from '../../hooks/usePhoneLayout'
@@ -198,6 +200,12 @@ export function AnimationCanvas() {
       }
       if (!snapTargets.current) {
         const boxes: Box[] = [{ x: 0, y: 0, width: project.width, height: project.height }]
+        const { rulers, safeZone } = useCanvasStore.getState()
+        if (rulers && project.guides) {
+          boxes.push(...project.guides.x.map((x) => ({ x, y: 0, width: 0, height: project.height })), ...project.guides.y.map((y) => ({ x: 0, y, width: project.width, height: 0 })))
+        }
+        const zone = hasSafeZones(project) && SAFE_ZONES.find((candidate) => candidate.id === safeZone)
+        if (zone) boxes.push(safeBox(zone, project))
         for (const [otherId, other] of nodesRef.current) {
           if (otherId !== id && other.isVisible()) boxes.push(other.getClientRect({ relativeTo: group, skipShadow: true }))
         }
@@ -208,7 +216,7 @@ export function AnimationCanvas() {
       if (result.dx !== 0 || result.dy !== 0) node.position({ x: node.x() + result.dx, y: node.y() + result.dy })
       setGuides(result.guides)
     },
-    [snapEnabled, project.width, project.height, scale, guides.length],
+    [snapEnabled, project, scale, guides.length],
   )
 
   const handleFileDrop = useCallback(
@@ -543,6 +551,7 @@ export function AnimationCanvas() {
           />
         </KonvaLayer>
       </Stage>
+      {editing && <CanvasOverlays origin={origin} scale={scale} viewport={viewport} />}
       <ZoomControls scale={scale} selection={selectedLayers} />
       {isPreviewing && <div className={styles.previewBadge}>Preview</div>}
       {phone && activeTool !== 'select' && <div className={styles.previewBadge}>Tap the picture where you want it</div>}

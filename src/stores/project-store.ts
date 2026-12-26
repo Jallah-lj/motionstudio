@@ -9,6 +9,7 @@ import type { PresetId } from '../engine/presets'
 import { replacePictures as replacePicturesOp } from '../engine/picture-frames'
 import { closeBrokenJoins, coversCanvas, setLayerTransition, transitionOn } from '../engine/layer-transitions'
 import type { TransitionSide } from '../engine/layer-transitions'
+import { skipSeconds } from '../engine/clip-timing'
 import { shiftLayerInTime } from '../engine/video-operations'
 import { createEffect } from '../engine/effects'
 import type { EffectId } from '../engine/effects'
@@ -17,6 +18,7 @@ import type { TransitionId } from '../engine/transitions'
 import type { BezierCurve } from '../utils/bezier'
 import {
   addLayer as addLayerOp,
+  cloneLayerWithNewIds,
   moveLayer as moveLayerOp,
   moveLayerToIndex as moveLayerToIndexOp,
   nextLayerName,
@@ -40,10 +42,10 @@ import type {
   AudioAsset,
   AudioClip,
   AudioClipPatch,
+  CanvasGuides,
   EasingName,
   ImageAsset,
   KeyframeRef,
-  KeyframeTracks,
   Pivot,
   Layer,
   LayerPatch,
@@ -137,6 +139,10 @@ export interface ProjectStoreState {
   groupLayers: (ids: readonly string[]) => void
   ungroupLayers: (ids: readonly string[]) => void
 
+  /** Any edit to the whole active scene, by a pure engine operation. */
+  editScene: (change: (scene: Scene) => Scene, options?: CommitOptions) => void
+  setGuides: (guides: CanvasGuides) => void
+
   // ---- Keyframe slice ----
   toggleKeyframe: (layerId: string, property: AnimatableProperty, frame: number) => void
   removeKeyframes: (refs: readonly KeyframeRef[], frame: number) => void
@@ -198,22 +204,6 @@ function groupRefsByLayer(refs: readonly KeyframeRef[]): Map<string, KeyframeRef
   const byLayer = new Map<string, KeyframeRef[]>()
   for (const ref of refs) byLayer.set(ref.layerId, [...(byLayer.get(ref.layerId) ?? []), ref])
   return byLayer
-}
-
-/** Deep-copies a layer with new layer and keyframe ids. */
-function cloneLayerWithNewIds(layer: Layer, offset: number, groupId: string | null): Layer {
-  const tracks: KeyframeTracks = Object.fromEntries(
-    Object.entries(layer.animation.tracks).map(([property, track]) => [
-      property,
-      track?.map((key) => ({ ...key, id: createId() })),
-    ]),
-  )
-  // Position keyframes override x/y, so they are offset too.
-  for (const property of ['x', 'y'] as const) {
-    tracks[property] = tracks[property]?.map((key) => ({ ...key, value: key.value + offset }))
-    if (!tracks[property]) delete tracks[property]
-  }
-  return { ...layer, id: createId(), groupId, x: layer.x + offset, y: layer.y + offset, animation: { tracks } }
 }
 
 const initialProject = createProject()
@@ -463,7 +453,7 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
               // Cutting a second time may begin later in what was cut before.
               const original = layer.original ? { ...layer.original, offset: layer.original.offset + offset } : { assetId: layer.assetId, offset }
               if (layer.type === 'image') return { ...layer, assetId: asset.id, original }
-              return { ...layer, assetId: asset.id, original, startFrame: layer.startFrame + (offset * project.fps) / layer.speed }
+              return { ...skipSeconds(layer, offset, project.fps), assetId: asset.id, original }
             }),
           })),
         )
@@ -481,7 +471,7 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
               if (layer.id !== id || (layer.type !== 'image' && layer.type !== 'video') || !layer.original) return layer
               const { assetId, offset } = layer.original
               if (layer.type === 'image') return { ...layer, assetId, original: null }
-              return { ...layer, assetId, original: null, startFrame: layer.startFrame - (offset * fps) / layer.speed }
+              return { ...skipSeconds(layer, -offset, fps), assetId, original: null }
             }),
           })),
         ),
@@ -571,6 +561,24 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
         ),
       )
     },
+
+    editScene: (change, options) => {
+      const { activeSceneId } = get()
+      commit((project) => {
+        const next = replaceScene(project, getActiveScene(project, activeSceneId).id, (scene) => {
+          const changed = change(scene)
+          return changed === scene || changed.layers === scene.layers ? changed : { ...changed, layers: closeBrokenJoins(scene.layers, changed.layers) }
+        })
+        return next === project ? project : pruneAssets(next)
+      }, options)
+    },
+
+    setGuides: (guides) =>
+      commit((project) => {
+        const tidy = (lines: number[], size: number) => [...new Set(lines.map(Math.round))].filter((at) => at >= 0 && at <= size).slice(0, LIMITS.guidesPerAxis)
+        const next = { x: tidy(guides.x, project.width), y: tidy(guides.y, project.height) }
+        return { ...project, guides: next.x.length + next.y.length > 0 ? next : undefined }
+      }),
 
     editLayers: (patches, frame, options) =>
       commitPerLayer(patches.keys(), (layer) => applyAnimatedPatch(layer, patches.get(layer.id) ?? {}, frame), options),

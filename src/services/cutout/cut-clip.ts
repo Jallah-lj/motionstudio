@@ -1,6 +1,6 @@
 import { LIMITS } from '../../engine/types'
 import type { VideoAsset, VideoLayer } from '../../engine/types'
-import { videoTimeAt } from '../../engine/video-operations'
+import { sourceSeconds } from '../../engine/clip-timing'
 import { addMedia, mediaBlob } from '../../media/media-library'
 import { createId } from '../../utils/id'
 
@@ -32,8 +32,11 @@ export type CutClip = Awaited<ReturnType<typeof openCutClip>>
 export async function openCutClip(asset: VideoAsset, layer: VideoLayer, range: { fps: number; durationFrames: number }) {
   const blob = mediaBlob(asset.id)
   if (!blob) throw new Error('The video file is missing.')
-  const from = Math.min(videoTimeAt(layer, layer.inFrame, range.fps), asset.durationSeconds)
-  const to = Math.min(videoTimeAt(layer, Math.min(layer.outFrame ?? range.durationFrames, range.durationFrames), range.fps), asset.durationSeconds)
+  const last = Math.min(layer.outFrame ?? range.durationFrames, range.durationFrames)
+  const ends = [layer.inFrame, last].map((frame) => Math.min(Math.max(0, sourceSeconds(layer, frame, range.fps)), asset.durationSeconds))
+  // Backwards the clip ends where the video begins; a freeze frame needs a single picture.
+  const from = layer.still ? Math.min(ends[0], Math.max(0, asset.durationSeconds - 0.1)) : Math.min(...ends)
+  const to = layer.still ? Math.min(from + 0.1, asset.durationSeconds) : Math.max(...ends)
   if (to - from > MAX_CUTOUT_SECONDS) throw new Error(`Only ${MAX_CUTOUT_SECONDS} seconds can be done at once. Trim or split the clip first.`)
   const { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSink, CanvasSource, canEncodeAudio, canEncodeVideo, Input, Output, QUALITY_HIGH, WebMOutputFormat } = await import('mediabunny')
   const scale = Math.min(1, MAX_VIDEO_SIDE / Math.max(asset.width, asset.height))

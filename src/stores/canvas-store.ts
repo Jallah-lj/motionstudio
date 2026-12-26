@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { SafeZoneId } from '../engine/safe-zones'
 import { clamp } from '../utils/math'
 import { computeFitScale, MAX_ZOOM, MIN_ZOOM, panForZoomAtPoint } from '../utils/viewport'
 import type { Point, Size } from '../utils/viewport'
@@ -16,6 +17,15 @@ export interface CanvasStoreState {
   /** Show faint copies of animated objects around the playhead. */
   onionSkin: boolean
   toggleOnionSkin: () => void
+  /** Shows what a phone app covers. */
+  safeZone: SafeZoneId | null
+  setSafeZone: (safeZone: SafeZoneId | null) => void
+  /** Lines at a third and two thirds. */
+  thirds: boolean
+  toggleThirds: () => void
+  /** Rulers, and the lines pulled out of them. */
+  rulers: boolean
+  toggleRulers: () => void
   setViewport: (size: Size) => void
   /** Sets an absolute zoom; `anchor` (screen point) stays fixed, defaults to the viewport centre. */
   setZoom: (zoom: number, canvas: Size, anchor?: Point) => void
@@ -38,6 +48,12 @@ export const useCanvasStore = create<CanvasStoreState>()((set, get) => ({
   toggleSnap: () => set((state) => ({ snapEnabled: !state.snapEnabled })),
   onionSkin: false,
   toggleOnionSkin: () => set((state) => ({ onionSkin: !state.onionSkin })),
+  safeZone: null,
+  setSafeZone: (safeZone) => set({ safeZone }),
+  thirds: false,
+  toggleThirds: () => set((state) => ({ thirds: !state.thirds })),
+  rulers: false,
+  toggleRulers: () => set((state) => ({ rulers: !state.rulers })),
   setViewport: (size) =>
     set((state) =>
       state.viewport.width === size.width && state.viewport.height === size.height ? state : { viewport: size },

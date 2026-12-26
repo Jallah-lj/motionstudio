@@ -19,6 +19,7 @@ export function scheduleSounds(
   from: number,
   to: number,
   at: number,
+  output: AudioNode = context.destination,
 ): AudioScheduledSourceNode[] {
   // Too late for the beginning: join in where the scene has got to by now.
   const late = Math.max(0, context.currentTime - at)
@@ -34,7 +35,7 @@ export function scheduleSounds(
       if (index === 0) gain.gain.setValueAtTime(point.value, at + late + point.at)
       else gain.gain.linearRampToValueAtTime(point.value, at + late + point.at)
     })
-    source.connect(gain).connect(context.destination)
+    source.connect(gain).connect(output)
     source.start(at + late + plan.delay, Math.max(0, plan.offset - sound.start), plan.length * plan.speed)
     source.onended = () => gain.disconnect()
     return [source]

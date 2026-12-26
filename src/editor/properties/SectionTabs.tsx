@@ -6,9 +6,11 @@ import styles from './PropertiesPanel.module.css'
 /** Each tab goes to the first section of its part of the panel; the names match the order below. */
 function tabsFor(layers: readonly Layer[]): { section: string; name: string }[] {
   if (layers.length !== 1) return []
-  const { type } = layers[0]
+  const [layer] = layers
+  const { type } = layer
   return [
     ...(type === 'text' ? [{ section: 'text', name: 'Text' }] : []),
+    ...(layer.type === 'text' && !layer.captions ? [{ section: 'text-motion', name: 'Letters' }] : []),
     { section: 'transform', name: 'Basics' },
     ...(type === 'video' ? [{ section: 'speed', name: 'Speed' }] : []),
     { section: type === 'image' || type === 'video' ? 'colour' : 'effects', name: 'Look' },

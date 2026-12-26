@@ -1,6 +1,8 @@
 import { createId } from '../utils/id'
 import { clamp } from '../utils/math'
 import { LIMITS } from './types'
+import type { VideoTiming } from './clip-timing'
+import { sanitizeEnhance, sanitizeLevels, volumeAt } from './sound-settings'
 import type { AudioAsset, AudioClip, AudioClipPatch, VideoAsset } from './types'
 
 /** Pure editing and timing rules for sounds on the timeline. Nothing here touches Web Audio. */
@@ -40,6 +42,8 @@ export function applyClipPatch(clip: AudioClip, patch: AudioClipPatch, assetSeco
     fadeIn,
     fadeOut: clamp(merged.fadeOut, 0, duration - fadeIn),
   }
+  if (patch.enhance !== undefined) next.enhance = sanitizeEnhance(patch.enhance)
+  if (patch.levels !== undefined) next.levels = sanitizeLevels(patch.levels)
   const changed = (Object.keys(next) as (keyof AudioClip)[]).some((key) => next[key] !== clip[key])
   return changed ? next : clip
 }
@@ -67,8 +71,12 @@ export function splitClip(clip: AudioClip, frame: number, fps: number): [AudioCl
   ]
 }
 
-/** A sound as it is played. The sound of a video follows the video's speed. */
-export type SoundClip = AudioClip & { speed?: number }
+/**
+ * A sound as it is played. The sound of a video follows the video's speed; when
+ * that changes along the way or runs backwards, `timing` says how. The offset
+ * then counts from scene frame `begins` instead of the start of the file.
+ */
+export type SoundClip = AudioClip & { speed?: number; timing?: VideoTiming & { fps: number; begins: number } }
 
 export interface ClipPlan {
   /** Seconds from now until the sound starts. */
@@ -91,15 +99,16 @@ export function planClip(clip: SoundClip, fps: number, from: number, sceneSecond
   if (end - begin <= 0.001) return null
   const first = begin - start
   const last = end - start
+  const speed = clip.speed ?? 1
+  const loudness = clip.volume * 10 ** ((clip.enhance?.level ?? 0) / 20)
   const envelope = (t: number) => {
     const rise = clip.fadeIn > 0 ? Math.min(1, t / clip.fadeIn) : 1
     const fall = clip.fadeOut > 0 ? Math.min(1, (clip.duration - t) / clip.fadeOut) : 1
-    return clip.volume * Math.max(0, Math.min(rise, fall))
+    return loudness * Math.max(0, Math.min(rise, fall)) * (clip.levels ? volumeAt(clip.levels, clip.offset + t * speed) : 1)
   }
-  const corners = [clip.fadeIn, clip.duration - clip.fadeOut].filter((t) => t > first && t < last)
+  const corners = [clip.fadeIn, clip.duration - clip.fadeOut, ...(clip.levels ?? []).map(({ at }) => (at - clip.offset) / speed)].filter((t) => t > first && t < last)
   const times = [...new Set([first, ...corners, last])].sort((a, b) => a - b)
   const delay = begin - from
-  const speed = clip.speed ?? 1
   return {
     delay,
     offset: clip.offset + first * speed,

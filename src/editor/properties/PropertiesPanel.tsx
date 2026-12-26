@@ -24,13 +24,18 @@ import { useSelectionStore } from '../../stores/selection-store'
 import { PhotoButton } from '../../components/ui/PhotoButton'
 import { photoSlots } from '../../engine/picture-frames'
 import { layerBounds, outsideCanvas } from '../../engine/geometry'
+import { copyLook, openPasteLook } from '../../services/copy-look'
 import { showSection } from '../../services/show-section'
 import { fillPhotoSlots, replacePhotos } from '../../services/replace-photos'
 import { BackgroundProperties } from './BackgroundProperties'
 import { BlendProperties } from './BlendProperties'
 import { SectionTabs } from './SectionTabs'
 import { TransitionProperties } from './TransitionProperties'
-import { CaptionList, CaptionStyleProperties, GradientProperties, PictureProperties, SpeedProperties } from './LookProperties'
+import { CaptionList, CaptionStyleProperties, GradientProperties, PictureProperties } from './LookProperties'
+import { SpeedProperties } from './SpeedProperties'
+import { SpacingProperties, TextMotionProperties, TextShapeProperties, WordFormatBar } from './TextFormatProperties'
+import { EnhanceProperties } from './SoundProperties'
+import { cutPausesFromVideo } from '../../services/sound-editing'
 import styles from './PropertiesPanel.module.css'
 
 /** Shows editable properties of the selection, or project/scene settings when nothing is selected. */
@@ -90,6 +95,8 @@ function LayerProperties({ layer }: { layer: Layer }) {
   return (
     <>
       {layer.type === 'text' && <TextProperties layer={layer} onUpdate={update} />}
+      {layer.type === 'text' && !layer.captions && <TextMotionProperties layer={layer} onUpdate={update} />}
+      {layer.type === 'text' && !layer.captions && <TextShapeProperties layer={layer} onUpdate={update} />}
 
       {!layer.locked && (
         <div className={styles.quickActions}>
@@ -254,6 +261,13 @@ function LayerProperties({ layer }: { layer: Layer }) {
               Muted
             </label>
           </Row>
+          {!layer.still && (
+            <EnhanceProperties enhance={layer.enhance} id={layer.id} onChange={(enhance, key) => update({ enhance }, key)}>
+              <button type="button" className={styles.actionButton} onClick={() => void cutPausesFromVideo(layer.id)} data-testid="cut-pauses">
+                <Icons.Scissors /> Cut out the pauses
+              </button>
+            </EnhanceProperties>
+          )}
         </Section>
       )}
 
@@ -285,8 +299,23 @@ function LayerProperties({ layer }: { layer: Layer }) {
             <Icons.Trash /> Delete
           </button>
         </Row>
+        <LookButtons />
       </div>
     </>
+  )
+}
+
+/** Copying the look of one thing onto others. */
+function LookButtons() {
+  return (
+    <Row label="Look">
+      <button type="button" className={styles.actionButton} onClick={copyLook} title="Ctrl + Alt + C" data-testid="copy-look">
+        <Icons.Duplicate /> Copy look
+      </button>
+      <button type="button" className={styles.actionButton} onClick={openPasteLook} title="Ctrl + Alt + V" data-testid="open-paste-look">
+        <Icons.Paste /> Paste look
+      </button>
+    </Row>
   )
 }
 
@@ -396,6 +425,7 @@ function TextProperties({ layer, onUpdate }: { layer: TextLayer; onUpdate: (patc
           onChange={(event) => onUpdate({ text: event.target.value }, `text-${layer.id}`)}
         />
       </Row>}
+      {!layer.captions && <WordFormatBar layer={layer} onUpdate={onUpdate} field={textRef} />}
       <Row label="Font">
         <NumberField
           label="Aa"
@@ -464,6 +494,7 @@ function TextProperties({ layer, onUpdate }: { layer: TextLayer; onUpdate: (patc
           ))}
         </div>
       </Row>
+      <SpacingProperties layer={layer} onUpdate={onUpdate} />
     </Section>
   )
 }
@@ -508,6 +539,7 @@ function MultiSelection({ layers }: { layers: Layer[] }) {
           Ungroup
         </button>
       </Row>
+      <LookButtons />
     </div>
     <TransitionProperties layers={layers} />
     <PresetPicker layers={layers} />

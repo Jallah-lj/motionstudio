@@ -14,6 +14,10 @@ import type { BezierCurve } from '../../utils/bezier'
 import { formatClock, formatSeconds } from '../../utils/format'
 import { Icons } from '../icons'
 import { splitSelection } from '../../services/clipboard'
+import { LevelMeter } from './LevelMeter'
+import { closeAllGaps, rippleDeleteSelection } from '../../services/clip-editing'
+import { gapsBetweenClips } from '../../engine/ripple-operations'
+import { useTimelineStore } from '../../stores/timeline-store'
 import { BezierEditor } from '../ui/BezierEditor'
 import { IconButton } from '../ui/IconButton'
 import styles from './BottomTimeline.module.css'
@@ -102,6 +106,14 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
   const toggleMarker = useProjectStore((state) => state.toggleMarker)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const [view, setView] = useState<TimelineView>({ left: 0, width: 2000 })
+
+  const canvasWidth = useProjectStore((state) => state.project.width)
+  const canvasHeight = useProjectStore((state) => state.project.height)
+  const magnetic = useTimelineStore((state) => state.magnetic)
+  const toggleMagnetic = useTimelineStore((state) => state.toggleMagnetic)
+  const guide = useTimelineStore((state) => state.guide)
+  const settling = useTimelineStore((state) => state.settling)
+  const gaps = useMemo(() => (magnetic ? gapsBetweenClips(scene, { width: canvasWidth, height: canvasHeight }).length : 0), [magnetic, scene, canvasWidth, canvasHeight])
 
   const duration = scene.durationFrames
   const scale = clampScale(useEditorStore((state) => state.timelineScale), duration)
@@ -324,6 +336,27 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
             data-testid="split"
           />
           <IconButton
+            label="Delete and close the gap (Shift + Delete)"
+            icon={<Icons.RippleDelete />}
+            className={styles.inMore}
+            disabled={selectedIds.length === 0 && !selectedAudioId}
+            onClick={rippleDeleteSelection}
+            data-testid="ripple-delete"
+          />
+          <IconButton
+            label={magnetic ? 'Magnetic timeline on: photos and videos stay joined' : 'Magnetic timeline: keep photos and videos joined'}
+            icon={<Icons.Magnet />}
+            className={styles.inMore}
+            active={magnetic}
+            onClick={toggleMagnetic}
+            data-testid="magnetic"
+          />
+          {gaps > 0 && (
+            <button type="button" className={`${styles.motion} ${styles.inMore}`} onClick={closeAllGaps} data-testid="close-gaps">
+              Close {gaps} gap{gaps === 1 ? '' : 's'}
+            </button>
+          )}
+          <IconButton
             label={scene.markers.includes(currentFrame) ? 'Remove marker (M)' : 'Add marker (M)'}
             icon={<Icons.Marker />}
             className={styles.inMore}
@@ -352,6 +385,7 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
             {isPlaying ? <Icons.Pause /> : <Icons.Play />}
           </button>
           <span className={`${styles.time} ${styles.total}`}>{formatSeconds(duration / fps)}</span>
+          <LevelMeter />
         </div>
         <div className={styles.side}>
         {selectedKeyframes.length > 0 ? (
@@ -421,7 +455,7 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
 
       <div className={styles.body}>
         <div ref={scrollerRef} className={styles.scroller} onScroll={measure}>
-          <div className={styles.grid} style={{ width: `calc(var(--label-width) + ${trackWidth}px)`, '--tick': `${step * scale}px`, '--tick-small': `${step === 1 ? scale : (step * scale) / (step % 10 === 0 ? 10 : step < 10 ? step : 5)}px` } as CSSProperties}>
+          <div className={styles.grid} data-settling={settling || undefined} style={{ width: `calc(var(--label-width) + ${trackWidth}px)`, '--tick': `${step * scale}px`, '--tick-small': `${step === 1 ? scale : (step * scale) / (step % 10 === 0 ? 10 : step < 10 ? step : 5)}px` } as CSSProperties}>
             {/* Ruler row */}
             <div className={styles.cornerCell} data-corner="">
               <span>Tracks</span>
@@ -569,6 +603,8 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
             {markers.map((frame) => (
               <div key={frame} className={styles.markerLine} style={{ left: `calc(var(--label-width) + ${frame * scale}px)` }} aria-hidden="true" />
             ))}
+
+            {guide && <div className={styles.dragGuide} data-kind={guide.kind} style={{ left: `calc(var(--label-width) + ${guide.frame * scale}px)` }} data-testid="timeline-guide" data-frame={guide.frame} aria-hidden="true" />}
 
             <div className={styles.playhead} style={{ left: `calc(var(--label-width) + ${shownFrame * scale + scale / 2}px)` }} data-testid="playhead">
               <span className={styles.playheadHandle} />
