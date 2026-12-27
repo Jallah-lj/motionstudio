@@ -2,27 +2,26 @@
 // Imported up front, so the build puts everything in this one file. As separate files they
 // import this one back, and Safari then runs it a second time.
 import { GIFEncoder, applyPalette, quantize } from 'gifenc'
-import { AudioSample, AudioSampleSource, BufferTarget, canEncodeAudio, canEncodeVideo, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, StreamTarget } from 'mediabunny'
+import { AudioSample, AudioSampleSource, BlobSource, BufferTarget, canEncodeAudio, canEncodeVideo, CanvasSource, EncodedPacketSink, EncodedVideoPacketSource, Input, MP4, Mp4OutputFormat, Output, QUALITY_HIGH, StreamTarget } from 'mediabunny'
 import { VIDEO_CODECS } from './export-types'
-import type { AudioFormat, EncoderRequest, EncoderResponse, VideoCodecName } from './export-types'
+import type { AudioFormat, EncoderChoice, EncoderRequest, EncoderResponse, VideoCodecName } from './export-types'
 
 /**
  * Encodes rendered frames off the main thread so the page stays responsive.
  * GIF: gifenc with a per-frame 256-colour palette.
- * MP4: H.264 through the browser's WebCodecs encoder, muxed by Mediabunny.
+ * MP4: H.264 through the browser's WebCodecs encoder, muxed by Mediabunny. Made in
+ * parts, so a phone that stops the encoder only costs the part it was working on.
  * Sizes H.264 can't reach (8K, usually) fall back to newer codecs in the same MP4 file.
  */
 declare const self: DedicatedWorkerGlobalScope & { encoderReady?: boolean }
 
 interface Encoder {
-  codec: VideoCodecName | null
-  hasAudio: boolean
   add(bitmap: ImageBitmap, index: number): Promise<void>
-  addAudio(channels: Float32Array<ArrayBuffer>[]): Promise<void>
   finish(): Promise<Blob>
 }
 
 let encoder: Encoder | null = null
+let joiner: Joiner | null = null
 /** Why the encoder stopped, so later messages report the cause and not just that it is gone. */
 let failure: string | null = null
 
@@ -43,15 +42,12 @@ function createGifEncoder(width: number, height: number, fps: number): Encoder {
   const canvas = new OffscreenCanvas(width, height)
   const delay = Math.round(1000 / fps)
   return {
-    codec: null,
-    hasAudio: false,
     async add(bitmap) {
       const context = drawToCanvas(canvas, bitmap)
       const { data } = context.getImageData(0, 0, width, height)
       const palette = quantize(data, 256)
       gif.writeFrame(applyPalette(data, palette), width, height, { palette, delay, repeat: 0 })
     },
-    addAudio: () => Promise.resolve(),
     async finish() {
       gif.finish()
       return new Blob([gif.bytes() as Uint8Array<ArrayBuffer>], { type: 'image/gif' })
@@ -157,37 +153,93 @@ class BlobCollector {
   }
 }
 
-async function createMp4Encoder(width: number, height: number, fps: number, frames: number, audio: AudioFormat | null): Promise<Encoder> {
+async function chooseEncoder(width: number, height: number, fps: number, audio: AudioFormat | null): Promise<EncoderChoice> {
   const canvas = new OffscreenCanvas(width, height)
+  // Without a context a canvas has no picture to try the encoder with.
   if (!canvas.getContext('2d', { willReadFrequently: true })) throw new Error('2D canvas is not available in this browser.')
   const video = await findWorkingVideo(canvas, fps)
   if (!video) throw new Error(`This device could not make a ${width} × ${height} video${failure ? ` (${failure})` : ''}.`)
-  const { codec, hardwareAcceleration } = video
   const audioCodec = audio && (await findWorkingAudio(audio))
   failure = null
+  return { ...video, audioCodec }
+}
+
+/** Encodes the pictures into short MP4s without sound, each of which can be played on its own. */
+function createPartEncoder(width: number, height: number, fps: number, { codec, hardwareAcceleration }: EncoderChoice): Encoder {
+  const canvas = new OffscreenCanvas(width, height)
+  if (!canvas.getContext('2d', { willReadFrequently: true })) throw new Error('2D canvas is not available in this browser.')
+  let part: { output: Output; target: BufferTarget; source: CanvasSource; from: number } | null = null
+  return {
+    async add(bitmap, index) {
+      drawToCanvas(canvas, bitmap)
+      if (!part) {
+        const target = new BufferTarget()
+        const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target })
+        const source = new CanvasSource(canvas, { codec, bitrate: QUALITY_HIGH, keyFrameInterval: 2, hardwareAcceleration })
+        output.addVideoTrack(source, { frameRate: fps })
+        part = { output, target, source, from: index }
+        await output.start()
+      }
+      await part.source.add((index - part.from) / fps, 1 / fps)
+    },
+    async finish() {
+      if (!part) throw new Error('This part of the video is empty.')
+      const { output, target } = part
+      part = null
+      await output.finalize()
+      if (!target.buffer) throw new Error('The video could not be finalised.')
+      return new Blob([target.buffer], { type: 'video/mp4' })
+    },
+  }
+}
+
+interface Joiner {
+  addPart(file: Blob, from: number): Promise<void>
+  addAudio(channels: Float32Array<ArrayBuffer>[]): Promise<void>
+  finish(): Promise<Blob>
+}
+
+const sameBytes = (a: AllowSharedBufferSource | undefined, b: AllowSharedBufferSource | undefined) => {
+  if (!a || !b) return a === b
+  const bytes = (source: AllowSharedBufferSource) => (ArrayBuffer.isView(source) ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength) : new Uint8Array(source))
+  const [first, second] = [bytes(a), bytes(b)]
+  return first.length === second.length && first.every((value, index) => value === second[index])
+}
+
+/** Puts the parts one after another without encoding them again, and adds the sound. */
+async function createJoiner({ codec, audioCodec }: EncoderChoice, fps: number, frames: number, audio: AudioFormat | null): Promise<Joiner> {
   const buffer = frames / fps <= IN_MEMORY_SECONDS ? new BufferTarget() : null
   const collector = new BlobCollector()
   const output = new Output({
     format: new Mp4OutputFormat({ fastStart: buffer ? 'in-memory' : false }),
     target: buffer ?? new StreamTarget(new WritableStream({ write: ({ data, position }: { data: Uint8Array; position: number }) => collector.write(data, position) }), { chunked: true }),
   })
-  const source = new CanvasSource(canvas, { codec, bitrate: QUALITY_HIGH, keyFrameInterval: 2, hardwareAcceleration })
-  output.addVideoTrack(source, { frameRate: fps })
-  let audioSource: InstanceType<typeof AudioSampleSource> | null = null
-  if (audioCodec) {
+  const video = new EncodedVideoPacketSource(codec)
+  output.addVideoTrack(video, { frameRate: fps })
+  let audioSource: AudioSampleSource | null = null
+  if (audioCodec && audio) {
     audioSource = new AudioSampleSource({ codec: audioCodec, bitrate: AUDIO_BITRATE })
     output.addAudioTrack(audioSource)
   }
   await output.start()
 
   let written = 0
+  let config: VideoDecoderConfig | null = null
 
   return {
-    codec,
-    hasAudio: audioSource !== null,
-    async add(bitmap, index) {
-      drawToCanvas(canvas, bitmap)
-      await source.add(index / fps, 1 / fps)
+    async addPart(file, from) {
+      const input = new Input({ source: new BlobSource(file), formats: [MP4] })
+      try {
+        const track = await input.getPrimaryVideoTrack()
+        const own = await track?.getDecoderConfig()
+        if (!track || !own) throw new Error('A part of the video could not be read.')
+        // One file has one description of its pictures, so every part must have been made alike.
+        if (config && !sameBytes(config.description, own.description)) throw new Error('The encoder changed during the export.')
+        config ??= own
+        for await (const packet of new EncodedPacketSink(track).packets()) await video.add(packet.clone({ timestamp: packet.timestamp + from / fps }), { decoderConfig: config })
+      } finally {
+        input.dispose()
+      }
     },
     async addAudio(channels) {
       if (!audio || !audioSource) return
@@ -205,7 +257,7 @@ async function createMp4Encoder(width: number, height: number, fps: number, fram
       }
     },
     async finish() {
-      source.close()
+      video.close()
       audioSource?.close()
       await output.finalize()
       if (!buffer) return collector.finish('video/mp4')
@@ -223,27 +275,42 @@ async function handle(event: MessageEvent<EncoderRequest>): Promise<void> {
     if (message.type === 'probe') {
       post({ type: 'probed', codec: await findVideoCodec(message.width, message.height) })
     } else if (message.type === 'start') {
-      encoder =
-        message.format === 'gif'
-          ? createGifEncoder(message.width, message.height, message.fps)
-          : await createMp4Encoder(message.width, message.height, message.fps, message.frames, message.audio)
-      post({ type: 'ready', codec: encoder.codec, hasAudio: encoder.hasAudio })
-    } else if (message.type === 'audio') {
-      if (!encoder) throw stopped()
-      await encoder.addAudio(message.channels)
-      post({ type: 'audio-done' })
+      const { width, height, fps } = message
+      if (message.format === 'gif') {
+        encoder = createGifEncoder(width, height, fps)
+        post({ type: 'ready', choice: null })
+      } else {
+        const choice = message.choice ?? (await chooseEncoder(width, height, fps, message.audio))
+        encoder = createPartEncoder(width, height, fps, choice)
+        post({ type: 'ready', choice })
+      }
     } else if (message.type === 'frame') {
       if (!encoder) throw stopped()
       await encoder.add(message.bitmap, message.index)
       post({ type: 'frame-done', index: message.index })
-    } else if (message.type === 'finish') {
+    } else if (message.type === 'end-part') {
       if (!encoder) throw stopped()
-      const file = await encoder.finish()
-      encoder = null
+      post({ type: 'part', file: await encoder.finish() })
+    } else if (message.type === 'join') {
+      joiner = await createJoiner(message.choice, message.fps, message.frames, message.audio)
+      post({ type: 'joining' })
+    } else if (message.type === 'audio') {
+      if (!joiner) throw stopped()
+      await joiner.addAudio(message.channels)
+      post({ type: 'audio-done' })
+    } else if (message.type === 'add-part') {
+      if (!joiner) throw stopped()
+      await joiner.addPart(message.file, message.from)
+      post({ type: 'part-added' })
+    } else if (message.type === 'finish') {
+      const maker = joiner ?? encoder
+      if (!maker) throw stopped()
+      const file = await maker.finish()
+      encoder = joiner = null
       post({ type: 'done', file })
     }
   } catch (error) {
-    encoder = null
+    encoder = joiner = null
     failure = error instanceof Error && error.message ? error.message : 'Encoding failed.'
     post({ type: 'error', message: failure })
   }

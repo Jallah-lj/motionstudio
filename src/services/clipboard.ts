@@ -79,7 +79,7 @@ export function splitSelection(): boolean {
     if (selectedIds.length === 0) return false
     const ids = project.splitLayers(selectedIds, currentFrame)
     if (ids.length > 0) setSelection(ids)
-    else notify('info', 'Move the playhead to where the layer should be cut.')
+    else notify('info', 'Move the playhead over the clip, to where you want to cut.')
     return ids.length > 0
   } catch (error) {
     notify('error', error instanceof Error ? error.message : 'Could not split.')

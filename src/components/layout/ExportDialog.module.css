@@ -327,3 +327,13 @@ h3.label:first-of-type {
     height: 170px;
   }
 }
+
+.fix {
+  min-height: 40px;
+  margin: 8px 8px 0 0;
+  padding: 0 14px;
+  border: 1px solid currentcolor;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  font-weight: 600;
+}

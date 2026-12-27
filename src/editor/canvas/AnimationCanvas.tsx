@@ -30,6 +30,7 @@ import { CanvasTransformer } from './CanvasTransformer'
 import { CanvasOverlays } from './CanvasOverlays'
 import { StageTools } from './StageTools'
 import { effectsAt } from '../../render/layer-effects'
+import { useTimelineStore } from '../../stores/timeline-store'
 import { useStageStore } from '../../stores/stage-store'
 import { hasSafeZones, SAFE_ZONES, safeBox } from '../../engine/safe-zones'
 import { OnionSkin } from './OnionSkin'
@@ -113,10 +114,11 @@ export function AnimationCanvas() {
     return () => observer.disconnect()
   }, [setViewport])
 
+  const trimming = useTimelineStore((state) => state.trimming)
   /** Layers at the playhead without their transitions: what edits change. */
   const restingLayers = useMemo(
-    () => new Map(scene.layers.map((layer) => [layer.id, resolveLayerAtFrame(layer, currentFrame)])),
-    [scene.layers, currentFrame],
+    () => new Map(scene.layers.map((layer) => [layer.id, resolveLayerAtFrame(trimming?.id === layer.id ? { ...layer, inFrame: trimming.inFrame, outFrame: trimming.outFrame } : layer, currentFrame)])),
+    [scene.layers, currentFrame, trimming],
   )
   const uncoloured = useCanvasStore((state) => state.uncoloured)
   const resolvedLayers = useMemo(

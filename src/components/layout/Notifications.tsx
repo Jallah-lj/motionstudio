@@ -6,7 +6,10 @@ import type { EditorNotification } from '../../stores/editor-store'
 import { Icons } from '../icons'
 import styles from './Notifications.module.css'
 
-const AUTO_DISMISS_MS = 6000
+/** Long enough to read: a moment to notice it, then about three words a second. */
+const readingTime = (message: string) => Math.min(7000, 1800 + message.split(' ').length * 320)
+
+const MARKS = { info: null, success: Icons.Check, error: Icons.Alert }
 
 function Toast({ notification }: { notification: EditorNotification }) {
   const dismiss = useEditorStore((state) => state.dismissNotification)
@@ -14,12 +17,15 @@ function Toast({ notification }: { notification: EditorNotification }) {
   const canReport = useAuthStore((state) => state.status !== 'disabled') && notification.kind === 'error'
   useEffect(() => {
     if (notification.kind === 'error') return rememberError(notification.message)
-    const timer = setTimeout(() => dismiss(notification.id), AUTO_DISMISS_MS)
+    const timer = setTimeout(() => dismiss(notification.id), readingTime(notification.message))
     return () => clearTimeout(timer)
   }, [notification, dismiss])
 
+  const Mark = MARKS[notification.kind]
+
   return (
     <div className={styles.toast} data-kind={notification.kind} role={notification.kind === 'error' ? 'alert' : 'status'} data-testid="notification">
+      {Mark && <Mark size={18} />}
       {/* Rendered as text: React escapes it, so messages can never inject markup. */}
       <span className={styles.message}>{notification.message}</span>
       {canReport && (
@@ -44,12 +50,11 @@ function Toast({ notification }: { notification: EditorNotification }) {
 
 export function Notifications() {
   const notifications = useEditorStore((state) => state.notifications)
-  if (notifications.length === 0) return null
+  // One at a time, so they never pile up over the picture. Errors wait to be read, so they come first.
+  const shown = notifications.findLast(({ kind }) => kind === 'error') ?? notifications.at(-1)
   return (
-    <div className={styles.stack} aria-live="polite">
-      {notifications.map((notification) => (
-        <Toast key={notification.id} notification={notification} />
-      ))}
+    <div className={styles.place} aria-live="polite">
+      {shown && <Toast key={shown.id} notification={shown} />}
     </div>
   )
 }

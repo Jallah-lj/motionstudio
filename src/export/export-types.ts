@@ -20,19 +20,39 @@ export interface AudioFormat {
   channelCount: number
 }
 
-/** Messages from the page to the encoder worker. */
+/** What was found to work on this device, so that later parts of a film are encoded in exactly the same way. */
+export interface EncoderChoice {
+  codec: VideoCodecName
+  hardwareAcceleration: 'no-preference' | 'prefer-software' | 'prefer-hardware'
+  audioCodec: 'aac' | 'opus' | null
+}
+
+/**
+ * Messages from the page to the encoder worker. An MP4 is made in parts, which
+ * the page keeps: `start`, frames, `end-part`, more frames, and so on. Another
+ * worker can then `join` them, with the sound, into the finished file.
+ */
 export type EncoderRequest =
-  | { type: 'start'; format: VideoFormat; width: number; height: number; fps: number; frames: number; audio: AudioFormat | null }
+  | { type: 'start'; format: VideoFormat; width: number; height: number; fps: number; audio: AudioFormat | null; choice: EncoderChoice | null }
   /** The next piece of sound, sent ahead of the pictures it belongs to. */
   | { type: 'audio'; channels: Float32Array<ArrayBuffer>[] }
   /** Asks which codec, if any, can encode this size. */
   | { type: 'probe'; width: number; height: number }
   | { type: 'frame'; bitmap: ImageBitmap; index: number }
+  /** Finishes a part of an MP4. The next frame begins another one. */
+  | { type: 'end-part' }
+  | { type: 'join'; choice: EncoderChoice; fps: number; frames: number; audio: AudioFormat | null }
+  /** The next part, whose first picture is number `from`. */
+  | { type: 'add-part'; file: Blob; from: number }
+  /** Hands over the GIF, or the joined MP4. */
   | { type: 'finish' }
 
 /** Messages from the encoder worker to the page. */
 export type EncoderResponse =
-  | { type: 'ready'; codec: VideoCodecName | null; hasAudio: boolean }
+  | { type: 'ready'; choice: EncoderChoice | null }
+  | { type: 'part'; file: Blob }
+  | { type: 'joining' }
+  | { type: 'part-added' }
   | { type: 'probed'; codec: VideoCodecName | null }
   | { type: 'audio-done' }
   | { type: 'frame-done'; index: number }

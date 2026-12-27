@@ -105,7 +105,7 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   setTextSheetOpen: (textSheetOpen) => set({ textSheetOpen }),
   notify: (kind, message) => {
     const id = createId()
-    set((state) => ({ notifications: [...state.notifications.slice(-3), { id, kind, message }] }))
+    set((state) => ({ notifications: [...state.notifications.filter((item) => item.message !== message).slice(-3), { id, kind, message }] }))
     return id
   },
   dismissNotification: (id) => set((state) => ({ notifications: state.notifications.filter((item) => item.id !== id) })),

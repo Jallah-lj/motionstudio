@@ -1,9 +1,11 @@
+import { useEffect } from 'react'
 import { transitionLengths } from '../../engine/layer-transitions'
 import type { Layer } from '../../engine/types'
 import { useEditorStore } from '../../stores/editor-store'
 import { rippleDropFrame, rippleTrimRange } from '../../engine/ripple-operations'
 import { followsMagnet, moveWithRipple, trimWithRipple } from '../../services/clip-editing'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
+import { useTimelineStore } from '../../stores/timeline-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import { clamp } from '../../utils/math'
 import styles from './BottomTimeline.module.css'
@@ -49,7 +51,13 @@ export function LayerBar({ layer, durationFrames, view }: { layer: Layer; durati
     () => select(layer.id),
     (dropped, frames) => {
       if (followsMagnet(layer)) {
-        if (dropped !== 'move') return trimWithRipple(layer.id, dropped, frames)
+        if (dropped !== 'move') {
+          const kept = range(dropped, frames)
+          trimWithRipple(layer.id, dropped, frames)
+          // Trimmed at its start, the clip moves back to where it began.
+          const place = dropped === 'start' ? range(null, 0).start : kept.end - 1
+          return useEditorStore.getState().setFrame(place, selectActiveScene(useProjectStore.getState()).durationFrames)
+        }
         if (dropPlace(layer, frames) !== null) return moveWithRipple(layer.id, frames)
       }
       if (dropped === 'move') return shiftLayer(layer.id, frames)
@@ -64,6 +72,18 @@ export function LayerBar({ layer, durationFrames, view }: { layer: Layer; durati
     (dragged, frames) => (dragged === 'move' && followsMagnet(layer) ? dropPlace(layer, frames) : null),
   )
   const { start, end } = range(mode, delta)
+  // While an end is dragged, the canvas shows the picture right at the cut.
+  const trimming = (mode === 'start' || mode === 'end') && delta !== 0
+  useEffect(() => {
+    if (!trimming) return
+    const { setFrame, setPlaying } = useEditorStore.getState()
+    setPlaying(false)
+    useTimelineStore.getState().setTrimming({ id: layer.id, inFrame: start, outFrame: end })
+    setFrame(mode === 'start' ? start : end - 1, Math.max(durationFrames, end))
+  }, [trimming, mode, start, end, layer.id, durationFrames])
+  useEffect(() => {
+    if (trimming) return () => useTimelineStore.getState().setTrimming(null)
+  }, [trimming])
   const duration = ((end - start) / fps).toFixed(2) + 's'
   const lengths = transitionLengths({ ...layer, inFrame: start, outFrame: end }, durationFrames)
 

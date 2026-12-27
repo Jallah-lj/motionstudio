@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CODEC_LABELS, GIF_FPS_OPTIONS, outputFrameCount, QUALITIES, qualityScale, SCALE_OPTIONS } from '../../export/export-types'
 import type { Quality, VideoCodecName, VideoFormat } from '../../export/export-types'
+import { fillCanvas } from '../../engine/canvas-cover'
+import type { VideoLayer } from '../../engine/types'
+import { closeAllGaps } from '../../services/clip-editing'
 import { checkExport } from '../../engine/export-check'
 import { mediaBlob } from '../../media/media-library'
 import { projectToLottie } from '../../export/lottie-export'
@@ -10,7 +13,7 @@ import { rememberError } from '../../services/problem-report'
 import { useAuthStore } from '../../stores/auth-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
-import { downloadBlob, saveFile, savesByShareSheet } from '../../utils/download'
+import { downloadBlob, isPhone, saveFile, savesByShareSheet } from '../../utils/download'
 import { toSafeFilename } from '../../utils/format'
 import { PLAYBACK_SPEEDS } from '../../engine/slow-motion'
 import { Modal } from '../ui/Modal'
@@ -99,6 +102,11 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const lottieWarnings = useMemo(() => (format === 'lottie' ? projectToLottie(project, sceneIndex).warnings : []), [format, project, sceneIndex])
 
   const review = useMemo(() => checkExport(project, scene, (id) => format === 'lottie' || !!mediaBlob(id), format === 'mp4'), [project, scene, format])
+  const fillOpen = () => {
+    const { project: current, updateLayers } = useProjectStore.getState()
+    const layers = current.scenes[sceneIndex].layers.filter((layer): layer is VideoLayer => layer.type === 'video' && review.open.includes(layer.id))
+    updateLayers(new Map(layers.map((layer) => [layer.id, fillCanvas(layer, current)])))
+  }
   const credits = musicCredits({ ...project, scenes: [scene] })
 
   const start = async () => {
@@ -165,6 +173,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         <div className={review.blocked ? styles.error : styles.warning} role="status" data-testid="export-check">
           <strong>{review.blocked ? 'Resolve before exporting' : 'Check before exporting'}</strong>
           <ul>{review.notes.map((note) => <li key={note}>{note}</li>)}</ul>
+          {review.open.length > 0 && <button type="button" className={look.fix} onClick={fillOpen} data-testid="export-fill-canvas">Fill the canvas</button>}
+          {review.gaps > 0 && <button type="button" className={look.fix} onClick={closeAllGaps} data-testid="export-close-gaps">Close the gap{review.gaps === 1 ? '' : 's'}</button>}
         </div>
       )}
       {format === 'mp4' && outWidth * outHeight >= 3840 * 2160 && <p className={styles.lead}>Large exports need more memory and time. Choose High for a smaller file.</p>}
@@ -332,8 +342,9 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             <div className={styles.progressBar} style={{ width: `${(status.done / status.total) * 100}%` }} />
           </div>
           <div className={styles.status}>
-            Rendering frame {status.done} of {status.total}…
+            {status.done < status.total ? `Rendering frame ${status.done} of ${status.total}…` : 'Putting the file together…'}
           </div>
+          {isPhone() && <p className={styles.lead}>Keep MotionStudio open. If the screen turns off, exporting carries on when you come back.</p>}
         </>
       )}
       {status.kind === 'ready' && (
@@ -343,7 +354,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       )}
       {status.kind === 'error' && (
         <div className={styles.error} role="alert" data-testid="export-error">
-          {status.message} Your project is safe. Keep MotionStudio open and the screen on while exporting, or choose a smaller size.
+          {status.message} Your project is safe. Try again, or choose a smaller size.
           {canReport && (
             <button
               type="button"

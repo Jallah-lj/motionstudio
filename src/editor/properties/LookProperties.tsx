@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Icons } from '../../components/icons'
 import { ColorField } from '../../components/ui/ColorField'
 import { LookGrid } from '../../components/ui/LookGrid'
@@ -5,6 +6,7 @@ import { NumberField } from '../../components/ui/NumberField'
 import { Section } from '../../components/ui/Section'
 import { autoLight } from '../../engine/auto-light'
 import { CAPTION_MOTION_LABELS } from '../../engine/captions'
+import { canKeepCovering, cropToCover, fillCanvas } from '../../engine/canvas-cover'
 import { cropToAspect, GRADIENTS, NEUTRAL_ADJUST, SIGNED } from '../../engine/layer-looks'
 import { LIMITS } from '../../engine/types'
 import type { AdjustAmount, CaptionCue, ImageLayer, Layer, LayerPatch, PictureAdjust, PictureCrop, TextLayer, VideoLayer } from '../../engine/types'
@@ -76,7 +78,12 @@ export function PictureProperties({ layer, onUpdate }: { layer: ImageLayer | Vid
   const adjust = layer.adjust ?? NEUTRAL_ADJUST
   const crop = layer.crop ?? NO_CROP
   const setAdjust = (patch: Partial<PictureAdjust>) => onUpdate({ adjust: { ...adjust, ...patch } }, `adjust-${layer.id}`)
-  const setCrop = (patch: Partial<PictureCrop>) => onUpdate({ crop: { ...crop, ...patch } }, `crop-${layer.id}`)
+  const [keepFilled, setKeepFilled] = useState(true)
+  const fillable = canKeepCovering(layer, project)
+  const setCrop = (patch: Partial<PictureCrop>) => {
+    const next = { ...crop, ...patch }
+    onUpdate(keepFilled && fillable && next.radius === 0 ? cropToCover(layer, next, project) : { crop: next }, `crop-${layer.id}`)
+  }
   const applyToAll = () => {
     const { updateLayers } = useProjectStore.getState()
     const pictures = selectLayers(useProjectStore.getState()).filter((other) => (other.type === 'image' || other.type === 'video') && !other.locked)
@@ -114,6 +121,8 @@ export function PictureProperties({ layer, onUpdate }: { layer: ImageLayer | Vid
               <button type="button" key={mode} data-testid={'canvas-' + mode.toLowerCase()} onClick={() => {
                 const source = (layer.type === 'image' ? project.assets : project.videoAssets).find(({ id }) => id === layer.assetId)
                 if (!source) return
+                // A crop made by hand stays; what it leaves is enlarged.
+                if (mode === 'Fill' && layer.crop) return onUpdate(fillCanvas(layer, project))
                 const ratio = (mode === 'Fit' ? Math.min : Math.max)(project.width / source.width, project.height / source.height)
                 const width = source.width * ratio
                 const height = source.height * ratio
@@ -124,6 +133,11 @@ export function PictureProperties({ layer, onUpdate }: { layer: ImageLayer | Vid
               }}>{mode} to canvas</button>
             ))}
           </div>
+        )}
+        {fillable && !layer.locked && (
+          <Row label="Keep filled">
+            <input type="checkbox" checked={keepFilled} onChange={(event) => setKeepFilled(event.target.checked)} data-testid="crop-keep-filled" />
+          </Row>
         )}
         <div className={styles.chips} role="group" aria-label="Crop shape">
           {SHAPES.map(({ label, aspect, radius }) => (

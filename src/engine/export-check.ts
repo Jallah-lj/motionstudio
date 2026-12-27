@@ -1,6 +1,8 @@
+import { croppedOpen } from './canvas-cover'
 import { outsideCanvas } from './geometry'
+import { gapsBetweenClips } from './ripple-operations'
 import { isPhotoSlot } from './picture-frames'
-import type { Project, Scene } from './types'
+import type { Project, Scene, VideoLayer } from './types'
 
 /** Only check layers used by this output. Animated entrances may begin outside the frame. */
 export function checkExport(project: Project, scene: Scene, hasVideo: (id: string) => boolean, includeAudio = true) {
@@ -27,5 +29,10 @@ export function checkExport(project: Project, scene: Scene, hasVideo: (id: strin
   if (slots) notes.push(slots === 1 ? '1 photo placeholder is still empty.' : slots + ' photo placeholders are still empty.')
   if (outside.length) notes.push('Outside the canvas: ' + outside.join(', ') + '. Select the layer and choose Move into canvas.')
   if (missing.size) notes.unshift('Missing media: ' + [...missing].join(', ') + '. Restore or remove these clips to export.')
-  return { notes, blocked: missing.size > 0 }
+  const open = visible.filter((layer): layer is VideoLayer => layer.type === 'video' && !layer.locked && croppedOpen(layer, project))
+  if (open.length) notes.push('The canvas shows around ' + open.map(({ name }) => name).join(', ') + ' because of the crop.')
+  // A film of photos may pause on purpose; between videos an empty moment is what a cut left behind.
+  const gaps = visible.some(({ type }) => type === 'video') ? gapsBetweenClips(scene, project).length : 0
+  if (gaps) notes.push(gaps === 1 ? 'Nothing shows for a moment between two clips.' : `Nothing shows for a moment in ${gaps} places between clips.`)
+  return { notes, blocked: missing.size > 0, open: open.map(({ id }) => id), gaps }
 }

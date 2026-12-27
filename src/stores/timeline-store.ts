@@ -8,6 +8,9 @@ interface TimelineState {
   /** Frame at which a dragged edge has snapped or a clip will be dropped. */
   guide: { frame: number; kind: 'snap' | 'drop' } | null
   setGuide: (guide: TimelineState['guide']) => void
+  /** The clip whose end is being dragged, as long as it would be now. The canvas shows it like this. */
+  trimming: { id: string; inFrame: number; outFrame: number } | null
+  setTrimming: (trimming: TimelineState['trimming']) => void
   /** True for a moment after clips closed up, so that they glide instead of jump. */
   settling: boolean
   settle: () => void
@@ -41,6 +44,8 @@ export const useTimelineStore = create<TimelineState>()((set, get) => ({
     const now = get().guide
     if (now?.frame !== guide?.frame || now?.kind !== guide?.kind) set({ guide })
   },
+  trimming: null,
+  setTrimming: (trimming) => set({ trimming }),
   settling: false,
   settle: () => {
     clearTimeout(timer)

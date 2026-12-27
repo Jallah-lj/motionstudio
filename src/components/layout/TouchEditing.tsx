@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { isClip } from '../../engine/ripple-operations'
 import { LIMITS } from '../../engine/types'
 import type { TextLayer } from '../../engine/types'
 import { duplicateSelection } from '../../services/clipboard'
+import { rippleDeleteSelection } from '../../services/clip-editing'
 import { deleteSelection } from '../../services/delete-selection'
 import { editSelectedText } from '../../services/edit-text'
 import { showSection } from '../../services/show-section'
@@ -27,6 +29,10 @@ export function SelectionBar() {
   const panelOpen = useEditorStore((state) => state.rightPanelOpen)
   const togglePanel = useEditorStore((state) => state.toggleRightPanel)
   const text = useEditableText()
+  const joinable = useProjectStore((state) => {
+    const clips = selectLayers(state).filter((layer) => isClip(layer, state.project))
+    return clips.length > 1 && clips.some(({ id }) => selectedIds.includes(id))
+  })
   if (previewing || (selectedIds.length === 0 && !audioId && keyframes === 0)) return null
   return (
     <div className={styles.bar} role="toolbar" aria-label="Selection" data-panel={panelOpen || undefined} data-testid="selection-bar">
@@ -56,6 +62,12 @@ export function SelectionBar() {
         <Icons.Duplicate />
         Copy
       </button>
+      {joinable && (
+        <button type="button" className={styles.delete} aria-label="Delete and close the gap" onClick={rippleDeleteSelection} data-testid="selection-ripple-delete">
+          <Icons.RippleDelete />
+          Cut out
+        </button>
+      )}
       <button type="button" className={styles.delete} onClick={deleteSelection} data-testid="selection-delete">
         <Icons.Trash />
         Delete

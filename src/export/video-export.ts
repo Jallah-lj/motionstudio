@@ -2,7 +2,10 @@ import { openSceneMix } from '../audio/mixer'
 import type { Project } from '../engine/types'
 import { loadProjectImages, SceneRenderer } from '../render/scene-renderer'
 import { openVideoFrames } from '../render/video-frames'
-import type { EncoderRequest, EncoderResponse, VideoCodecName, VideoExportSettings } from './export-types'
+import type { VideoFrameFeed } from '../render/video-frames'
+import { watchInterruptions } from './interruptions'
+import type { InterruptionWatch } from './interruptions'
+import type { EncoderChoice, EncoderRequest, EncoderResponse, VideoCodecName, VideoExportSettings } from './export-types'
 import { isApplePhone } from '../utils/download'
 import { GIF_MAX_DIMENSION, outputFrameCount, timelineFrameAt } from './export-types'
 
@@ -61,26 +64,16 @@ export const updateHint = () => (isApplePhone() ? 'Updating iOS may help.' : 'Tr
 /** Longest sides to fall back to when a phone can't make the size asked for. */
 const FALLBACK_PIXELS = [1280, 854]
 
-/** Keeps the screen on, because phones stop encoding when it turns off. */
-async function keepAwake(): Promise<() => void> {
-  try {
-    const lock = await navigator.wakeLock.request('screen')
-    return () => void lock.release().catch(() => undefined)
-  } catch {
-    return () => undefined
-  }
-}
-
 /** Makes the file, at a smaller size if the device can't manage the one asked for. */
 export async function exportVideo(project: Project, sceneIndex: number, settings: VideoExportSettings, onProgress: (progress: ExportProgress) => void, signal: AbortSignal): Promise<VideoExportResult> {
-  const letSleep = await keepAwake()
+  const watch = watchInterruptions()
   try {
     const longest = Math.max(project.width, project.height)
     const scales = settings.format === 'mp4' ? [settings.scale, ...FALLBACK_PIXELS.map((pixels) => pixels / longest).filter((scale) => scale < settings.scale * 0.95)] : [settings.scale]
     let first: unknown = null
     for (const scale of scales) {
       try {
-        const result = await exportAtSize(project, sceneIndex, { ...settings, scale }, onProgress, signal)
+        const result = await exportAtSize(project, sceneIndex, { ...settings, scale }, onProgress, signal, watch)
         if (scale === settings.scale) return result
         const { width, height } = outputSize(project, scale)
         return { ...result, warnings: [`This device could not make the full size, so the video is ${width} × ${height}.`, ...result.warnings] }
@@ -92,14 +85,52 @@ export async function exportVideo(project: Project, sceneIndex: number, settings
     }
     throw first
   } finally {
-    letSleep()
+    watch.close()
+  }
+}
+
+/** Pictures in one part of an MP4, in seconds. What a phone interrupts is made again from the start of its part. */
+const PART_SECONDS = 5
+/** How often a part is tried again each time the page was hidden. */
+const TRIES_PER_DEPARTURE = 2
+
+/** A worker that answers each message before it gets the next one, so only one frame is on its way and memory stays flat. */
+function openEncoder(signal: AbortSignal) {
+  const worker = new Worker(new URL('./encoder.worker.ts', import.meta.url), { type: 'module' })
+  let pending: { resolve: (message: EncoderResponse) => void; reject: (error: Error) => void } | null = null
+  const fail = (error: Error) => {
+    pending?.reject(error)
+    pending = null
+  }
+  worker.onmessage = (event: MessageEvent<EncoderResponse>) => {
+    const message = event.data
+    if (message.type === 'error') return fail(new EncoderError(message.message))
+    pending?.resolve(message)
+    pending = null
+  }
+  worker.onerror = (event) => fail(new EncoderError(event.message || 'The encoder stopped unexpectedly.'))
+  const handleAbort = () => fail(new ExportCancelledError())
+  signal.addEventListener('abort', handleAbort)
+  return {
+    async send<Type extends EncoderResponse['type']>(message: EncoderRequest, answer: Type, transfer: Transferable[] = []): Promise<Extract<EncoderResponse, { type: Type }>> {
+      const response = await new Promise<EncoderResponse>((resolve, reject) => {
+        if (signal.aborted) return reject(new ExportCancelledError())
+        pending = { resolve, reject }
+        worker.postMessage(message, transfer)
+      })
+      if (response.type !== answer) throw new Error('Unexpected encoder response.')
+      return response as Extract<EncoderResponse, { type: Type }>
+    },
+    close() {
+      signal.removeEventListener('abort', handleAbort)
+      worker.terminate()
+    },
   }
 }
 
 /**
  * Renders every frame of the active scene on the main thread (Konva needs the
- * DOM) and streams them to the encoder worker, one frame in flight at a time
- * so memory stays flat. Resolves with the encoded file.
+ * DOM) and streams them to the encoder worker. Resolves with the encoded file.
  */
 async function exportAtSize(
   project: Project,
@@ -107,77 +138,106 @@ async function exportAtSize(
   settings: VideoExportSettings,
   onProgress: (progress: ExportProgress) => void,
   signal: AbortSignal,
+  watch: InterruptionWatch,
 ): Promise<VideoExportResult> {
   const scene = project.scenes[sceneIndex]
   if (!scene) throw new Error('Scene not found.')
   if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') {
     throw new Error(`This browser cannot make videos. ${updateHint()}`)
   }
+  const { format, fps } = settings
   const speed = settings.speed ?? 1
   // In slow motion fewer of the scene's frames go by each second; pictures between them are drawn, not repeated.
   const sceneFps = project.fps * speed
-  const total = outputFrameCount(scene.durationFrames, sceneFps, settings.fps)
-  const warnings: string[] = []
-  const mix = settings.format === 'mp4' ? openSceneMix(project, scene, undefined, undefined, undefined, speed) : null
+  const total = outputFrameCount(scene.durationFrames, sceneFps, fps)
+  const openMix = () => (format === 'mp4' ? openSceneMix(project, scene, undefined, undefined, undefined, speed) : null)
+  const sound = openMix()
+  const audio = sound && { sampleRate: sound.sampleRate, channelCount: sound.channelCount }
   if (signal.aborted) throw new ExportCancelledError()
   const images = await loadProjectImages(project)
-  const timeline = Array.from({ length: total }, (_, index) => timelineFrameAt(index, sceneFps, settings.fps))
-  const videos = await openVideoFrames(project, scene, timeline, speed)
-  if (videos.failed.length > 0) warnings.push(`These videos could not be read and are missing: ${videos.failed.join(', ')}.`)
-  const renderer = new SceneRenderer(project, scene, { scale: effectiveScale(project, settings), images, videos: videos.pictures })
-  const worker = new Worker(new URL('./encoder.worker.ts', import.meta.url), { type: 'module' })
+  const timeline = Array.from({ length: total }, (_, index) => timelineFrameAt(index, sceneFps, fps))
+  const partFrames = format === 'mp4' ? Math.max(1, Math.round(PART_SECONDS * fps)) : total
+  const unreadable = new Set<string>()
+  const parts: Blob[] = []
+  let choice: EncoderChoice | null = null
+  let tries = 0
 
-  let pending: { resolve: (message: EncoderResponse) => void; reject: (error: Error) => void } | null = null
-  worker.onmessage = (event: MessageEvent<EncoderResponse>) => {
-    const message = event.data
-    if (message.type === 'error') pending?.reject(new EncoderError(message.message))
-    else pending?.resolve(message)
-    pending = null
-  }
-  worker.onerror = (event) => {
-    pending?.reject(new EncoderError(event.message || 'The encoder stopped unexpectedly.'))
-    pending = null
-  }
-  const send = (message: EncoderRequest, transfer: Transferable[] = []) =>
-    new Promise<EncoderResponse>((resolve, reject) => {
-      if (signal.aborted) return reject(new ExportCancelledError())
-      pending = { resolve, reject }
-      worker.postMessage(message, transfer)
-    })
-  const onAbort = () => {
-    pending?.reject(new ExportCancelledError())
-    pending = null
-  }
-  signal.addEventListener('abort', onAbort)
-
-  try {
-    const ready = await send(
-      { type: 'start', format: settings.format, width: renderer.width, height: renderer.height, fps: settings.fps, frames: total, audio: mix && { sampleRate: mix.sampleRate, channelCount: mix.channelCount } },
-    )
-    if (ready.type !== 'ready') throw new Error('Unexpected encoder response.')
-    if (mix && !ready.hasAudio) warnings.push(`This browser cannot add sound, so the video is silent. ${updateHint()}`)
-    let mixed = 0
-    for (let index = 0; index < total; index += 1) {
-      if (mix && ready.hasAudio && index / settings.fps >= mixed && mixed < mix.duration) {
-        const end = Math.min(mix.duration, mixed + AUDIO_PIECE_SECONDS)
-        const channels = await mix.render(mixed, end)
-        await send({ type: 'audio', channels }, channels.map((channel) => channel.buffer))
-        mixed = end
+  /** Runs a stage again when the phone, and not the video, was the reason it failed. */
+  const keepTrying = async <T>(stage: () => Promise<T>): Promise<T> => {
+    for (;;) {
+      try {
+        return await stage()
+      } catch (error) {
+        if (signal.aborted || error instanceof ExportCancelledError) throw new ExportCancelledError()
+        if (tries >= watch.departures * TRIES_PER_DEPARTURE) throw error
+        tries += 1
+        console.warn('The export was interrupted and goes on from its last finished part.', error)
+        await watch.whenVisible(signal)
       }
-      await videos.advance(index)
-      const canvas = renderer.renderFrame(timeline[index])
-      const bitmap = await createImageBitmap(canvas)
-      await send({ type: 'frame', bitmap, index }, [bitmap])
-      onProgress({ done: index + 1, total })
     }
-    const result = await send({ type: 'finish' })
-    if (result.type !== 'done') throw new Error('Unexpected encoder response.')
-    if (mix && mix.failed.size > 0) warnings.push(`These sounds could not be read and are missing: ${[...mix.failed].join(', ')}.`)
-    return { blob: result.file, codec: ready.codec, warnings }
-  } finally {
-    signal.removeEventListener('abort', onAbort)
-    worker.terminate()
-    videos.close()
-    renderer.destroy()
   }
+
+  /** Makes everything that is still missing. */
+  const makePictures = async (): Promise<Blob | null> => {
+    const first = parts.length * partFrames
+    if (first >= total) return null
+    const encoder = openEncoder(signal)
+    let videos: VideoFrameFeed | null = null
+    let renderer: SceneRenderer | null = null
+    try {
+      const frames = timeline.slice(first)
+      videos = await watch.guard(openVideoFrames(project, scene, frames, speed))
+      for (const name of videos.failed) unreadable.add(name)
+      renderer = new SceneRenderer(project, scene, { scale: effectiveScale(project, settings), images, videos: videos.pictures })
+      const { width, height } = renderer
+      choice = (await watch.guard(encoder.send({ type: 'start', format, width, height, fps, audio, choice }, 'ready'))).choice
+      for (let index = first; index < total; index += 1) {
+        await watch.guard(videos.advance(index - first))
+        const bitmap = await watch.guard(createImageBitmap(renderer.renderFrame(frames[index - first])))
+        await watch.guard(encoder.send({ type: 'frame', bitmap, index }, 'frame-done', [bitmap]))
+        onProgress({ done: index + 1, total })
+        if (format === 'mp4' && ((index + 1) % partFrames === 0 || index + 1 === total)) parts.push((await watch.guard(encoder.send({ type: 'end-part' }, 'part'))).file)
+      }
+      return format === 'gif' ? (await watch.guard(encoder.send({ type: 'finish' }, 'done'))).file : null
+    } finally {
+      encoder.close()
+      videos?.close()
+      renderer?.destroy()
+    }
+  }
+
+  /** Joins the parts and adds the sound, which takes a fraction of the time. */
+  const join = async (made: EncoderChoice): Promise<{ file: Blob; silent: string[] }> => {
+    const encoder = openEncoder(signal)
+    const mix = made.audioCodec ? openMix() : null
+    try {
+      await watch.guard(encoder.send({ type: 'join', choice: made, fps, frames: total, audio: mix && audio }, 'joining'))
+      let mixed = 0
+      for (const [index, file] of parts.entries()) {
+        const from = index * partFrames
+        while (mix && mixed < mix.duration && mixed <= from / fps) {
+          const end = Math.min(mix.duration, mixed + AUDIO_PIECE_SECONDS)
+          const channels = await watch.guard(mix.render(mixed, end))
+          await watch.guard(encoder.send({ type: 'audio', channels }, 'audio-done', channels.map((channel) => channel.buffer)))
+          mixed = end
+        }
+        await watch.guard(encoder.send({ type: 'add-part', file, from }, 'part-added'))
+      }
+      const { file } = await watch.guard(encoder.send({ type: 'finish' }, 'done'))
+      return { file, silent: mix ? [...mix.failed] : [] }
+    } finally {
+      encoder.close()
+    }
+  }
+
+  const gif = await keepTrying(makePictures)
+  // Set by makePictures, which TypeScript can't see.
+  const made = choice as EncoderChoice | null
+  const { file, silent } = gif || !made ? { file: gif, silent: [] } : await keepTrying(() => join(made))
+  if (!file) throw new Error('Unexpected encoder response.')
+  const warnings: string[] = []
+  if (unreadable.size > 0) warnings.push(`These videos could not be read and are missing: ${[...unreadable].join(', ')}.`)
+  if (audio && !made?.audioCodec) warnings.push(`This browser cannot add sound, so the video is silent. ${updateHint()}`)
+  if (silent.length > 0) warnings.push(`These sounds could not be read and are missing: ${silent.join(', ')}.`)
+  return { blob: file, codec: made?.codec ?? null, warnings }
 }

@@ -505,6 +505,8 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
               aria-valuenow={currentFrame}
               tabIndex={0}
               onKeyDown={(event) => {
+                // Here the arrows move the playhead, and not the selected layer as well.
+                if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') event.stopPropagation()
                 if (event.key === 'ArrowRight') setFrame(currentFrame + (event.shiftKey ? 10 : 1), duration)
                 if (event.key === 'ArrowLeft') setFrame(currentFrame - (event.shiftKey ? 10 : 1), duration)
               }}
