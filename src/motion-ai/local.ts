@@ -1,5 +1,4 @@
-import { outsideCanvas } from '../engine/geometry'
-import { gapsBetweenClips } from '../engine/ripple-operations'
+import { coach, question } from './coach'
 import type { Edit, Plan } from './contract'
 import type { Scope } from './edits'
 
@@ -9,46 +8,62 @@ const colours: Record<string, string> = {
   yellow: '#facc15', purple: '#a77afb', orange: '#fb923c', cream: '#fff3dd', silver: '#c0c6ce',
 }
 
-function review(scope: Scope): string {
-  const { scene, project, ids, audio } = scope
-  const layers = scene.layers.filter(l => l.visible && (!ids.length || ids.includes(l.id)))
-  const notes: string[] = []
-  if (audio) {
-    const clip = scene.audio.find(c => c.id === audio)
-    return clip ? 'This clip is ' + (clip.muted ? 'muted' : 'at ' + Math.round(clip.volume * 100) + '% volume') +
-      '. If it sits under dialogue, try 25% and play both together.' : 'Select a sound in the timeline.'
+const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+const amount = '(\\d+(?:\\.\\d+)?|' + NUMBERS.slice(1).join('|') + ')'
+const number = (word: string) => (/^\d/.test(word) ? word : String(NUMBERS.indexOf(word.toLowerCase())))
+const unit = '\\s*(?:s|secs?|seconds?)\\b'
+const drop = '\\b(?:remove|delete|cut|trim|take|drop|skip|lose)\\b.*'
+
+/** Requests about time and about adding or removing things. */
+function timeline(text: string, scope: Scope): Plan | null {
+  const plan = (message: string, action: Edit['action'], value: string): Plan => ({ message, edits: [{ action, value }] })
+  const find = (pattern: string) => new RegExp(pattern, 'i').exec(text)
+  const kinds = scope.scene.layers.filter(({ id }) => scope.ids.includes(id)).map(({ type }) => type)
+  if (/^(?:please |can you |could you )?(?:add|put|insert|write|create)\b.*\b(?:title|text|heading|words)\b/i.test(text)) {
+    const words = /["“](.+)["”]/s.exec(text)?.[1] ?? /\b(?:saying|says|that says|called|with the words)\s+(.+)$/is.exec(text)?.[1] ?? /:\s*(.+)$/s.exec(text)?.[1]
+    return plan(words ? 'I’ll put your words in the middle, big enough to read on a phone.' : 'I’ll put a title in the middle for you. Tap it afterwards to type your own words.', 'title', (words ?? 'Your title here').trim())
   }
-  if (layers.some(l => l.locked)) notes.push('Locked layers will stay untouched.')
-  if (layers.some(l => !l.enter && !l.exit && !Object.keys(l.animation.tracks).length && outsideCanvas(l, project)))
-    notes.push('A layer is outside the canvas. Select it and try “Center it”.')
-  if (layers.some(l => l.type === 'text' && l.fontSize < project.width * 0.023))
-    notes.push('Small type may be hard to read on a phone. Try increasing the text size.')
-  if (layers.some(l => l.type === 'text' && !l.gradient && l.fill.toLowerCase() === scene.background.toLowerCase()))
-    notes.push('Some text matches the scene background. Check its contrast wherever it appears.')
-  if (!ids.length && layers.some(l => l.type === 'video') && gapsBetweenClips(scene, project).length)
-    notes.push('There are gaps between clips. Review the cuts for unintentional blank frames.')
-  if (notes.length) return notes.join('\n\n')
-  if (!layers.length) return 'Add a title, photo or video to the canvas, then select it to get editing suggestions.'
-  if (layers.some(l => l.type === 'text')) return 'For a restrained title, try a serif font with a gentle rise. Check how long the full title stays readable before the next cut.'
-  if (layers.some(l => l.type === 'video' || l.type === 'image')) return 'Compare the cinematic and golden hour looks. Check skin tones and bright areas before applying either.'
-  return 'Try a short fade in for a quieter entrance, or a pop to draw attention. Select a layer to preview either.'
+  const between = find('\\b(?:from|between)?\\s*(\\d+(?:\\.\\d+)?)(?:' + unit + ')?\\s*(?:to|and|-|–)\\s*(\\d+(?:\\.\\d+)?)' + unit)
+  if (between && find(drop)) return plan('I’ll take that part out and join the two sides, so there’s no gap.', 'cut', between[1] + '-' + between[2])
+  const first = find(drop + '\\bfirst\\s+(?:' + amount + unit + '|second\\b)')
+  if (first) return plan('I’ll start your video a little later, so it gets going sooner.', 'trimStart', number(first[1] ?? '1'))
+  const last = find(drop + '\\blast\\s+(?:' + amount + unit + '|second\\b)')
+  if (last) return plan('I’ll end it a little sooner.', 'trimEnd', number(last[1] ?? '1'))
+  if (/^(?:please )?(?:remove|delete|get rid of)\s+(?:this|it|that|the|my)(?:\s+(?:selected|title|text|video|clip|photo|picture|image|sound|music|song|shape))*[.!\s]*$/i.test(text))
+    return plan('I’ll take it out. You can always bring it back with Undo.', 'remove', 'yes')
+  if (/\bgaps?\b|\bblank (?:part|flash|bit)/i.test(text)) return plan('I’ll pull your clips together so nothing blank shows between them.', 'closeGaps', 'yes')
+  if (/\btransitions?\b|\bcross-?fade\b|\bblend\b.*\bclips\b/i.test(text))
+    return plan('I’ll let each clip melt into the next one instead of jumping.', 'transition', /slide/i.test(text) ? 'slideLeft' : /zoom/i.test(text) ? 'zoomIn' : 'crossfade')
+  if (/\bfill\b.*\b(?:screen|canvas|frame|picture)\b|\bblack bars\b|\bempty (?:space|edges)\b/i.test(text)) return plan('I’ll make it fill the whole picture, with no empty edges.', 'fill', 'yes')
+  if (kinds.includes('video')) {
+    const times = find('\\b(\\d(?:\\.\\d+)?)\\s*(?:x|×|times)(?:\\s|$)')
+    if (/\bnormal speed\b/i.test(text)) return plan('Back to the speed you filmed it at.', 'speed', '1')
+    if (/\bslow(?:er|ly)?\b|\bslow[- ]?mo/i.test(text) && !/fade|animat/i.test(text)) return plan('I’ll slow it to half speed, so people can take the moment in.', 'speed', '0.5')
+    if (/\bspeed\b.*\bup\b|\bfaster\b|\btoo slow\b/i.test(text) || times) return plan('I’ll speed it up so it feels livelier.', 'speed', times?.[1] ?? '1.5')
+  }
+  const clip = scope.scene.audio.find(({ id }) => id === scope.audio)
+  const video = scope.scene.layers.find((layer) => layer.type === 'video' && scope.ids.includes(layer.id))
+  if (clip && /\bfade\b/i.test(text)) return plan(/\bin\b/i.test(text) ? 'I’ll bring the music in softly.' : 'I’ll let the music fade away at the end instead of stopping suddenly.', 'soundFade', /\bin\b/i.test(text) ? 'in 2' : 'out 2')
+  const volume = clip?.volume ?? (video?.type === 'video' ? video.volume : undefined)
+  if (volume !== undefined && !/\d/.test(text)) {
+    if (/\b(?:quieter|softer|too loud|turn\b.*\bdown|lower)\b/i.test(text)) return plan('I’ll turn it down so it sits in the background.', 'volume', String(Math.max(5, Math.round(volume * 50))))
+    if (/\b(?:louder|too quiet|can.?t hear|turn\b.*\bup)\b/i.test(text)) return plan('I’ll turn it up so it’s easier to hear.', 'volume', String(Math.min(200, Math.round(volume * 150) || 100)))
+  }
+  return null
 }
 
 export function localPlan(prompt: string, scope: Scope): Plan {
   const text = prompt.trim()
   const reply = (message: string) => ({ message, edits: [] })
-  if (/^(review|suggest|analyse|analyze|check|what (can|should|could))\b/i.test(text)) return reply(review(scope))
-  if (/^(how|what|why|where|help)\b/i.test(text)) {
-    if (/volume|sound|audio/i.test(text)) return reply('Select a sound or video in the timeline and type “Set volume to 40%”. Play the proposed change before applying it.')
-    if (/animat|motion|fade/i.test(text)) return reply('Select a layer and ask for “Fade in”, “Rise up” or “Pop in”. Play the preview to see the entrance. Applied animations become editable keyframes.')
-    return reply('Select a layer or audio clip and describe a change. Try “Make it gold”, “Opacity 70%” or “Set text to Hello”. Compare Before and After, then apply or discard.')
-  }
+  if (question.test(text)) return coach(scope, text)
+  const timed = timeline(text, scope)
+  if (timed) return timed
   if (/\b(don't|do not|without|except|remove|delete|not|never)\b/i.test(text))
-    return reply('Please describe just the changes you want. Local commands support styling, motion, placement and volume.')
+    return reply('I don’t want to change the wrong thing. Which part should go: the start, the end, or the whole clip?')
   const edits: Edit[] = []
   const add = (action: Edit['action'], value: string) => edits.push({ action, value })
   const replacement = text.match(/^(?:(?:change|replace|set|rewrite|update)\s+(?:the\s+)?(?:title|text|heading|wording)\s*(?:to|with|:)|(?:make it |it should )?(?:say|read))\s+(.+)$/is)
-  if (replacement) return { message: 'Review the new wording.', edits: [{ action: 'text', value: replacement[1].replace(/^["“](.*)["”]$/s, '$1') }] }
+  if (replacement) return { message: 'Here are your new words. Check that they fit nicely.', edits: [{ action: 'text', value: replacement[1].replace(/^["“](.*)["”]$/s, '$1') }] }
 
   const selected = scope.scene.layers.filter(l => scope.ids.includes(l.id))
   const media = selected.some(l => l.type === 'video' || l.type === 'image')
@@ -64,7 +79,7 @@ export function localPlan(prompt: string, scope: Scope): Plan {
   else if (/italic/.test(tone)) add('style', 'italic')
   const size = tone.match(/(?:size(?: to)?\s+|^)(\d{1,4})\s*(?:px)?\b|\b(\d{1,4})\s*px\b/)
   if (size) add('size', size[1] ?? size[2])
-  else if (/\b(larger|bigger|enlarge|increase (?:the )?(?:text|font))\b/.test(tone)) add('size', 'larger')
+  else if (/\b(larger|bigger|enlarge|easier to read|too small|increase (?:the )?(?:text|font))\b/.test(tone)) add('size', 'larger')
   else if (/\b(smaller|shrink|reduce (?:the )?(?:text|font))\b/.test(tone)) add('size', 'smaller')
   const position = tone.match(/\b(center|centre|top|bottom|left|right|middle)\b/)?.[1]
   if (position) add('position', /centre|middle/.test(position) ? 'center' : position)
@@ -81,8 +96,12 @@ export function localPlan(prompt: string, scope: Scope): Plan {
   if (/black (and|&) white|monochrome/.test(tone)) add('look', 'bw')
   else if (/cinema|movie/.test(tone)) add('look', 'cinematic')
   else if (/golden hour|warm/.test(tone) || (media && named === 'gold')) add('look', 'gold')
-  else if (/bright|airy/.test(tone)) add('look', 'airy')
+  else if (/bright|airy|too dark/.test(tone)) add('look', 'airy')
   else if (/noir/.test(tone)) add('look', 'noir')
-  if (!edits.length) return reply('I couldn’t match that local command. Try “Fade in”, “Make it gold” or “Review my scene”.')
-  return { message: 'Compare the changes on your canvas.', edits }
+  // Not understood is no reason to send someone away with nothing: offer the edit that would help most.
+  if (!edits.length) {
+    const idea = coach(scope, '')
+    return idea.edits.length ? { ...idea, message: 'I’m not sure I followed, but here’s what I’d do first. ' + idea.message } : idea
+  }
+  return { message: 'Here’s how that looks. Switch to Before to compare.', edits }
 }

@@ -31,20 +31,24 @@ export function usePlayback(): void {
     let startFrame = selectShownFrame(useEditorStore.getState())
     let shownFrame = Math.floor(startFrame)
     let loop = 0
+    /** What is on the canvas: a proposed edit can be shorter or longer than the scene. */
+    const shownScene = () => {
+      const source = selectActiveScene(useProjectStore.getState())
+      return comparison?.after && comparison.original === source ? comparison.draft : source
+    }
 
     const position = () => {
       const { project } = useProjectStore.getState()
-      const duration = Math.max(1, selectActiveScene(useProjectStore.getState()).durationFrames)
+      const duration = Math.max(1, shownScene().durationFrames)
       const frames = startFrame + ((performance.now() - startTime) / 1000) * project.fps * speed
       return { frame: frames % duration, loop: Math.floor(frames / duration), fps: project.fps * speed, reached: frames }
     }
     const playAudio = () => {
       if (useEditorStore.getState().silentPlayback) return
       const state = useProjectStore.getState()
-      const source = selectActiveScene(state)
       void audio.play(
         state.project,
-        comparison?.after && comparison.original === source ? comparison.draft : source,
+        shownScene(),
         () => {
           const { frame, fps } = position()
           return frame / fps
@@ -72,7 +76,7 @@ export function usePlayback(): void {
         loop = now.loop
         if (useEditorStore.getState().silentPlayback) {
           // Someone is speaking over the video: starting again would only confuse them.
-          useEditorStore.setState({ isPlaying: false, currentFrame: selectActiveScene(useProjectStore.getState()).durationFrames - 1 })
+          useEditorStore.setState({ isPlaying: false, currentFrame: shownScene().durationFrames - 1 })
           return
         }
         playAudio()

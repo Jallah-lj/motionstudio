@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react'
+import { MotionMark } from '../../motion-ai/MotionMark'
 import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Icons } from '../icons'
@@ -105,7 +105,7 @@ export function TopBar() {
       <div className={styles.spacer} />
       {!isPreviewing && (
         <button type="button" className={styles.motionButton} data-testid="motion-toggle" aria-label="Motion AI" aria-expanded={motionOpen} onClick={toggleMotion}>
-          <Sparkles size={16} /><span>Motion </span>AI
+          <MotionMark size={23} /><span>Motion </span>AI
         </button>
       )}
 

@@ -18,7 +18,7 @@ export async function onRequestPost({ request, env }: { request: Request; env: E
   const token = request.headers.get('Authorization')?.match(/^Bearer ([\w.-]{1,8192})$/)?.[1]
   if (!token) return result(401)
   if (!request.headers.get('content-type')?.startsWith('application/json')) return result(415)
-  if (Number(request.headers.get('content-length') ?? Infinity) > 8192) return result(413)
+  if (Number(request.headers.get('content-length') ?? Infinity) > 16384) return result(413)
   const input = requestSchema.safeParse(await request.json().catch(() => null))
   if (!input.success) return result(400)
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(30000)])

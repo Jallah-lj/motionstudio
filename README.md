@@ -346,7 +346,11 @@ If someone signs in with Google using the address of an existing password accoun
 
 ## Motion AI
 
-Open **Motion AI** from the editor toolbar. Local commands run on the device. Select **Cloud** in the web app to send the current prompt and selection settings to OpenRouter. For a single title you can also share up to 500 characters of its wording for one request. Media files and conversation history stay on the device. The panel keeps up to 24 recent entries per project in memory during this session. Clear removes those entries.
+Open **Motion AI** from the editor toolbar. The assistant offers guided previews on the device. Typed questions and editing requests use OpenRouter automatically on signed-in web sessions or a configured development server. Quick choices, offline requests and basic commands work without a connection. For a single title you can also share up to 500 characters of its wording for one request. Each request carries what was typed, the last six messages, and the times and settings of the items on the timeline under short labels such as v1. Media, file names and layer names stay on the device. The panel keeps up to 24 recent entries per project in memory during this session. Clear removes those entries.
+
+It can cut, trim, remove, split, change speed, close gaps, add and time titles, blend clips, fill the picture, and change looks, movement and sound. Nothing has to be selected first: it works out which item is meant.
+
+Try “cut the first 3 seconds”, “the music is too loud” or “Cut it evenly into three clips”. Motion AI divides the selected duration into 2 to 12 parts, keeping every frame. Tap a clip in the preview to check its start.
 
 Select a title and try “Make it elegant, gold, slightly larger and animate it smoothly”. Compare Before and After, play the preview, uncheck unwanted changes, then apply or discard. Applying creates one undo step. Drafts never enter project storage. Changing the project during review invalidates the draft.
 
@@ -354,7 +358,7 @@ Select a title and try “Make it elegant, gold, slightly larger and animate it 
 
 1. Put OPENROUTER_API_KEY in the ignored .env.local at the repository root. Never use a VITE_ prefix for this secret.
 2. Optionally set OPENROUTER_MODEL to an OpenRouter model supporting strict JSON schema. The default is openai/gpt-4.1-mini.
-3. Run npm run dev and use the localhost address. The local adapter only accepts same-origin HTTP requests on loopback, with 30 calls per server process. Restart after changing .env.local. The Windows desktop build supports local commands only.
+3. Run npm run dev and use the localhost address. The local adapter only accepts same-origin HTTP requests on loopback, with 30 calls per server process. Restart after changing .env.local. The Windows desktop build supports on-device editing and suggestions.
 
 ### Cloudflare Pages
 

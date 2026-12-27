@@ -1,0 +1,68 @@
+.mark {
+  flex: none;
+  overflow: visible;
+  color: var(--color-accent-text);
+}
+
+.ghost,
+.trail {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+
+.ghost {
+  opacity: 0.28;
+}
+
+.trail {
+  stroke-dasharray: 100;
+}
+
+.key,
+.point {
+  fill: currentcolor;
+}
+
+.halo {
+  fill: currentcolor;
+  opacity: 0.22;
+}
+
+.head {
+  offset-path: path('M6 32C20 32 17 11 30 11');
+  offset-distance: 100%;
+  offset-rotate: 0deg;
+}
+
+.mark[data-thinking] .head {
+  animation: run 1.3s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+}
+
+.mark[data-thinking] .trail {
+  animation: draw 1.3s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+}
+
+@keyframes run {
+  from {
+    offset-distance: 0%;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark[data-thinking] .head,
+  .mark[data-thinking] .trail {
+    animation: none;
+  }
+
+  .mark[data-thinking] .halo {
+    opacity: 0.5;
+  }
+}

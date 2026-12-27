@@ -30,7 +30,7 @@ export function motionDevServer(): Plugin {
         let size = 0
         for await (const chunk of req) {
           size += chunk.length
-          if (size > 8192) return reject(413)
+          if (size > 16384) return reject(413)
           chunks.push(chunk)
         }
         const input = requestSchema.safeParse(JSON.parse(Buffer.concat(chunks).toString()))

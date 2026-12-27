@@ -61,7 +61,7 @@
   letter-spacing: -.045em;
   margin: 0;
 }
-.welcome em { color: var(--color-accent-text); }
+
 .welcome p { color: var(--color-text-muted); margin: 9px 0 0; }
 .ideas, .thread, .compose, .review { display: grid; gap: 8px; }
 .ideas button {
@@ -74,7 +74,7 @@
 }
 .ideas button:hover { border-color: var(--color-accent-border); }
 .ideas span { flex: 1; }
-.ideas svg:first-child, .reply svg { color: var(--color-accent-text); }
+.ideas svg:first-child { color: var(--color-accent-text); }
 .ideas svg:last-child { color: var(--color-text-muted); }
 .thread { gap: 14px; grid-template-columns: minmax(0, 1fr); white-space: pre-wrap; }
 .user {
@@ -92,7 +92,7 @@
   border: 1px solid var(--color-border);
   border-radius: 12px;
 }
-.changes strong { font-size: 12px; color: var(--color-text-muted); }
+
 .changes label { min-height: 36px; cursor: pointer; }
 .changes input { accent-color: var(--color-gold); margin: 0 2px 0 0; width: 16px; height: 16px; flex: none; }
 .changes input:not(:checked) + span { color: var(--color-text-muted); text-decoration: line-through; }
@@ -131,10 +131,6 @@
 .panel button.gold { background: var(--gradient-gold); color: var(--color-on-gold); font-weight: 650; }
 .panel button.gold:hover:not(:disabled) { background: var(--gradient-gold-hover); color: var(--color-on-gold); }
 .handle { display: none; }
-@media (prefers-reduced-motion: no-preference) {
-  .pulse { animation: pulse 1.3s ease infinite alternate; }
-  @keyframes pulse { 100% { opacity: .35; transform: scale(.85); } }
-}
 @media (min-width: 701px) and (max-width: 900px) {
   .panel { margin-left: auto; z-index: 28; width: 300px; box-shadow: var(--shadow-float); }
 }
@@ -145,7 +141,7 @@
   .handle::before { content: ''; width: 34px; height: 4px; border-radius: 6px; background: var(--color-text-faint); }
   .welcome { padding-block: 0 12px; }
   .welcome h2 { font-size: 24px; }
-  .welcome br { display: none; }
+  
   .welcome h2 { letter-spacing: -.035em; }
   .welcome p { margin-top: 5px; }
   .compose textarea { font-size: 16px; height: 32px; }
@@ -154,7 +150,7 @@
 }
 @media (max-height: 600px) {
   .head { padding-block: 1px; }
-  .welcome { display: none; }
+  .welcome h2 { font-size: 20px; }
   .compose textarea { height: 28px; margin-bottom: 2px; }
   .review, .compose { padding-block: 5px; }
   .target { padding-block: 2px; }
@@ -162,29 +158,83 @@
 
 @container (max-height: 530px) {
   .welcome { padding-block: 0 9px; }
-  .welcome br, .welcome p { display: none; }
+  .welcome p { font-size: 12px; margin: 5px 0 0; }
   .welcome h2 { font-size: clamp(18px, 6.7cqw, 24px); }
   .ideas { gap: 6px; }
   .ideas button { padding: 7px 9px; min-height: 36px; }
 }
 @container (max-height: 385px) {
-  .welcome { display: none; }
+  .welcome p { display: none; }
   .body { padding-block: 6px; }
   .compose, .review { padding-block: 5px; }
   .compose textarea { height: 28px; margin-bottom: 2px; }
 }
 @container (max-height: 315px) {
-  .target { display: none; }
+  .welcome { display: none; }
   .head { padding-block: 2px; }
   .handle { height: 9px; }
   .compose form { padding: 5px; }
   .controls button, .switches button { min-height: 30px; }
 }
 
-.note { font-size: 12px; color: var(--color-text-muted); margin: 12px 3px 0; }
 .share { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; }
 .share input { margin: 0; accent-color: var(--color-gold); }
 @container (max-height: 370px) {
   .compose { gap: 4px; }
   .compose small { font-size: 10px; line-height: 1.2; }
 }
+.head { gap: 4px; }
+.head strong { margin-left: 5px; }
+.target { position: relative; }
+.target select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.target:has(select):hover { background: var(--color-hover); color: var(--color-text); }
+.target:focus-within { outline: 2px solid var(--color-accent-text); }
+.welcome h2 { text-wrap: balance; }
+.ideas button { font-weight: 500; gap: 9px; }
+.ideas svg:first-child { box-sizing: content-box; padding: 6px; border-radius: 8px; background: var(--color-accent-soft); }
+.controls small { font-size: 11px; line-height: 1.35; margin-inline: 4px; }
+.controls button.gold { width: 34px; height: 34px; flex: none; border-radius: 50%; }
+.compose form { display: grid; grid-template-columns: minmax(0, 1fr); }
+.compose textarea { margin: 0; }
+.reply { gap: 9px; }
+.reply > span { min-width: 0; padding-top: 2px; }
+.preview { display: grid; gap: 5px; margin: 14px 2px 10px; }
+.preview strong { color: var(--color-accent-text); font-size: 12px; }
+.changes { padding: 6px 11px; }
+.help p { margin: 7px 0; }
+.help button, .panel .try { color: var(--color-accent-text); background: var(--color-accent-soft-solid); margin-top: 10px; }
+.panel .try { margin-left: 30px; padding-inline: 14px; min-height: 36px; }
+.follow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.follow button { text-align: left; font-size: 12px; min-height: 33px; border: 1px solid var(--color-border); border-radius: 16px; padding: 5px 10px; }
+.follow svg { width: 13px; color: var(--color-accent-text); }
+.actions button { white-space: nowrap; }
+@container (max-height: 530px) {
+  .ideas svg:first-child { padding: 2px; background: transparent; }
+  .compose textarea { height: 38px; }
+  .ideas button { min-height: 38px; }
+  .body { padding-block: 10px; }
+}
+@container (max-height: 455px) {
+  .welcome p { display: none; }
+}
+@container (max-height: 405px) {
+  .compose textarea { height: 30px; }
+  .body { padding-block: 6px; }
+  .head { padding-block: 3px; }
+  .controls small { font-size: 10px; }
+  .share { font-size: 11px; }
+  .compose { gap: 4px; padding-block: 4px 8px; }
+  .welcome h2 { font-size: 20px; }
+  .target { padding-block: 5px; }
+}
+@container (max-height: 315px) {
+  .compose form { display: flex; align-items: center; }
+  .compose form { flex-wrap: wrap; }
+  .controls { width: 100%; }
+  .preview { font-size: 12px; }
+  .review { gap: 4px; }
+}
+
+.pieces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin: 10px 0; }
+.pieces button { flex-direction: column; gap: 1px; border-radius: 6px; min-height: 48px; padding: 4px 0; background: var(--color-accent-soft-solid); font-size: 12px; }
+.pieces strong { color: var(--color-text); }

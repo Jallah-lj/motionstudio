@@ -1,8 +1,11 @@
+import { shopPromo } from '../../src/engine/event-templates'
+import { resolveLayerAtFrame } from '../../src/engine/animation'
 import { describe, expect, it } from 'vitest'
-import { createLayer, createProject } from '../../src/engine/project-factory'
+import { createLayer, createProject, createVideoLayer } from '../../src/engine/project-factory'
 import { projectSchema } from '../../src/engine/project-schema'
 import { readPlan, requestSchema } from '../../src/motion-ai/contract'
 import { contextFor, previewEdits } from '../../src/motion-ai/edits'
+import { requestedParts, sections } from '../../src/motion-ai/split'
 import { localPlan } from '../../src/motion-ai/local'
 import { useProjectStore } from '../../src/stores/project-store'
 
@@ -71,5 +74,52 @@ describe('Motion AI drafts', () => {
     const { scene } = previewEdits(selection, localPlan('Set volume to 25%', selection).edits)
     expect(scene.audio[0]).toMatchObject({ volume: 0.25, muted: false })
     expect(scope.scene.audio[0].volume).toBe(1)
+  })
+})
+
+describe('Guided editing', () => {
+  it('understands counts and avoids interpreting timestamps or negative instructions as counts', () => {
+    expect(requestedParts('Create this into three clips.... Cut it evenly')).toBe(3)
+    expect(requestedParts('Cut the video in half')).toBe(2)
+    expect(requestedParts('split into 4')).toBe(4)
+    expect(requestedParts('three', true)).toBe(3)
+    expect(requestedParts('cut at 3 seconds')).toBeUndefined()
+    expect(requestedParts('do not split into 3 parts')).toBeUndefined()
+    expect(localPlan('How do I export?', setup())).toMatchObject({ edits: [], message: expect.stringContaining('MP4') })
+    expect(localPlan('How do I make this easier to read?', setup())).toMatchObject({ suggest: true, edits: [{ action: 'size', value: 'larger' }] })
+  })
+
+  it('keeps an animated title visible after replacing its entrance', () => {
+    const project = shopPromo()
+    const scene = project.scenes[0]
+    const title = scene.layers.find(layer => layer.name === 'New')!
+    const scope = { project, scene, frame: 0, ids: [title.id], audio: null }
+    const draft = previewEdits(scope, [{ action: 'motion', value: 'rise' }])
+    const result = draft.scene.layers.find(layer => layer.id === title.id)!
+    expect(resolveLayerAtFrame(result, 0).opacity).toBe(0)
+    expect(resolveLayerAtFrame(result, project.fps).opacity).toBe(1)
+  })
+
+  it('preserves the trimmed source, speed, sound and duration for uneven frame counts', () => {
+    const scope = setup()
+    const asset = { id: 'v', name: 'Video', mimeType: 'video/mp4' as const, width: 320, height: 180, durationSeconds: 8, hasSound: true, size: 900 }
+    scope.project.videoAssets.push(asset)
+    const video = createVideoLayer(asset, 'Recording', 4, scope.project)
+    Object.assign(video, { inFrame: 14, outFrame: 114, speed: 1.25, volume: 0.8 })
+    scope.scene.layers = [video]
+    scope.ids = [video.id]
+    const split = [{ action: 'split' as const, value: '3' }]
+    const { scene } = previewEdits(scope, split)
+    expect(scene.layers.map(l => [l.inFrame, l.outFrame])).toEqual([[14, 47], [47, 81], [81, 114]])
+    expect(new Set(scene.layers.map(l => l.id)).size).toBe(3)
+    for (const item of scene.layers) expect(item).toMatchObject({ startFrame: 4, assetId: 'v', volume: 0.8, speed: 1.25 })
+    expect(projectSchema.safeParse({ ...scope.project, scenes: [scene] }).success).toBe(true)
+    expect(scope.scene.layers).toEqual([video])
+    expect(sections(scope, 50)).toEqual([])
+    video.locked = true
+    expect(previewEdits(scope, split).used).toEqual([])
+    video.locked = false
+    video.outFrame = 16
+    expect(previewEdits(scope, split).used).toEqual([])
   })
 })

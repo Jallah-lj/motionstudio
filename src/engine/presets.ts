@@ -39,6 +39,8 @@ export type PresetId = (typeof PRESETS)[number]['id']
 
 export interface PresetContext {
   firstFrame?: number
+  /** Sample a visible pose when replacing an existing entrance. */
+  referenceFrame?: number
   frame: number
   fps: number
   durationFrames: number
@@ -74,7 +76,7 @@ const OVERSHOOT = { easing: 'custom' as const, bezier: [0.34, 1.56, 0.64, 1] as 
 export function applyPreset<T extends Layer>(source: T, preset: PresetId, context: PresetContext): T {
   if (!presetSupports(source, preset)) return source
   const layer = turnsOrScales(preset) ? withPivot(source, 'center', context.frame) : source
-  const now = resolveLayerAtFrame(layer, context.frame)
+  const now = resolveLayerAtFrame(layer, context.referenceFrame ?? context.frame)
   const lastFrame = context.durationFrames - 1
   const length = Math.max(1, Math.round(presetSeconds(layer, preset) * context.fps))
   // Near the end of the scene, start earlier so the whole preset fits.
