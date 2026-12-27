@@ -19,6 +19,7 @@ export const playbackLevel = (): number => audio.level()
  * nothing in the project changes.
  */
 export function usePlayback(): void {
+  const comparison = useEditorStore(state => state.motionPreview)
   const isPlaying = useEditorStore((state) => state.isPlaying)
   // A voice is recorded in time with the finished video, so it always plays at normal speed.
   const speed = useEditorStore((state) => (state.silentPlayback ? 1 : state.playbackSpeed))
@@ -40,9 +41,10 @@ export function usePlayback(): void {
     const playAudio = () => {
       if (useEditorStore.getState().silentPlayback) return
       const state = useProjectStore.getState()
+      const source = selectActiveScene(state)
       void audio.play(
         state.project,
-        selectActiveScene(state),
+        comparison?.after && comparison.original === source ? comparison.draft : source,
         () => {
           const { frame, fps } = position()
           return frame / fps
@@ -93,5 +95,5 @@ export function usePlayback(): void {
       unsubscribe()
       audio.stop()
     }
-  }, [isPlaying, speed])
+  }, [isPlaying, speed, comparison])
 }

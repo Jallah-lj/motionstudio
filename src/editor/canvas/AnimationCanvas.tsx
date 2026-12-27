@@ -71,7 +71,10 @@ export function AnimationCanvas() {
   const snapTargets = useRef<Box[] | null>(null)
 
   const project = useProjectStore((state) => state.project)
-  const scene = useProjectStore(selectActiveScene)
+  const source = useProjectStore(selectActiveScene)
+  const candidate = useEditorStore(state => state.motionPreview)
+  const comparison = candidate?.original === source ? candidate : null
+  const scene = comparison?.after ? comparison.draft : source
   const editLayers = useProjectStore((state) => state.editLayers)
   const assets = useProjectStore((state) => state.project.assets)
   const addLayer = useProjectStore((state) => state.addLayer)
@@ -101,7 +104,7 @@ export function AnimationCanvas() {
   const scale = getEffectiveScale({ fitMode, zoom, viewport }, canvasSize)
   const origin = computeCanvasOrigin(viewport, canvasSize, scale, pan)
   const creationType = TOOLS_BY_ID[activeTool].creates
-  const editing = !isPreviewing
+  const editing = !isPreviewing && !comparison
 
   // Keep the stage sized to its container.
   useEffect(() => {
@@ -287,8 +290,10 @@ export function AnimationCanvas() {
   )
 
   const handleTextMeasured = useCallback(
-    (id: string, height: number) => useProjectStore.getState().updateLayer(id, { height }, { mergeWithPrevious: true }),
-    [],
+    (id: string, height: number) => {
+      if (!comparison) useProjectStore.getState().updateLayer(id, { height }, { mergeWithPrevious: true })
+    },
+    [comparison],
   )
 
   const handleDoubleClick = useCallback(
@@ -569,8 +574,8 @@ export function AnimationCanvas() {
       </Stage>
       {editing && <CanvasOverlays origin={origin} scale={scale} viewport={viewport} />}
       {editing && !isPlaying && <StageTools origin={origin} scale={scale} layers={layersById} />}
-      <ZoomControls scale={scale} selection={selectedLayers} />
-      {isPreviewing && <div className={styles.previewBadge}>Preview</div>}
+      {!comparison && <ZoomControls scale={scale} selection={selectedLayers} />}
+      {(isPreviewing || comparison) && <div className={styles.previewBadge} data-testid="motion-comparison">{comparison ? (comparison.after ? 'After' : 'Before') : 'Preview'}</div>}
       {phone && activeTool !== 'select' && <div className={styles.previewBadge}>Tap the picture where you want it</div>}
     </div>
   )

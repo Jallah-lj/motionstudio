@@ -38,6 +38,7 @@ export const PRESET_GROUPS = [
 export type PresetId = (typeof PRESETS)[number]['id']
 
 export interface PresetContext {
+  firstFrame?: number
   frame: number
   fps: number
   durationFrames: number
@@ -77,7 +78,8 @@ export function applyPreset<T extends Layer>(source: T, preset: PresetId, contex
   const lastFrame = context.durationFrames - 1
   const length = Math.max(1, Math.round(presetSeconds(layer, preset) * context.fps))
   // Near the end of the scene, start earlier so the whole preset fits.
-  const start = clamp(context.frame, 0, Math.max(0, lastFrame - length))
+  const first = context.firstFrame ?? 0
+  const start = clamp(context.frame, first, Math.max(first, lastFrame - length))
   const end = Math.min(lastFrame, start + length)
 
   let next = layer

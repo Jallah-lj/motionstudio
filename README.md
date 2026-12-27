@@ -343,3 +343,24 @@ If someone signs in with Google using the address of an existing password accoun
 - **Milestone 7: Video editing** (done). Projects of any size, speed, colour, cropping, gradients, timeline zoom with thumbnails, beat markers, automatic captions.
 - **Milestone 8: Creator tools** (done). Auto edit, other sizes, moving captions, background removal, green screen and templates for celebrations and small businesses.
 - **Milestone 9: Season pack and creator identity** (done). New Year and Christmas templates, one-tap effects, problem reports, cut-out brush, voice recording, songs by occasion, My brand.
+
+## Motion AI
+
+Open **Motion AI** from the editor toolbar. Local commands run on the device. Select **Cloud** in the web app to send the current prompt and selection settings to OpenRouter. For a single title you can also share up to 500 characters of its wording for one request. Media files and conversation history stay on the device. The panel keeps up to 24 recent entries per project in memory during this session. Clear removes those entries.
+
+Select a title and try “Make it elegant, gold, slightly larger and animate it smoothly”. Compare Before and After, play the preview, uncheck unwanted changes, then apply or discard. Applying creates one undo step. Drafts never enter project storage. Changing the project during review invalidates the draft.
+
+### Local testing
+
+1. Put OPENROUTER_API_KEY in the ignored .env.local at the repository root. Never use a VITE_ prefix for this secret.
+2. Optionally set OPENROUTER_MODEL to an OpenRouter model supporting strict JSON schema. The default is openai/gpt-4.1-mini.
+3. Run npm run dev and use the localhost address. The local adapter only accepts same-origin HTTP requests on loopback, with 30 calls per server process. Restart after changing .env.local. The Windows desktop build supports local commands only.
+
+### Cloudflare Pages
+
+Build with npm run build. Deploy from the repository root so Pages also compiles functions/api/motion.ts. The static dist directory alone cannot serve the cloud API.
+
+* Add OPENROUTER_API_KEY as an encrypted Pages secret. Configure FIREBASE_API_KEY with the web API key of the Firebase project used by the app. Set MOTION_AI_USERS to a comma-separated allowlist of Firebase user IDs or verified email invitations such as email:editor@example.com. OPENROUTER_MODEL is optional.
+* Create a D1 database, run server/usage.sql on it, and bind it as MOTION_AI_USAGE. Keep preview and production credentials and bindings separate. If deploying via a Wrangler configuration file, add the environment-specific D1 binding there.
+* Set a spending limit on the OpenRouter key. Each allowlisted user has 30 attempts per UTC day, including unsuccessful provider calls. The server stores one counter per user. Missing configuration disables cloud requests.
+* After deployment, sign in with an allowed account and try a sample layer. Check a request from a signed-out session is denied. Rotate any previously shared development credentials before enabling production.

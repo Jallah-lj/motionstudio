@@ -20,6 +20,8 @@ import { SelectionBar, TextSheet } from '../components/layout/TouchEditing'
 import { TopBar } from '../components/layout/TopBar'
 import { WelcomeDialog } from '../components/layout/WelcomeDialog'
 import { PanelResizer } from '../components/ui/PanelResizer'
+import { MotionPanel } from '../motion-ai/MotionPanel'
+import { useProjectStore } from '../stores/project-store'
 import { AnimationCanvas } from '../editor/canvas/AnimationCanvas'
 import { useDesktopCommands } from '../hooks/useDesktopCommands'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
@@ -36,6 +38,8 @@ export function EditorPage() {
   useSelectionPruning()
   const shellRef = useRef<HTMLDivElement>(null)
   usePanelSizes(shellRef)
+  const motionOpen = useEditorStore(state => state.motionOpen)
+  const projectId = useProjectStore(state => state.project.id)
   const rulers = useCanvasStore((state) => state.rulers)
   const [focus, setFocus] = useState<'canvas' | 'timeline' | null>(null)
   useEffect(() => {
@@ -51,10 +55,10 @@ export function EditorPage() {
   const canvasLabel = focus === 'canvas' ? 'Restore workspace' : 'Maximize canvas'
 
   return (
-    <div ref={shellRef} className={styles.shell} data-focus={focus ?? undefined} data-rulers={rulers || undefined} data-testid="editor">
+    <div ref={shellRef} className={styles.shell} data-motion={motionOpen || undefined} data-focus={focus ?? undefined} data-rulers={rulers || undefined} data-testid="editor">
       <div className={styles.top}>
         <TopBar />
-        <TopNotice />
+        {!motionOpen && <TopNotice />}
       </div>
       <div className={styles.left}>
         <LeftToolbar />
@@ -71,7 +75,7 @@ export function EditorPage() {
         <AutoEditAgain />
       </main>
       <div className={styles.right}>
-        <RightPropertiesPanel />
+        {motionOpen ? <MotionPanel key={projectId} /> : <RightPropertiesPanel />}
       </div>
       <div className={styles.bottom}>
         <BottomTimeline expanded={focus === 'timeline'} onExpand={() => setFocus(focus === 'timeline' ? null : 'timeline')} />

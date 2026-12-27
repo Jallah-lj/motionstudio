@@ -153,6 +153,7 @@ export interface ProjectStoreState {
   /** Any edit to one layer, by a pure engine operation. */
   changeLayer: (id: string, change: (layer: Layer) => Layer, options?: CommitOptions) => void
   /** Adds a ready-made animation starting at `frame`. */
+  acceptDraft: (original: Scene, draft: Scene, revision: number) => boolean
   applyPreset: (layerIds: readonly string[], preset: PresetId, frame: number) => void
 
   /**
@@ -603,6 +604,13 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
     changeLayer: (id, change, options) => commitPerLayer([id], change, options),
 
     setPivot: (id, pivot, frame) => commitPerLayer([id], (layer) => withPivot(layer, pivot, frame)),
+
+    acceptDraft: (original, draft, revision) => {
+      const state = get()
+      if (state.revision !== revision || selectActiveScene(state) !== original || original.id !== draft.id || draft === original) return false
+      commit(project => replaceScene(project, original.id, () => draft))
+      return true
+    },
 
     applyPreset: (layerIds, preset, frame) => {
       const { fps, width, height } = get().project

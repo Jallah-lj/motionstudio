@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
+import { motionDevServer } from './server/motion-dev.ts'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 
@@ -60,7 +61,7 @@ export default defineConfig({
     // Cloudflare Pages sets the commit; it tells which version a problem report is about.
     __APP_BUILD__: JSON.stringify(process.env.CF_PAGES_COMMIT_SHA?.slice(0, 7) ?? 'local'),
   },
-  plugins: [react(), serviceWorker()],
+  plugins: [react(), serviceWorker(), motionDevServer()],
   resolve: {
     alias: {
       // Speech recognition only needs the plain engine. The WebGPU one is larger than Cloudflare Pages allows for one file.

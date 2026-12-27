@@ -4,3 +4,8 @@
 name = "motionstudio"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "MOTION_AI_USAGE"
+database_name = "motionstudio-ai-usage"
+database_id = "3a124a1b-188a-4cea-aaa9-f33f6b5423ee"

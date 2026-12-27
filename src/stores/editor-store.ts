@@ -1,3 +1,4 @@
+import type { Scene } from '../engine/types'
 import { create } from 'zustand'
 import { sanitizePlaybackSpeed } from '../engine/slow-motion'
 import { createId } from '../utils/id'
@@ -28,6 +29,9 @@ export interface EditorStoreState {
   silentPlayback: boolean
   /** Preview hides editing chrome (selection, handles) and plays the scene. */
   isPreviewing: boolean
+  motionOpen: boolean
+  motionPreview: { original: Scene; draft: Scene; after: boolean } | null
+  toggleMotion: () => void
   rightPanelOpen: boolean
   /** Start screen with templates and recent projects. */
   welcomeOpen: boolean
@@ -76,6 +80,13 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   silentPlayback: false,
   isPreviewing: false,
   // On narrow screens the inspector overlays the canvas, so it starts closed there.
+  motionOpen: false,
+  motionPreview: null,
+  toggleMotion: () => set(state => ({
+    motionOpen: !state.motionOpen, motionPreview: null, activeTool: 'select',
+    isPlaying: false, isPreviewing: false, playPart: null,
+    libraryOpen: false,
+  })),
   rightPanelOpen: typeof window === 'undefined' || window.innerWidth > 900,
   welcomeOpen: false,
   projectDialog: null,
@@ -95,11 +106,11 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   showPart: (from, to, back) => set({ currentFrame: from, exactFrame: null, isPlaying: true, isPreviewing: false, playPart: { to, back } }),
   startPreview: () => set({ isPreviewing: true, isPlaying: true, playPart: null, activeTool: 'select' }),
   stopPreview: () => set({ isPreviewing: false, isPlaying: false, playPart: null }),
-  toggleRightPanel: () => set((state) => ({ rightPanelOpen: !state.rightPanelOpen })),
+  toggleRightPanel: () => set((state) => ({ rightPanelOpen: state.motionOpen || !state.rightPanelOpen, motionOpen: false, motionPreview: null })),
   setWelcomeOpen: (welcomeOpen) => set({ welcomeOpen }),
   setProjectDialog: (projectDialog) => set({ projectDialog }),
-  setLibraryOpen: (libraryOpen) => set({ libraryOpen, libraryTab: 'music' }),
-  openLibrary: (libraryTab) => set({ libraryOpen: true, libraryTab }),
+  setLibraryOpen: (libraryOpen) => set({ libraryOpen, libraryTab: 'music', ...(libraryOpen ? { motionOpen: false, motionPreview: null } : {}) }),
+  openLibrary: (libraryTab) => set({ libraryOpen: true, libraryTab, motionOpen: false, motionPreview: null }),
   setTimelineScale: (timelineScale) => set({ timelineScale }),
   requestTextFocus: () => set((state) => ({ textFocusRequest: state.textFocusRequest + 1 })),
   setTextSheetOpen: (textSheetOpen) => set({ textSheetOpen }),

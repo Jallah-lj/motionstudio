@@ -1,3 +1,4 @@
+import { Sparkles } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Icons } from '../icons'
@@ -40,6 +41,8 @@ export function TopBar() {
   const isPreviewing = useEditorStore((state) => state.isPreviewing)
   const startPreview = useEditorStore((state) => state.startPreview)
   const stopPreview = useEditorStore((state) => state.stopPreview)
+  const motionOpen = useEditorStore(state => state.motionOpen)
+  const toggleMotion = useEditorStore(state => state.toggleMotion)
   const toggleRightPanel = useEditorStore((state) => state.toggleRightPanel)
   const rightPanelOpen = useEditorStore((state) => state.rightPanelOpen)
   const notify = useEditorStore((state) => state.notify)
@@ -100,6 +103,11 @@ export function TopBar() {
       </span>
 
       <div className={styles.spacer} />
+      {!isPreviewing && (
+        <button type="button" className={styles.motionButton} data-testid="motion-toggle" aria-label="Motion AI" aria-expanded={motionOpen} onClick={toggleMotion}>
+          <Sparkles size={16} /><span>Motion </span>AI
+        </button>
+      )}
 
       {updateVersion && (
         <button
@@ -180,7 +188,7 @@ export function TopBar() {
       <AccountMenu />
 
       <IconButton
-        label={rightPanelOpen ? 'Hide side panel' : 'Show side panel'}
+        label={motionOpen ? 'Show properties' : rightPanelOpen ? 'Hide side panel' : 'Show side panel'}
         icon={<Icons.Panel />}
         active={rightPanelOpen}
         onClick={toggleRightPanel}

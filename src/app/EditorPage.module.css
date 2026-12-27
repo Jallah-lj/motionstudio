@@ -270,3 +270,16 @@
   }
   .right > :not([data-open]) { display: none; }
 }
+
+.shell[data-motion] { --inspector-default: 342px; }
+@media (max-width: 700px) {
+  .shell[data-motion] {
+    grid-template-rows: auto minmax(0,1fr) clamp(min(310px, 75dvh), var(--motion-height, 55dvh), 80dvh) 0;
+  }
+  .shell[data-motion] .right {
+    grid-area: bottom;
+    position: relative;
+    height: auto;
+  }
+  .shell[data-motion] > :is(.bottom,.left,.selection) { display: none; }
+}
