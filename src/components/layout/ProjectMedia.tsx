@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { photoSlots, PHOTO_SLOT_ID } from '../../engine/picture-frames'
 import type { AudioAsset, ImageAsset, VideoAsset } from '../../engine/types'
+import { usePhoneLayout } from '../../hooks/usePhoneLayout'
 import { mediaBlob } from '../../media/media-library'
 import { AUDIO_ACCEPT_ATTRIBUTE, importAudioFile, placeSound } from '../../services/audio-import'
 import { importImageFile } from '../../services/image-import'
@@ -26,17 +27,24 @@ export function ProjectMedia({ onAdded }: { onAdded: () => void }) {
   const items: Media[] = [...project.assets.filter(({ id }) => id !== PHOTO_SLOT_ID), ...project.videoAssets, ...project.audioAssets]
   const results = items.filter(({ name }) => name.toLowerCase().includes(query.trim().toLowerCase()))
 
+  const phone = usePhoneLayout()
+
   const load = async (files: File[]) => {
     setBusy(true)
+    const added: Media[] = []
     try {
       for (const file of files) {
         const result = await (file.type.startsWith('audio/') ? importAudioFile(file) : file.type.startsWith('image/') ? importImageFile(file) : importVideoFile(file))
         const store = useProjectStore.getState()
         if (store.project.id !== project.id) break
-        if (result.ok) store.keepMedia(result.asset)
-        else notify('error', result.error)
+        if (result.ok) {
+          store.keepMedia(result.asset)
+          added.push(result.asset)
+        } else notify('error', result.error)
       }
       setQuery('')
+      // The library covers the canvas on a phone, so a file that only appears in this list looks lost.
+      if (phone && useProjectStore.getState().project.id === project.id) placeAll(added)
     } catch (error) {
       notify('error', error instanceof Error ? error.message : 'Import failed.')
     } finally {
@@ -44,20 +52,31 @@ export function ProjectMedia({ onAdded }: { onAdded: () => void }) {
     }
   }
 
-  const add = (item: Media, replace = false) => {
+  /** Videos follow one another, starting at the playhead. */
+  const placeAll = (added: readonly Media[]) => {
+    let frame = useEditorStore.getState().currentFrame
+    for (const item of added) frame = add(item, false, frame) ?? frame
+  }
+
+  /** Returns where a placed video ends. */
+  const add = (item: Media, replace = false, startFrame = useEditorStore.getState().currentFrame): number | undefined => {
+    let end: number | undefined
     const store = useProjectStore.getState()
     const selection = useSelectionStore.getState()
     try {
       if (!('width' in item)) {
         if (!placeSound(item)) return
       } else if ('durationSeconds' in item) {
-        selection.setSelection([store.addVideoLayer(item, useEditorStore.getState().currentFrame).id])
+        const layer = store.addVideoLayer(item, startFrame)
+        end = layer.outFrame ?? undefined
+        selection.setSelection([layer.id])
       } else if (replace && target) {
         store.replacePictures(new Map([[target.id, item]]))
         selection.setSelection([target.id])
       } else if (!placeImage(item)) return
       useEditorStore.getState().setTool('select')
       onAdded()
+      return end
     } catch (error) {
       notify('error', error instanceof Error ? error.message : 'Could not place this file.')
     }
@@ -70,7 +89,7 @@ export function ProjectMedia({ onAdded }: { onAdded: () => void }) {
         event.target.value = ''
       }} />
       <button className={styles.import} type="button" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Importing…' : 'Import to project'}</button>
-      <p>{items.length ? 'Pinned files stay when clips are removed.' : 'Import photos, videos and sounds to reuse in this project.'}</p>
+      <p>{items.length ? 'Pinned files stay when clips are removed.' : phone ? 'Files you import go into your video and stay here to use again.' : 'Import photos, videos and sounds to reuse in this project.'}</p>
       {items.length > 0 && <input type="search" placeholder="Search project media" aria-label="Search project media" value={query} onChange={(event) => setQuery(event.target.value)} />}
       {items.length > 0 && !results.length && <p>No matching files.</p>}
       {results.map((item) => {

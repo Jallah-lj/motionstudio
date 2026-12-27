@@ -21,20 +21,37 @@ function sniffVideoType(bytes: Uint8Array): VideoMimeType | null {
   return type === 'audio/mp4' ? 'video/mp4' : type === 'audio/webm' ? 'video/webm' : null
 }
 
-function readVideo(blob: Blob): Promise<{ width: number; height: number; duration: number } | null> {
+/** Phones that save power or data may hold back the first picture; the size and length are enough to go on. */
+const PICTURE_WAIT_MS = 2500
+const OPEN_LIMIT_MS = 20_000
+
+type VideoInfo = { width: number; height: number; duration: number }
+
+/** Resolves to null when the browser can't play it, and to 'timeout' when it never answers. */
+function readVideo(blob: Blob): Promise<VideoInfo | null | 'timeout'> {
   return new Promise((resolve) => {
     const video = document.createElement('video')
     const url = URL.createObjectURL(blob)
-    const finish = (ok: boolean) => {
-      resolve(ok ? { width: video.videoWidth, height: video.videoHeight, duration: video.duration } : null)
+    let pictureTimer: ReturnType<typeof setTimeout> | undefined
+    const finish = (result: VideoInfo | null | 'timeout') => {
+      clearTimeout(pictureTimer)
+      clearTimeout(limit)
+      resolve(result)
       video.removeAttribute('src')
       URL.revokeObjectURL(url)
     }
+    const accept = () => finish({ width: video.videoWidth, height: video.videoHeight, duration: video.duration })
+    const limit = setTimeout(() => finish('timeout'), OPEN_LIMIT_MS)
     video.muted = true
+    video.playsInline = true
     video.preload = 'auto'
-    video.onloadeddata = () => finish(true)
-    video.onerror = () => finish(false)
+    video.addEventListener('loadeddata', accept)
+    video.addEventListener('loadedmetadata', () => {
+      pictureTimer = setTimeout(accept, PICTURE_WAIT_MS)
+    })
+    video.addEventListener('error', () => finish(null))
     video.src = url
+    video.load()
   })
 }
 
@@ -51,13 +68,32 @@ async function hasSoundTrack(blob: Blob): Promise<boolean> {
   }
 }
 
-/** Turns a user-chosen file into a VideoAsset. The browser must be able to show it before it is kept. Never read as a whole, so any size works. */
+/** Below this, an import is over before a message could be read. */
+const NOTICE_DELAY_MS = 700
+
+/** Turns a user-chosen file into a VideoAsset, and says so when that takes a while. */
 export async function importVideoFile(file: File): Promise<VideoImportResult> {
+  const { notify, dismissNotification } = useEditorStore.getState()
+  let notice: string | undefined
+  const timer = setTimeout(() => {
+    notice = notify('info', `Adding “${file.name}”…`)
+  }, NOTICE_DELAY_MS)
+  try {
+    return await readAndStoreVideo(file)
+  } finally {
+    clearTimeout(timer)
+    if (notice) dismissNotification(notice)
+  }
+}
+
+/** The browser must be able to show a video before it is kept. Never read as a whole, so any size works. */
+async function readAndStoreVideo(file: File): Promise<VideoImportResult> {
   if (file.size === 0) return { ok: false, error: 'The video file is empty.' }
   const mimeType = sniffVideoType(new Uint8Array(await file.slice(0, 16).arrayBuffer()))
   if (!mimeType) return { ok: false, error: 'Unsupported video type. Use MP4, MOV or WebM.' }
   const video = file.slice(0, file.size, mimeType)
   const info = await readVideo(video)
+  if (info === 'timeout') return { ok: false, error: 'The video took too long to open. Turn off low power mode or data saver, then try again.' }
   if (!info || info.width === 0) return { ok: false, error: 'This browser can’t play the video in that file. Try saving it as an H.264 MP4.' }
   if (!Number.isFinite(info.duration) || info.duration > LIMITS.maxVideoSeconds) return { ok: false, error: 'The video is too long, or its length is unknown.' }
   if (Math.max(info.width, info.height) > LIMITS.maxVideoDimension) return { ok: false, error: 'The video is larger than 8K.' }
@@ -83,9 +119,6 @@ export async function importVideoFile(file: File): Promise<VideoImportResult> {
   return { ok: true, asset }
 }
 
-/** Above this, copying takes long enough to say so. */
-const SLOW_BYTES = 200 * 1024 * 1024
-
 /** Imports photos and videos. Several videos are placed one after another, starting at the playhead. */
 export async function importAndPlaceMedia(files: readonly File[], center?: Point): Promise<void> {
   const { currentFrame, notify, setTool } = useEditorStore.getState()
@@ -95,7 +128,6 @@ export async function importAndPlaceMedia(files: readonly File[], center?: Point
       await importAndPlaceImage(file, center)
       continue
     }
-    if (file.size > SLOW_BYTES) notify('info', `Copying “${file.name}” into the project…`)
     const result = await importVideoFile(file)
     if (!result.ok) {
       notify('error', `Video import failed: ${result.error}`)
