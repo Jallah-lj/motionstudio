@@ -132,6 +132,28 @@ describe('TikTok server', () => {
     expect(await (await handleTikTok(new Request(`${SITE}/api/tiktok/status`, { headers: { Cookie } }), direct)).json()).toMatchObject({ name: 'Ama', direct: true })
   })
 
+  it('keeps trying out direct posting apart from the real keys and sign-ins', async () => {
+    const both = { ...env, TIKTOK_TEST_CLIENT_KEY: 'box-key', TIKTOK_TEST_CLIENT_SECRET: 'box-secret' }
+    const login = async (query: string, settings: typeof env = both) => handleTikTok(new Request(`${SITE}/api/tiktok/login${query}`), settings)
+    const asks = (response: Response) => new URL(response.headers.get('Location')!).searchParams
+    expect(asks(await login('')).get('client_key')).toBe('test-key')
+    expect(asks(await login('')).get('scope')).not.toContain('publish')
+    expect(asks(await login('?test=1', env)).get('client_key')).toBe('test-key')
+    const trying = await login('?test=1')
+    expect(asks(trying).get('client_key')).toBe('box-key')
+    expect(asks(trying).get('scope')).toContain('video.publish')
+
+    const { ask, asked } = tiktok({ 'oauth/token': () => json({ access_token: 'a', refresh_token: 'b', expires_in: 7200, scope: 'user.info.basic,video.upload,video.publish' }), 'user/info': () => json({ data: { user: { display_name: 'Ama' } } }) })
+    const state = asks(trying).get('state')!
+    const back = await handleTikTok(new Request(`${SITE}/api/tiktok/callback?code=c&state=${state}`, { headers: { Cookie: `tiktok_state=${state}` } }), both, ask)
+    expect(String(asked[0].init!.body)).toContain('client_key=box-key')
+    const Cookie = back.headers.getSetCookie().find((value) => value.includes('session='))!.split(';')[0]
+    expect(Cookie).toMatch(/^tiktok_test_session=/)
+    const status = async (query: string) => (await handleTikTok(new Request(`${SITE}/api/tiktok/status${query}`, { headers: { Cookie } }), both)).json()
+    expect(await status('?test=1')).toMatchObject({ name: 'Ama', direct: true })
+    expect(await status('')).toMatchObject({ name: null, posting: false, direct: false })
+  })
+
   it('renews an old permission and passes on why TikTok refused', async () => {
     const { ask, asked } = tiktok({ 'oauth/token': () => json({ access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 7200 }), 'inbox/video/init': () => json({ error: { code: 'spam_risk_too_many_pending_share' } }, 403) })
     const response = await handleTikTok(post('start', { size: 5 }, { Cookie: await cookieFor({ until: 0 }) }), env, ask)

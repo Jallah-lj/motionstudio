@@ -383,5 +383,6 @@ The button stays hidden until the website has TikTok's keys. In the Cloudflare P
 - `TIKTOK_CLIENT_SECRET`: its client secret, stored as an encrypted secret. Never commit it or give it a `VITE_` prefix.
 - `TIKTOK_PUBLIC`: kept in `wrangler.toml`, not the dashboard. Set to `yes` only after TikTok has approved the app. Before that, only people who open the site with `?tiktok=test` once see the button, and TikTok lets only the Sandbox's target users connect.
 - `TIKTOK_DIRECT`: also in `wrangler.toml`. Set to `yes` only after TikTok has approved the scope `video.publish`; asking for it earlier makes connecting fail. People can then write the caption, choose who sees the video and post it without leaving MotionStudio. Without it, videos arrive as drafts.
+- `TIKTOK_TEST_CLIENT_KEY` and `TIKTOK_TEST_CLIENT_SECRET` (optional): the Sandbox's keys, the second one as an encrypted secret. With them, the Sandbox's target users can try direct posting at `/?tiktok=post`. Everyone else keeps the normal keys.
 
 The app at TikTok needs Login Kit and Content Posting API, the scopes `user.info.basic` and `video.upload`, and the redirect address `https://<site>/api/tiktok/callback`. Locally the button is hidden, since the server part only runs on Cloudflare.

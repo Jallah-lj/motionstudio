@@ -69,12 +69,14 @@ function isTester(): boolean {
   }
 }
 const tester = isTester()
+/** `/?tiktok=post` tries direct posting with the Sandbox's keys, for this visit only. */
+const TRY = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('tiktok') === 'post' ? '?test=1' : ''
 
 /** Null when videos cannot be sent from here. */
 export async function tiktokAccount(): Promise<TikTokAccount | null> {
   if (getDesktop()) return null
   try {
-    const response = await fetch('/api/tiktok/status')
+    const response = await fetch(`/api/tiktok/status${TRY}`)
     if (!response.ok || !response.headers.get('Content-Type')?.includes('json')) return null
     const status = (await response.json()) as { available: boolean; testing?: boolean; name?: string | null; posting?: boolean; direct?: boolean }
     return status.available && (!status.testing || tester) ? { name: status.name ?? null, posting: status.posting === true, direct: status.direct === true } : null
@@ -85,7 +87,7 @@ export async function tiktokAccount(): Promise<TikTokAccount | null> {
 
 /** Opens TikTok's own page. Must be called directly from a tap, or the browser blocks the window. */
 export function connectTikTok(): boolean {
-  return window.open('/api/tiktok/login', 'motionstudio-tiktok', 'popup,width=560,height=760') !== null
+  return window.open(`/api/tiktok/login${TRY}`, 'motionstudio-tiktok', 'popup,width=560,height=760') !== null
 }
 
 function connectProblem(reason: string): string {
@@ -108,7 +110,7 @@ export function watchTikTok(changed: (problem?: string) => void): () => void {
 }
 
 async function call<Result>(action: string, body: object, signal?: AbortSignal): Promise<Result> {
-  const response = await fetch(`/api/tiktok/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal })
+  const response = await fetch(`/api/tiktok/${action}${TRY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal })
   const result = (await response.json().catch(() => ({}))) as Result & { reason?: string }
   if (response.ok) return result
   if (response.status === 401) throw new TikTokError('TikTok needs you to connect again.', true)
@@ -141,7 +143,7 @@ export async function sendToTikTok(file: File, onProgress: (share: number) => vo
   const { id, to, piece, pieces } = await call<{ id: string; to: string; piece: number; pieces: number }>('start', { size: file.size, post }, signal)
   for (const { from, to: end } of piecesOf(file.size, piece, pieces)) {
     for (let attempt = 1; ; attempt++) {
-      const response = await fetch('/api/tiktok/piece', {
+      const response = await fetch(`/api/tiktok/piece${TRY}`, {
         method: 'PUT', body: file.slice(from, end), signal,
         headers: { 'Content-Type': 'video/mp4', 'X-Upload-To': to, 'Content-Range': `bytes ${from}-${end - 1}/${file.size}` },
       }).catch((error: unknown) => {

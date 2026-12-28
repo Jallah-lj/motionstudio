@@ -9,6 +9,9 @@ export interface TikTokEnvironment {
   TIKTOK_PUBLIC?: string
   /** "yes" once TikTok has approved posting directly (video.publish). Asking for it earlier makes connecting fail. */
   TIKTOK_DIRECT?: string
+  /** The Sandbox's own keys. They let its test users try direct posting at `/?tiktok=post` before TikTok approves it. */
+  TIKTOK_TEST_CLIENT_KEY?: string
+  TIKTOK_TEST_CLIENT_SECRET?: string
 }
 
 interface Session {
@@ -26,7 +29,6 @@ const API = 'https://open.tiktokapis.com/v2'
 const SCOPES = ['user.info.basic', 'video.upload']
 const POSTING = 'video.publish'
 const AUDIENCES = ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY']
-const SESSION = 'tiktok_session'
 const STATE = 'tiktok_state'
 /** TikTok wants pieces of at least 5 MB, and the last one takes what is left over. */
 const PIECE = 10_000_000
@@ -102,12 +104,17 @@ function postInfo(post: unknown): object | null {
 }
 
 export async function handleTikTok(request: Request, env: TikTokEnvironment, ask: typeof fetch = fetch): Promise<Response> {
-  const { TIKTOK_CLIENT_KEY: key, TIKTOK_CLIENT_SECRET: secret } = env
   const url = new URL(request.url)
+  // TikTok's answer does not say which keys it was for, but the state it was started with does.
+  const wantsTest = url.searchParams.has('test') || (url.pathname === `${PATH}/callback` && !!readCookie(request, STATE)?.startsWith('test.'))
+  const test = wantsTest && !!env.TIKTOK_TEST_CLIENT_KEY && !!env.TIKTOK_TEST_CLIENT_SECRET
+  const key = test ? env.TIKTOK_TEST_CLIENT_KEY : env.TIKTOK_CLIENT_KEY
+  const secret = test ? env.TIKTOK_TEST_CLIENT_SECRET : env.TIKTOK_CLIENT_SECRET
+  const SESSION = test ? 'tiktok_test_session' : 'tiktok_session'
   const action = `${request.method} ${url.pathname.slice(PATH.length + 1)}`
   if (!key || !secret) return answer(action === 'GET status' ? 200 : 503, { available: false })
   const redirect = `${url.origin}${PATH}/callback`
-  const posting = env.TIKTOK_DIRECT === 'yes'
+  const posting = test || env.TIKTOK_DIRECT === 'yes'
 
   const token = async (fields: Record<string, string>, before?: Session): Promise<Session | string> => {
     const response = await ask(`${API}/oauth/token/`, form({ client_key: key, client_secret: secret, ...fields }))
@@ -121,7 +128,7 @@ export async function handleTikTok(request: Request, env: TikTokEnvironment, ask
   const keep = async (session: Session) => cookie(SESSION, await seal(session, secret), 180 * 86400)
 
   if (action === 'GET login') {
-    const state = encode(crypto.getRandomValues(new Uint8Array(24)))
+    const state = (test ? 'test.' : '') + encode(crypto.getRandomValues(new Uint8Array(24)))
     const target = `https://www.tiktok.com/v2/auth/authorize/?${new URLSearchParams({ client_key: key, scope: (posting ? [...SCOPES, POSTING] : SCOPES).join(','), response_type: 'code', redirect_uri: redirect, state })}`
     return new Response(null, { status: 302, headers: { Location: target, 'Cache-Control': 'no-store', 'Set-Cookie': cookie(STATE, state, 600) } })
   }
