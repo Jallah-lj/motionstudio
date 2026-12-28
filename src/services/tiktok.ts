@@ -119,7 +119,11 @@ export async function sendToTikTok(file: File, onProgress: (share: number) => vo
       })
       if (response?.ok) break
       if (response?.status === 401) throw new TikTokError('TikTok needs you to connect again.', true)
-      if (attempt === 3) throw new TikTokError('The video did not get through. Check your internet, then try again.')
+      if (attempt === 3) {
+        if (!response) throw new TikTokError('The video did not get through. Check your internet, then try again.')
+        const { reason } = (await response.json().catch(() => ({}))) as { reason?: string }
+        throw new TikTokError(`TikTok did not take the video. Try again in a minute. If it keeps happening, tell us this code: ${reason ?? response.status}`)
+      }
       await wait(attempt * 1500, signal)
     }
     onProgress(end / file.size)

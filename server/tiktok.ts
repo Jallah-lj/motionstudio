@@ -142,8 +142,9 @@ export async function handleTikTok(request: Request, env: TikTokEnvironment, ask
       if (target?.protocol !== 'https:' || !/(^|\.)tiktokapis\.com$/.test(target.hostname)) return answer(400, {})
       const range = request.headers.get('Content-Range') ?? ''
       if (!/^bytes \d+-\d+\/\d+$/.test(range) || Number(request.headers.get('Content-Length') ?? Infinity) >= PIECE * 2) return answer(413, {})
-      const sent = await ask(target, { method: 'PUT', body: await request.arrayBuffer(), headers: { 'Content-Type': 'video/mp4', 'Content-Range': range }, redirect: 'error' })
-      return answer(sent.ok ? 200 : 502, {})
+      // A redirect is not followed and counts as a failure. Cloudflare has no 'error' mode here and refuses the whole request.
+      const sent = await ask(target, { method: 'PUT', body: await request.arrayBuffer(), headers: { 'Content-Type': 'video/mp4', 'Content-Range': range }, redirect: 'manual' })
+      return sent.ok ? answer(200, {}) : answer(502, { reason: `upload_${sent.status}` })
     }
 
     const cookies: string[] = []

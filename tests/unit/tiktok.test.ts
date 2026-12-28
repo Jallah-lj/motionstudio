@@ -14,6 +14,8 @@ function tiktok(replies: Record<string, () => Response>) {
   const asked: { url: string; init?: RequestInit }[] = []
   const ask = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
+    // Cloudflare refuses this mode, unlike browsers and Node.
+    if (init?.redirect === 'error') throw new TypeError('Invalid redirect value')
     asked.push({ url, init })
     const reply = Object.entries(replies).find(([part]) => url.includes(part))?.[1]
     if (!reply) throw new Error(`Unexpected request: ${url}`)
@@ -102,6 +104,14 @@ describe('TikTok server', () => {
     expect(asked).toHaveLength(0)
     expect((await piece('https://open-upload.tiktokapis.com/video?id=1')).status).toBe(200)
     expect((asked[0].init!.headers as Record<string, string>)['Content-Range']).toBe('bytes 0-4/5')
+  })
+
+  it('does not follow a redirect with the video, and says what TikTok answered', async () => {
+    const { ask, asked } = tiktok({ 'open-upload': () => new Response(null, { status: 302, headers: { Location: 'https://evil.example/' } }) })
+    const response = await handleTikTok(new Request(`${SITE}/api/tiktok/piece`, { method: 'PUT', body: 'video', headers: { Origin: SITE, Cookie: await cookieFor(), 'Content-Length': '5', 'X-Upload-To': 'https://open-upload.tiktokapis.com/x', 'Content-Range': 'bytes 0-4/5' } }), env, ask)
+    expect(response.status).toBe(502)
+    expect(await response.json()).toEqual({ reason: 'upload_302' })
+    expect(asked[0].init!.redirect).toBe('manual')
   })
 })
 

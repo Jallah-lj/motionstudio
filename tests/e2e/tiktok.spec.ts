@@ -4,7 +4,7 @@ import type { BrowserContext, Page } from '@playwright/test'
 test.use({ serviceWorkers: 'block' })
 
 /** Stands in for the website's server and TikTok. */
-async function fakeServer(context: BrowserContext, { testing = true, refusal = '', signIn = '' } = {}) {
+async function fakeServer(context: BrowserContext, { testing = true, refusal = '', signIn = '', upload = '' } = {}) {
   const seen = { name: null as string | null, bytes: 0, size: 0, checks: 0 }
   await context.route('**/api/tiktok/*', async (route) => {
     const request = route.request()
@@ -19,6 +19,7 @@ async function fakeServer(context: BrowserContext, { testing = true, refusal = '
       return refusal ? route.fulfill({ status: 502, json: { reason: refusal } }) : route.fulfill({ json: { id: 'p1', to: 'https://open-upload.tiktokapis.com/x', piece: seen.size, pieces: 1 } })
     }
     if (action === 'piece') {
+      if (upload) return route.fulfill({ status: 502, json: { reason: upload } })
       expect(request.headers()['content-range']).toBe(`bytes 0-${seen.size - 1}/${seen.size}`)
       seen.bytes += seen.size
       return route.fulfill({ json: {} })
@@ -57,6 +58,14 @@ test('does not blame the permissions when connecting fails for another reason', 
   await page.getByTestId('tiktok-connect').click()
   await expect(page.getByTestId('tiktok-problem')).toContainText('invalid_client')
   await expect(page.getByTestId('tiktok-connect')).toBeVisible()
+})
+
+test('does not blame the internet when TikTok turns the video away', async ({ page, context }) => {
+  const seen = await fakeServer(context, { upload: 'upload_403' })
+  seen.name = 'Ama Studio'
+  await exportForTikTok(page)
+  await page.getByTestId('tiktok-send').click()
+  await expect(page.getByTestId('tiktok-problem')).toContainText('upload_403', { timeout: 15_000 })
 })
 
 test('says why TikTok refused and keeps the video', async ({ page, context }) => {
