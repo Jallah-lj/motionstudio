@@ -84,10 +84,12 @@ export async function openEditor(page: Page): Promise<void> {
 }
 
 export async function numberValue(page: Page, testId: string): Promise<number> {
+  await showField(page, testId)
   return Number(await page.getByTestId(testId).inputValue())
 }
 
 export async function setField(page: Page, testId: string, value: string): Promise<void> {
+  await showField(page, testId)
   const field = page.getByTestId(testId)
   await field.fill(value)
   await field.press('Enter')
@@ -149,4 +151,47 @@ export async function unfoldLayers(page: Page): Promise<void> {
   await page.addInitScript(() => {
     if (window.localStorage.getItem('motionstudio:layers-open') === null) window.localStorage.setItem('motionstudio:layers-open', 'true')
   })
+}
+
+/** Where each part of the library is: the category, and the tab in it where there is more than one. */
+const LIBRARY = { media: 'media', music: 'audio', effects: 'audio', text: 'text', captions: 'text', shapes: 'elements', stickers: 'elements', decor: 'effects', transitions: 'transitions', brand: 'brand' } as const
+
+/** Opens a part of the library: from the toolbar on larger screens, inside the library on phones. */
+export async function openLibrary(page: Page, tab: keyof typeof LIBRARY): Promise<void> {
+  const group = LIBRARY[tab]
+  const category = page.getByTestId(`tool-library-${group}`)
+  await expect(category.or(page.getByTestId('tool-library')).or(page.getByTestId('library-close')).filter({ visible: true }).first()).toBeVisible()
+  if (await category.isVisible()) {
+    if ((await category.getAttribute('aria-pressed')) !== 'true') await category.click()
+  } else {
+    if (!(await page.getByTestId('library-panel').isVisible())) await page.getByTestId('tool-library').click()
+    await page.getByTestId(`library-group-${group}`).click()
+  }
+  if (['audio', 'text', 'elements'].includes(group)) await page.getByTestId(`library-tab-${tab}`).click()
+}
+
+/** Shows one part of a layer's properties. */
+export async function showPart(page: Page, part: 'text' | 'basic' | 'speed' | 'audio' | 'look' | 'cutout' | 'motion'): Promise<void> {
+  await page.getByTestId(`part-${part}`).click()
+}
+
+/** Which part of the properties a field is in. */
+const PARTS: readonly [Parameters<typeof showPart>[1], RegExp][] = [
+  ['text', /^(?:prop-text$|text-font$|text-style$|prop-font-size|word-|case-|letter-spacing|line-height|text-box|text-bend|bend-|caption-)/],
+  ['basic', /^(?:prop-(x|y|width|height|rotation|scale|opacity|fill|tilt-x|tilt-y|corner-radius|gradient|visible|locked)\b|gradient-|pivot-|crop-|canvas-(fit|fill)$|replace-photo|open-crop|prop-(image|video)-info|duplicate-layer)/],
+  ['speed', /^(?:prop-speed|prop-smooth|speed-|ramp-|reverse-video|freeze-frame|hold-seconds)/],
+  ['audio', /^(?:video-volume|video-muted|enhance)/],
+  ['look', /^(?:adjust-(?!done)|adjustment-strength|look-|saved-look|lut-|band-|wheel|curve-|colour-compare|fix-light|fade-|mix-|match-colors|prop-shadow|prop-stroke|prop-fire|fire-)/],
+  ['cutout', /^(?:key-|open-brush|remove-background|restore-background)/],
+  ['motion', /^(?:animations?-|preset-|text-motion-|kinetic-|play-text-motion|path-|draw-path|follow-(path|video)|motion-blur|remove-path)/],
+]
+
+/** Makes sure that a field of the properties is on screen. */
+export async function showField(page: Page, testId: string): Promise<void> {
+  const part = PARTS.find(([, ids]) => ids.test(testId))?.[0]
+  if (!part) return
+  const field = page.getByTestId(testId).first()
+  const tab = page.getByTestId(`part-${part}`)
+  await field.or(tab).first().waitFor()
+  if (!(await field.isVisible()) && (await tab.isVisible())) await tab.click()
 }

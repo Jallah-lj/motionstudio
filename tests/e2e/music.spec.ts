@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openLibrary } from './helpers'
 
 /** One second of a quiet tone; the app checks the bytes, not the file name. */
 function tone(): Buffer {
@@ -33,7 +34,7 @@ test('a song found by search is added with its credit', async ({ page }) => {
   await page.goto('/editor')
   await page.getByTestId('welcome-dialog').or(page.getByRole('dialog')).first().waitFor()
   await page.keyboard.press('Escape')
-  await page.getByTestId('tool-library').click()
+  await openLibrary(page, 'music')
   await page.getByTestId('music-query').fill('sunrise')
   await page.keyboard.press('Enter')
   await page.getByTestId('music-release').click()
@@ -60,7 +61,7 @@ test('says so when nothing is found or the archive is down', async ({ page }) =>
   await page.goto('/editor')
   await page.getByRole('dialog').first().waitFor()
   await page.keyboard.press('Escape')
-  await page.getByTestId('tool-library').click()
+  await openLibrary(page, 'music')
   await page.getByTestId('music-query').fill('zzz')
   await page.getByTestId('music-search').click()
   await expect(page.getByText('Nothing found for “zzz”')).toBeVisible()

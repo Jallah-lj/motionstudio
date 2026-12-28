@@ -1,0 +1,391 @@
+.gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.target {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+  gap: 12px;
+}
+
+.target p {
+  min-width: 0;
+  margin: 0;
+}
+
+.target b {
+  display: block;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.target small {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.sides {
+  display: flex;
+  flex: none;
+  padding: 2px;
+  background: var(--color-input);
+  border-radius: 10px;
+}
+
+.sides button {
+  min-width: 44px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+}
+
+.sides button[aria-checked='true'] {
+  background: var(--color-accent-soft-solid);
+  color: var(--color-accent-text);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 10px;
+  gap: 8px;
+  background: var(--color-input);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--color-text-muted);
+}
+
+.search:focus-within {
+  border-color: var(--color-accent);
+}
+
+.search svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.search input {
+  width: 100%;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--color-text);
+  font-size: 13px;
+}
+
+.groups,
+.curves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.groups button,
+.curves button {
+  height: 28px;
+  padding: 0 10px;
+  background: var(--color-input);
+  border-radius: 14px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.groups button:hover,
+.curves button:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.groups button[aria-pressed='true'],
+.curves button[aria-pressed='true'] {
+  background: var(--color-accent-soft-solid);
+  color: var(--color-accent-text);
+}
+
+.note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 10px 8px;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: 100%;
+  align-content: start;
+  gap: 5px;
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+  line-height: 1.25;
+  text-align: center;
+}
+
+/* The picture. */
+.card > :first-child {
+  aspect-ratio: 8 / 5;
+  overflow: hidden;
+  background: var(--color-canvas-bg);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+
+.card:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+.card:hover:not(:disabled) > :first-child {
+  box-shadow: 0 0 0 1px var(--color-accent-border);
+}
+
+.card[aria-pressed='true'] {
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.card[aria-pressed='true'] > :first-child {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.card:disabled {
+  opacity: 0.4;
+}
+
+.none {
+  display: grid;
+  place-items: center;
+}
+
+.none::after {
+  width: 24px;
+  height: 1.5px;
+  background: currentColor;
+  content: '';
+  opacity: 0.6;
+  rotate: -45deg;
+}
+
+/* Stays in reach however far down the list is. */
+.settings {
+  position: sticky;
+  bottom: -14px;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 4px -14px -14px;
+  padding: 10px 14px 12px;
+  gap: 8px;
+  background: var(--color-panel-raised);
+  border-radius: 14px 14px 0 0;
+  box-shadow: 0 -1px 0 var(--color-border), 0 -10px 24px rgb(0 0 0 / 0.18);
+}
+
+.settingsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13.5px;
+}
+
+.settingsHead b {
+  font-weight: 600;
+}
+
+.play {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  gap: 6px;
+  background: var(--color-hover);
+  border-radius: 15px;
+  color: var(--color-text);
+  font-size: 12.5px;
+}
+
+.play:hover {
+  background: var(--color-hover-strong);
+}
+
+.play svg {
+  width: 13px;
+  height: 13px;
+}
+
+.length {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.length > input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--color-accent);
+}
+
+.length > :last-child:not(:first-child) {
+  flex: 0 1 112px;
+  min-width: 0;
+}
+
+.length > .directions + * {
+  flex: 1 1 0;
+}
+
+.directions + * input[type='text'] {
+  width: 100%;
+  min-width: 0;
+}
+
+.directions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.directions button {
+  display: grid;
+  width: 32px;
+  height: 30px;
+  background: var(--color-hover);
+  border-radius: 8px;
+  color: var(--color-text-muted);
+  place-items: center;
+}
+
+.directions button[aria-checked='true'] {
+  background: var(--color-accent-soft-solid);
+  color: var(--color-accent-text);
+}
+
+.directions svg {
+  width: 15px;
+  height: 15px;
+}
+
+.directions [data-direction='left'] svg {
+  rotate: 180deg;
+}
+
+.directions [data-direction='up'] svg {
+  rotate: -90deg;
+}
+
+.directions [data-direction='down'] svg {
+  rotate: 90deg;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.foot:empty {
+  display: none;
+}
+
+.more[open] {
+  flex-basis: 100%;
+}
+
+.more summary {
+  width: max-content;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font-size: 12.5px;
+}
+
+.more[open] summary {
+  margin-bottom: 8px;
+}
+
+.more .length {
+  margin-top: 10px;
+}
+
+.more .length > * {
+  flex: 1;
+}
+
+.everywhere {
+  height: 34px;
+  margin-left: auto;
+  padding: 0 14px;
+  background: var(--gradient-gold);
+  border-radius: 10px;
+  box-shadow: var(--shadow-gold);
+  color: var(--color-on-gold);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.everywhere:hover {
+  background: var(--gradient-gold-hover);
+}
+
+@media (pointer: coarse) {
+  .groups {
+    flex-wrap: nowrap;
+    margin: 0 -14px;
+    padding: 0 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .groups button,
+  .curves button {
+    flex: none;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 18px;
+  }
+  .sides button {
+    min-width: 52px;
+    height: 40px;
+  }
+  .search {
+    height: 44px;
+  }
+  .search input {
+    font-size: 16px;
+  }
+  .directions button {
+    width: 44px;
+    height: 44px;
+  }
+  .play,
+  .everywhere {
+    height: 44px;
+    border-radius: 22px;
+  }
+  .more summary {
+    padding: 8px 0;
+  }
+}
+
+@container (max-height: 480px) {
+  .settings {
+    position: static;
+  }
+}

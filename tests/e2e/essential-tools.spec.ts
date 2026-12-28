@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { encodeWav } from '../../src/audio/audio-data'
-import { canvasPoint, clickCanvas, createObject, goToFrame, numberValue, openEditor, recordClip, setField } from './helpers'
+import { canvasPoint, clickCanvas, createObject, goToFrame, numberValue, openEditor, openLibrary, recordClip, setField, showPart } from './helpers'
 
 async function addVideo(page: Page) {
   const buffer = await recordClip(page)
@@ -17,8 +17,7 @@ function speech(pause: number): Buffer {
 }
 
 async function addSound(page: Page, pause = 1) {
-  await page.keyboard.press('l')
-  await page.getByRole('tab', { name: 'Sounds' }).click()
+  await openLibrary(page, 'effects')
   await page.getByTestId('sound-input').setInputFiles({ name: 'voice.wav', mimeType: 'audio/wav', buffer: speech(pause) })
   await expect(page.getByTestId('audio-clip')).toHaveCount(1)
   await page.getByTestId('audio-clip').click()
@@ -38,6 +37,7 @@ test('freezes, reverses and ramps a video', async ({ page }) => {
   await openEditor(page)
   await addVideo(page)
   await goToFrame(page, 10)
+  await showPart(page, 'speed')
   await page.getByTestId('freeze-frame').click()
   await expect(page.getByTestId('layer-count')).toHaveText('3')
   await page.keyboard.press('Control+z')
@@ -47,6 +47,7 @@ test('freezes, reverses and ramps a video', async ({ page }) => {
   await page.locator('[data-testid^=layer-bar]').first().click()
   await goToFrame(page, 4)
   await expect.poll(() => count(page, 'red')).toBeGreaterThan(1000)
+  await showPart(page, 'speed')
   await page.getByTestId('reverse-video').click()
   await expect(page.getByTestId('reverse-video')).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(() => count(page, 'red')).toBeLessThan(100)
@@ -67,6 +68,7 @@ test('exports a reversed video backwards', async ({ page }) => {
   await openEditor(page)
   await setField(page, 'scene-duration', '30')
   await addVideo(page)
+  await showPart(page, 'speed')
   await page.getByTestId('reverse-video').click()
   const colours = await page.evaluate(async (data) => {
     const video = document.createElement('video')
@@ -142,9 +144,11 @@ test('formats single words, bends text and moves its letters', async ({ page }) 
   await page.keyboard.press('Escape')
   await clickCanvas(page, 640, 360)
   await page.getByRole('button', { name: 'Curve and background', exact: true }).click()
+  await showPart(page, 'text')
   await page.getByTestId('text-box').check()
   await page.getByTestId('text-bend').fill('60')
   await page.getByTestId('text-bend').blur()
+  await showPart(page, 'motion')
   await page.getByTestId('text-motion-rise').click()
   await expect(page.getByTestId('text-motion-by-letter')).toBeVisible()
   await expect(page.getByTestId('text-motion-rise')).toHaveAttribute('aria-pressed', 'true')
@@ -199,6 +203,7 @@ test('shows safe zones and guides, and snaps to a line', async ({ page }) => {
 test('pastes the look of one object onto another', async ({ page }) => {
   await openEditor(page)
   await createObject(page, 'rectangle', 300, 360)
+  await showPart(page, 'basic')
   await page.getByTestId('prop-opacity').fill('40')
   await page.getByTestId('prop-opacity').press('Enter')
   await page.getByTestId('copy-look').click()
@@ -207,5 +212,6 @@ test('pastes the look of one object onto another', async ({ page }) => {
   await expect(page.getByTestId('paste-look')).toBeVisible()
   await page.getByTestId('paste-look-confirm').click()
   await expect(page.getByTestId('paste-look')).toHaveCount(0)
+  await showPart(page, 'basic')
   await expect(page.getByTestId('prop-opacity')).toHaveValue('40')
 })

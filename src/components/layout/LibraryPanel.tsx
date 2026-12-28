@@ -6,40 +6,26 @@ import type { SoundCategory } from '../../audio/sound-library'
 import { createStyledText, createSticker, STICKERS, TEXT_STYLES } from '../../engine/text-styles'
 import { EFFECTS } from '../../engine/effects'
 import { createAdjustmentLayer } from '../../engine/project-factory'
-import { EFFECT_STAGE, effectPreviewLayers, PREVIEW_FPS, TRANSITION_STAGE, transitionPreviewLayers } from '../../engine/preset-previews'
-import { TRANSITIONS } from '../../engine/transitions'
+import { EFFECT_STAGE, effectPreviewLayers, PREVIEW_FPS } from '../../engine/preset-previews'
 import type { Layer } from '../../engine/types'
 import { usePhoneLayout } from '../../hooks/usePhoneLayout'
 import { useSheetFocus } from '../../hooks/useSheetFocus'
 import { AUDIO_ACCEPT_ATTRIBUTE, importAndPlaceSound, placeSound } from '../../services/audio-import'
-import { showSection } from '../../services/show-section'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import { Icons } from '../icons'
 import { IconButton } from '../ui/IconButton'
 import { MotionPreview } from '../ui/MotionPreview'
-import { PHOTO_SLOT_ID } from '../../engine/picture-frames'
+import { groupOf, LIBRARY_GROUPS } from './library-groups'
 import { ProjectMedia } from './ProjectMedia'
 import { MusicSearch } from './MusicSearch'
 import { AutoCaptions } from './AutoCaptions'
 import { BrandPanel } from './BrandPanel'
 import { ShapeGrid } from './ShapeGrid'
+import { TransitionGallery } from './TransitionGallery'
 import { VoiceRecorder } from './VoiceRecorder'
 import styles from './LibraryPanel.module.css'
-
-const TABS = [
-  { id: 'music', label: 'Music', icon: Icons.Music },
-  { id: 'effects', label: 'Sounds', icon: Icons.SoundEffect },
-  { id: 'text', label: 'Text', icon: Icons.Text },
-  { id: 'shapes', label: 'Shapes', icon: Icons.Shapes },
-  { id: 'decor', label: 'Effects', icon: Icons.Effect },
-  { id: 'transitions', label: 'Transitions', icon: Icons.Transition },
-  { id: 'stickers', label: 'Stickers', icon: Icons.Sticker },
-  { id: 'brand', label: 'Brand', icon: Icons.Brand },
-] as const
-
-const TRANSITION_PREVIEWS = Object.fromEntries(TRANSITIONS.map((transition) => [transition.id, transitionPreviewLayers(transition.id)]))
 
 const EFFECT_PREVIEWS = Object.fromEntries(EFFECTS.map((effect) => [effect.id, effectPreviewLayers(effect.id)]))
 
@@ -54,9 +40,8 @@ function Library() {
   const setOpen = useEditorStore((state) => state.setLibraryOpen)
   const notify = useEditorStore((state) => state.notify)
   const tab = useEditorStore((state) => state.libraryTab)
-  const assets = useProjectStore((state) => state.project.assets)
-  const pictures = assets.filter(({ id }) => id !== PHOTO_SLOT_ID).slice(0, 2).map(({ dataUrl }) => dataUrl)
   const setTab = useEditorStore((state) => state.openLibrary)
+  const group = groupOf(tab)
   const close = () => setOpen(false)
   /** On small screens the panel covers the canvas, so it steps aside to show the result. */
   const handleAdded = () => {
@@ -90,6 +75,7 @@ function Library() {
       className={styles.library}
       aria-label="Library"
       data-testid="library-panel"
+      data-tab={tab}
       onKeyDown={(event) => {
         // Space and Enter press the panel's buttons; the editor would start playing instead.
         if (event.key === ' ' || event.key === 'Enter') event.stopPropagation()
@@ -100,19 +86,29 @@ function Library() {
       }}
     >
       <header className={styles.header}>
-        <h2>Library</h2>
-        <button type="button" className={styles.projectMedia} aria-pressed={tab === 'media'} onClick={() => setTab('media')} data-testid="library-tab-media">Project media</button>
+        <h2>{phone ? 'Library' : group.name}</h2>
         <IconButton label="Close library" icon={<Icons.Close />} onClick={close} data-testid="library-close" />
       </header>
-      <div className={styles.tabs} role="tablist" aria-label="Library sections">
-        {TABS.map(({ id, label, icon: Glyph }) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} className={styles.tab} onClick={() => setTab(id)} data-testid={`library-tab-${id}`}>
-            <Glyph />
-            {label}
-          </button>
-        ))}
-      </div>
-      <div key={tab} role="tabpanel" className={styles.panel}>
+      {phone && (
+        <nav className={styles.groups} aria-label="Library categories">
+          {LIBRARY_GROUPS.map(({ id, name, icon: Glyph, tabs }) => (
+            <button key={id} type="button" aria-current={group.id === id || undefined} onClick={() => setTab(tabs[0].id)} data-testid={`library-group-${id}`}>
+              <Glyph />
+              {name}
+            </button>
+          ))}
+        </nav>
+      )}
+      {group.tabs.length > 1 && (
+        <div className={styles.tabs} role="tablist" aria-label={group.name}>
+          {group.tabs.map(({ id, name }) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} data-testid={`library-tab-${id}`}>
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+      <div key={tab} role={group.tabs.length > 1 ? 'tabpanel' : undefined} className={styles.panel}>
         {tab === 'media' && <ProjectMedia onAdded={handleAdded} />}
         {tab === 'music' && (
           <>
@@ -121,9 +117,8 @@ function Library() {
           </>
         )}
         {(tab === 'music' || tab === 'effects') && <Sounds category={tab} onAdded={handleAdded} />}
+        {tab === 'captions' && <AutoCaptions onAdded={handleAdded} />}
         {tab === 'text' && (
-          <>
-          <AutoCaptions onAdded={handleAdded} />
           <div className={styles.grid}>
             {TEXT_STYLES.map((style) => (
               <button key={style.id} type="button" className={styles.textStyle} onClick={() => addLayer((canvas) => createStyledText(style, canvas))} data-testid={`text-style-${style.id}`}>
@@ -144,7 +139,6 @@ function Library() {
               </button>
             ))}
           </div>
-          </>
         )}
         {tab === 'shapes' && <ShapeGrid onAdded={handleAdded} />}
         {tab === 'decor' && (
@@ -173,27 +167,7 @@ function Library() {
             </div>
           </>
         )}
-        {tab === 'transitions' && (
-          <>
-            <OnSelection onOpen={handleAdded} />
-            <h3 className={styles.heading}>Across the whole screen</h3>
-            <p className={styles.lead}>Applies at the playhead.</p>
-            <div className={`${styles.grid} ${styles.stages}`}>
-              {TRANSITIONS.map((transition) => (
-                <button
-                  key={transition.id}
-                  type="button"
-                  className={styles.card}
-                  onClick={() => add(() => useProjectStore.getState().addTransition(transition.id, useEditorStore.getState().currentFrame))}
-                  data-testid={`transition-${transition.id}`}
-                >
-                  <MotionPreview layers={TRANSITION_PREVIEWS[transition.id]} {...TRANSITION_STAGE} fps={PREVIEW_FPS} stillFrame={TRANSITION_STAGE.coveredFrame - (transition.id === 'flashWhite' ? 2 : 5)} changesAt={TRANSITION_STAGE.coveredFrame} pictures={pictures} fill />
-                  {transition.label}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
+        {tab === 'transitions' && <TransitionGallery onScreenShapes={(id) => add(() => useProjectStore.getState().addTransition(id, useEditorStore.getState().currentFrame))} />}
         {tab === 'brand' && <BrandPanel add={add} />}
         {tab === 'stickers' && (
           <>
@@ -209,29 +183,6 @@ function Library() {
         )}
       </div>
     </aside>
-  )
-}
-
-/** The way to the transitions of a single photo, video or text, which live with its other properties. */
-function OnSelection({ onOpen }: { onOpen: () => void }) {
-  const selected = useSelectionStore((state) => state.selectedIds.length)
-  return (
-    <button
-      type="button"
-      className={styles.import}
-      disabled={selected === 0}
-      onClick={() => {
-        onOpen()
-        showSection('transitions')
-      }}
-      data-testid="library-layer-transitions"
-    >
-      <Icons.Transition />
-      <span>
-        Layer transitions
-        <small>{selected === 0 ? 'Select a photo, video or text first.' : 'Edit entrances and exits.'}</small>
-      </span>
-    </button>
   )
 }
 

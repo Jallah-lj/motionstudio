@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { gradeColour, parseCube } from '../../src/engine/colour-grade'
 import type { ColourGrade } from '../../src/engine/colour-grade'
-import { clickCanvas, createObject, exportedColours, openEditor, setField } from './helpers'
+import { clickCanvas, createObject, exportedColours, openEditor, openLibrary, setField, showPart } from './helpers'
 
 const COLOUR = [0x40, 0x90, 0xc8]
 /** A LUT that swaps red and blue. */
@@ -21,6 +21,7 @@ async function addPhoto(page: Page) {
 }
 
 async function open(page: Page, section: string) {
+  await showPart(page, 'look')
   const toggle = page.getByTestId(`section-${section}`)
   if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
 }
@@ -42,6 +43,7 @@ test('grades with curves, single colours, wheels and a LUT, the same as the sums
   await expect.poll(async () => apart(await pixel(page), COLOUR)).toBeLessThan(4)
 
   await open(page, 'curves')
+  await showPart(page, 'look')
   await page.getByTestId('curve-ready-punch').click()
   const curves: ColourGrade['curves'] = { all: [[0, 0], [0.28, 0.13], [0.72, 0.87], [1, 1]] }
   await expect.poll(async () => apart(await pixel(page), expected({ curves }))).toBeLessThan(5)
@@ -55,6 +57,7 @@ test('grades with curves, single colours, wheels and a LUT, the same as the sums
 
   await open(page, 'lut')
   await page.getByTestId('lut-file').setInputFiles({ name: 'Swap.cube', mimeType: 'text/plain', buffer: Buffer.from(SWAP) })
+  await showPart(page, 'look')
   await expect(page.getByTestId('lut-name')).toContainText('Swap')
   await setField(page, 'lut-strength', '70')
   const lut = { ...parseCube(SWAP, 'Swap.cube'), strength: 70 }
@@ -71,6 +74,7 @@ test('adds, drags and removes points of a curve, and turns a wheel', async ({ pa
   await openEditor(page)
   await addPhoto(page)
   await open(page, 'curves')
+  await showPart(page, 'look')
   const area = page.getByTestId('curve-area')
   await area.scrollIntoViewIfNeeded()
   const box = (await area.boundingBox())!
@@ -87,6 +91,7 @@ test('adds, drags and removes points of a curve, and turns a wheel', async ({ pa
   await expect(points).toHaveCount(2)
   await page.keyboard.press('Control+Shift+z')
   await expect(points).toHaveCount(3)
+  await showPart(page, 'look')
   await page.getByTestId('curve-point-1').focus()
   await page.keyboard.press('ArrowUp')
   await expect(page.getByTestId('curve-point-1')).toHaveAccessibleName(/becomes 71/)
@@ -107,6 +112,7 @@ test('adds, drags and removes points of a curve, and turns a wheel', async ({ pa
 test('keeps a look, compares with the picture before, and says when a LUT is broken', async ({ page }) => {
   await openEditor(page)
   await addPhoto(page)
+  await showPart(page, 'look')
   await expect(page.getByTestId('look-save')).toBeDisabled()
   await setField(page, 'adjust-saturation', '-100')
   await page.getByTestId('look-save').click()
@@ -129,6 +135,7 @@ test('keeps a look, compares with the picture before, and says when a LUT is bro
   await page.reload()
   await expect(page.getByTestId('layer-count')).toHaveText('1')
   await clickCanvas(page, 640, 360)
+  await showPart(page, 'look')
   await expect(page.getByTestId('saved-look')).toHaveText('Quiet')
   await page.getByTestId('saved-look').hover()
   await page.getByTestId('saved-look-delete').click()
@@ -146,13 +153,14 @@ test('exports the grade of an adjustment layer as it looks', async ({ page }) =>
   await createObject(page, 'rectangle', 640, 360)
   for (const [field, value] of [['prop-x', '0'], ['prop-y', '0'], ['prop-width', '1280'], ['prop-height', '720'], ['prop-fill', '#4090c8']]) await setField(page, field, value)
   await page.keyboard.press('Escape')
-  await page.keyboard.press('l')
-  await page.getByRole('tab', { name: 'Effects' }).click()
+  await openLibrary(page, 'decor')
   await page.getByTestId('add-adjustment').click()
   await expect(page.getByTestId('layer-count')).toHaveText('2')
+  await showPart(page, 'look')
   await page.getByTestId('look-none').click()
   await open(page, 'lut')
   await page.getByTestId('lut-file').setInputFiles({ name: 'Swap.cube', mimeType: 'text/plain', buffer: Buffer.from(SWAP) })
+  await showPart(page, 'look')
   await expect(page.getByTestId('lut-name')).toBeVisible()
   const [colour] = await exportedColours(page, 0.2, [[0.5, 0.5]])
   expect(apart(colour, [COLOUR[2], COLOUR[1], COLOUR[0]])).toBeLessThan(14)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { resolveLayerAtFrame } from '../../src/engine/animation'
-import { bakeTransitions, closeBrokenJoins, createLayerTransition, joinOf, layerOnCanvas, LAYER_TRANSITIONS, neighbourOf, sanitizeTransition, setLayerTransition, transitionLengths, transitionOn } from '../../src/engine/layer-transitions'
+import { bakeTransitions, closeBrokenJoins, createLayerTransition, cutsIn, joinOf, layerOnCanvas, LAYER_TRANSITIONS, neighbourOf, proCutAt, sanitizeTransition, setLayerTransition, transitionLengths, transitionOn } from '../../src/engine/layer-transitions'
+import { PRO_TRANSITIONS } from '../../src/engine/pro-transitions'
 import { createLayer, createProject } from '../../src/engine/project-factory'
 import { parseProjectData } from '../../src/engine/project-serializer'
 import type { ImageLayer, Layer } from '../../src/engine/types'
@@ -137,5 +138,43 @@ describe('blended clips that are pulled apart', () => {
     expect(closeBrokenJoins([one, two, copy], without)).toBe(without)
     const trimmed = closeBrokenJoins([one, two], [{ ...one, outFrame: 20 }, two])
     expect(ends(trimmed)).toEqual([['one', 0, 20, null, null], ['two', 30, 90, null, null]])
+  })
+})
+
+describe('pro transitions', () => {
+  const clips = () => [photo('one', 0, 0, 50), photo('two', 1, 50, 100), photo('three', 2, 100, 150)]
+
+  it('offers more than fifty, each with its own name, and the saved format knows them all', () => {
+    expect(PRO_TRANSITIONS.length).toBeGreaterThan(50)
+    expect(new Set(PRO_TRANSITIONS.map(({ label }) => label)).size).toBe(PRO_TRANSITIONS.length)
+    const project = createProject()
+    for (const { id } of PRO_TRANSITIONS) {
+      project.scenes[0].layers = [box({ enter: createLayerTransition(id, 'enter', stage), exit: createLayerTransition(id, 'exit', stage) })]
+      expect(parseProjectData(structuredClone(project))).toMatchObject({ ok: true, project: { scenes: [{ layers: [{ enter: { kind: id }, exit: { kind: id } }] }] } })
+    }
+  })
+
+  it('runs on both clips of a cut, and taking it away gives back what was there', () => {
+    const before = clips()
+    const joined = setLayerTransition(before, 'two', 'enter', createLayerTransition('glass', 'enter', stage), stage)
+    const [one, two] = joined
+    expect(two.enter).toMatchObject({ kind: 'glass' })
+    expect(one.exit).toMatchObject({ kind: 'glass', under: true })
+    expect(one.outFrame).toBe(50 + two.enter!.overlap)
+    // Halfway, both are on screen at the same point of the transition.
+    const middle = 50 + Math.round(two.enter!.overlap / 2)
+    expect(proCutAt(one, middle, 150)!.now).toBeCloseTo(proCutAt(two, middle, 150)!.now, 6)
+    expect(setLayerTransition(joined, 'two', 'enter', null, stage)).toEqual(before)
+  })
+
+  it('puts the clip before back in order when the one after is deleted', () => {
+    const joined = setLayerTransition(clips(), 'two', 'enter', createLayerTransition('cube', 'enter', stage), stage)
+    const left = closeBrokenJoins(joined, joined.filter(({ id }) => id !== 'two'))
+    expect(left.find(({ id }) => id === 'one')).toEqual(clips()[0])
+  })
+
+  it('finds the cuts between clips, and nothing else', () => {
+    expect(cutsIn([...clips(), box({ zIndex: 9 })], stage).map(({ id }) => id)).toEqual(['two', 'three'])
+    expect(cutsIn([photo('one', 0, 0, 50), photo('two', 1, 90, 150)], stage)).toEqual([])
   })
 })

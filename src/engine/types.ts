@@ -1,5 +1,7 @@
 import type { ColourGrade } from './colour-grade'
 import type { BezierCurve } from '../utils/bezier'
+import { PRO_TRANSITION_IDS } from './pro-transitions'
+import type { Direction } from './pro-transitions'
 
 /**
  * Core document model for MotionStudio.
@@ -165,7 +167,7 @@ export interface CaptionStyle {
   color: string
 }
 
-export const TRANSITION_KINDS = ['fade', 'crossfade', 'slideLeft', 'slideRight', 'slideUp', 'slideDown', 'zoomIn', 'zoomOut', 'scale', 'rotate'] as const
+export const TRANSITION_KINDS = ['fade', 'crossfade', 'slideLeft', 'slideRight', 'slideUp', 'slideDown', 'zoomIn', 'zoomOut', 'scale', 'rotate', ...PRO_TRANSITION_IDS] as const
 export type TransitionKind = (typeof TRANSITION_KINDS)[number]
 
 export const TRANSITION_CURVES = ['smooth', 'gentle', 'snappy', 'spring', 'even'] as const
@@ -192,6 +194,11 @@ export interface LayerTransition {
   state: HiddenState
   /** Frames by which the earlier of two clips was lengthened to stay under this transition. */
   overlap: number
+  /** For pro transitions between two clips: this is the lower one, which is not cut out. */
+  under?: boolean
+  /** For pro transitions that go somewhere, or have a colour of their own. */
+  direction?: Direction
+  color?: string
 }
 
 export const MASK_SHAPES = ['rectangle', 'ellipse', 'heart', 'star', 'diamond', 'hexagon', 'cloud', 'free'] as const

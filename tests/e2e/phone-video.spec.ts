@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { recordClip } from './helpers'
+import { openLibrary, recordClip } from './helpers'
 
 test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true })
 
@@ -48,8 +48,7 @@ test('says so when a video never opens', async ({ page }) => {
 
 test('videos imported in the Library go on the canvas, one after another', async ({ page }) => {
   await start(page)
-  await page.getByTestId('tool-library').tap()
-  await page.getByTestId('library-tab-media').tap()
+  await openLibrary(page, 'media')
   await page.getByTestId('media-input').setInputFiles([await clip(page, 'one.mp4'), await clip(page, 'two.mp4')])
   await expect(layers(page)).toHaveText('2')
   await expect(page.getByTestId('media-input')).toHaveCount(0)

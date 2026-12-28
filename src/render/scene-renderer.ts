@@ -31,6 +31,7 @@ export class SceneRenderer {
   private readonly nodes = new Map<string, Konva.Shape>()
   private readonly ordered: Layer[]
   private readonly durationFrames: number
+  private readonly size: { width: number; height: number }
   private readonly images: ReadonlyMap<string, CanvasImageSource>
   private readonly videos: ReadonlyMap<string, CanvasImageSource>
   private readonly detachedContainer: HTMLDivElement | null
@@ -61,6 +62,7 @@ export class SceneRenderer {
     this.content = new Konva.Group({ scaleX: this.width / project.width, scaleY: this.height / project.height })
     this.layer.add(this.content)
     this.durationFrames = scene.durationFrames
+    this.size = { width: project.width, height: project.height }
     this.ordered = sortByZIndex(scene.layers)
     for (const layer of this.ordered) {
       // A video has no picture yet; it draws nothing until it gets one.
@@ -91,7 +93,7 @@ export class SceneRenderer {
       const imageReady = resolved.type === 'video' || (resolved.type === 'image' && this.images.has(resolved.assetId))
       if (resolved.type === 'video') (node as Konva.Image).image(this.pictureOf(resolved))
       node.setAttrs({ ...baseAttrs(resolved), ...geometryAttrs(resolved, imageReady) })
-      setEffects(node, effectsAt(layer, resolved, frame, this.durationFrames, this.mostMoments))
+      setEffects(node, effectsAt(layer, resolved, frame, this.durationFrames, this.size, this.mostMoments))
     }
     this.layer.draw()
     return this.layer.getNativeCanvasElement()

@@ -1,0 +1,6 @@
+.preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  background: var(--color-canvas-bg);
+}

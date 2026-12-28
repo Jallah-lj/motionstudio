@@ -83,13 +83,13 @@ describe('motion blur and adjustment layers', () => {
     expect(moments.length).toBeGreaterThan(4)
     expect(Math.min(...moments.map(({ x }) => x))).toBeLessThan(at(fast, 10).x)
     const still = box({ motionBlur: 100 })
-    expect(effectsAt(still, at(still, 10), 10, 100)).toBeNull()
+    expect(effectsAt(still, at(still, 10), 10, 100, { width: 1920, height: 1080 })).toBeNull()
   })
 
   it('treats an adjustment layer as an effect on what is below', () => {
     const layer = createAdjustmentLayer({ width: 1920, height: 1080 })
     expect(layer).toMatchObject({ x: 0, y: 0, width: 1920, height: 1080 })
-    expect(effectsAt(layer, at(layer, 0), 0, 100)).toMatchObject({ adjustment: true })
+    expect(effectsAt(layer, at(layer, 0), 0, 100, { width: 1920, height: 1080 })).toMatchObject({ adjustment: true })
   })
 })
 

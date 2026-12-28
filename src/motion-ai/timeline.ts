@@ -1,10 +1,10 @@
 import { clipEndFrame } from '../engine/audio-operations'
 import { fillCanvas } from '../engine/canvas-cover'
 import { addLayer, removeLayers, updateLayer } from '../engine/layer-operations'
-import { closeBrokenJoins, createLayerTransition, layerEnd, LAYER_TRANSITIONS, neighbourOf, setLayerTransition } from '../engine/layer-transitions'
+import { closeBrokenJoins, createLayerTransition, layerEnd, neighbourOf, setLayerTransition } from '../engine/layer-transitions'
 import { createLayer } from '../engine/project-factory'
 import { closeGaps, cutOut, isClip, moveInTime, retimeLayer, rippleDelete, rippleTrim } from '../engine/ripple-operations'
-import { LIMITS } from '../engine/types'
+import { LIMITS, TRANSITION_KINDS } from '../engine/types'
 import type { Layer, Scene } from '../engine/types'
 import type { Edit } from './contract'
 import type { Scope } from './edits'
@@ -164,7 +164,7 @@ export function changeTime(scope: Scope, edit: Edit): Scene {
 /** Blends one clip into the one before it, or every clip when none is named. */
 export function blendClips(scope: Scope, edit: Edit): Scene {
   const { project, scene } = scope
-  const kind = LAYER_TRANSITIONS.find(({ id }) => id === edit.value)?.id
+  const kind = TRANSITION_KINDS.find((id) => id === edit.value)
   if (!kind) return scene
   const stage = { width: project.width, height: project.height, fps: project.fps, durationFrames: scene.durationFrames }
   const chosen = edit.target && edit.target !== 'videos' && edit.target !== 'all' ? usable(scopeFor(scope, edit)) : scene.layers.filter((layer) => layer.visible && !layer.locked && isClip(layer, project))

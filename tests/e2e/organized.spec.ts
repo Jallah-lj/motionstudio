@@ -1,28 +1,36 @@
 import { expect, test } from '@playwright/test'
-import { createObject, goToFrame, openEditor, readStored, recordClip } from './helpers'
+import { clickCanvas, createObject, goToFrame, openEditor, openLibrary, readStored, recordClip, showPart } from './helpers'
 
 const ends = async (page: Parameters<typeof readStored>[0]) =>
   (JSON.parse((await readStored(page, 'projects')) ?? '{"scenes":[{"layers":[]}]}') as { scenes: { layers: { inFrame: number; outFrame: number | null }[] }[] }).scenes[0].layers.map(({ inFrame, outFrame }) => [inFrame, outFrame])
 
-test('transitions are one click away, and the tabs show where you are', async ({ page }) => {
+test('transitions have one home, and every button for them opens it', async ({ page }) => {
   await openEditor(page)
   await expect(page.getByTestId('timeline-transitions')).toHaveCount(0)
   await createObject(page, 'text', 640, 360)
   await page.getByTestId('timeline-transitions').click()
-  await expect(page.getByTestId('layer-transition-slideUp')).toBeInViewport({ ratio: 1 })
-  const tab = (name: string) => page.getByRole('navigation', { name: 'Parts of the properties' }).getByRole('button', { name, exact: true })
-  await expect(tab('Motion')).toHaveAttribute('aria-current', 'true')
-  await tab('Text').click()
-  await expect(page.getByTestId('prop-text')).toBeInViewport({ ratio: 1 })
-  await expect(tab('Text')).toHaveAttribute('aria-current', 'true')
+  await expect(page.getByTestId('layer-transition-glass')).toBeInViewport({ ratio: 1 })
+  await expect(page.getByTestId('tool-library-transitions')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByTestId('library-close').click()
+  await openLibrary(page, 'transitions')
+  await expect(page.getByTestId('transition-gallery')).toBeVisible()
+  await expect(page.getByTestId('properties-panel').getByText('Transitions')).toHaveCount(0)
+})
 
-  // From the library as well, also when the section was folded away.
-  await page.getByTestId('section-transitions').click()
-  await expect(page.getByTestId('layer-transition-slideUp')).toHaveCount(0)
-  await page.getByTestId('tool-library').click()
-  await page.getByTestId('library-tab-transitions').click()
-  await page.getByTestId('library-layer-transitions').click()
-  await expect(page.getByTestId('layer-transition-slideUp')).toBeInViewport({ ratio: 1 })
+test('the properties show one part at a time, and each kind of layer remembers its own', async ({ page }) => {
+  await openEditor(page)
+  await createObject(page, 'rectangle', 300, 300)
+  await createObject(page, 'text', 640, 500)
+  await expect(page.getByTestId('part-text')).toHaveAttribute('aria-current', 'true')
+  await expect(page.getByTestId('prop-text')).toBeInViewport({ ratio: 1 })
+  await showPart(page, 'motion')
+  await expect(page.getByTestId('prop-text')).toHaveCount(0)
+  await expect(page.getByTestId('section-pro-animations')).toBeVisible()
+  await clickCanvas(page, 300, 300)
+  await expect(page.getByTestId('part-basic')).toHaveAttribute('aria-current', 'true')
+  await expect(page.getByTestId('part-text')).toHaveCount(0)
+  await clickCanvas(page, 640, 500)
+  await expect(page.getByTestId('part-motion')).toHaveAttribute('aria-current', 'true')
 })
 
 test('Escape leaves the text box, so that shortcuts work again', async ({ page }) => {
@@ -43,6 +51,7 @@ test('deleting a blended clip does not bring back what was cut from the one befo
   await page.keyboard.press('s')
   await page.locator('[data-testid=layer-bar][data-in="18"]').click()
   await page.getByTestId('timeline-transitions').click()
+  await page.getByTestId('transition-group-basic').click()
   await page.getByTestId('layer-transition-crossfade').click()
   await expect.poll(async () => (await ends(page))[0]?.[1]).toBeGreaterThan(18)
   await page.keyboard.press('Delete')
@@ -60,8 +69,8 @@ test('phone: tips move on by themselves, and Transitions opens the right place',
   await page.getByTestId('image-input').setInputFiles('public/icons/icon-512.png')
   await expect(page.getByTestId('phone-tips')).toContainText('Tip 2 of 3')
   await page.getByTestId('selection-transitions').tap()
-  await expect(page.getByTestId('layer-transition-slideUp')).toBeInViewport({ ratio: 1 })
-  await page.getByTestId('adjust-done').tap()
+  await expect(page.getByTestId('layer-transition-whip')).toBeInViewport({ ratio: 1 })
+  await page.getByTestId('library-close').tap()
   await page.getByTestId('selection-done').tap()
   await page.getByTestId('tool-more').tap()
   await page.getByTestId('more-auto-edit').tap()

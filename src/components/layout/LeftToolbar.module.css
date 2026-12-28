@@ -11,9 +11,26 @@
   border-radius: var(--radius-lg);
 }
 
-.tools {
+/* Drawing by hand, two by two under the categories. */
+.drawing {
   display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
   gap: 2px;
+}
+
+.draw {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  border-radius: 9px;
+  color: var(--color-text-muted);
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.draw svg {
+  width: 17px;
+  height: 17px;
 }
 
 .tool {
@@ -34,18 +51,22 @@
   height: 20px;
 }
 
-.tool:hover:not(:disabled) {
+.tool:hover:not(:disabled),
+.draw:hover:not(:disabled) {
   background: var(--color-hover);
   color: var(--color-text);
 }
 
+.draw[data-active],
+.draw[data-active]:hover:not(:disabled),
 .tool[data-active],
 .tool[data-active]:hover:not(:disabled) {
   background: var(--color-accent-soft-solid);
   color: var(--color-accent-text);
 }
 
-.tool:disabled {
+.tool:disabled,
+.draw:disabled {
   opacity: 0.4;
 }
 
@@ -88,7 +109,10 @@
     padding: 6px;
   }
   .tool {
-    height: 38px;
+    height: 34px;
+  }
+  .drawing {
+    grid-template-columns: 1fr;
   }
   .tool span {
     display: none;

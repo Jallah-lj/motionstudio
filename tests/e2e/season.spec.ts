@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FakeCloud } from './fake-cloud'
-import { clickCanvas, createObject, openEditor, unfoldLayers } from './helpers'
+import { clickCanvas, createObject, openEditor, openLibrary, unfoldLayers } from './helpers'
 
 test.beforeEach(({ page }) => unfoldLayers(page))
 
@@ -9,8 +9,7 @@ const PHONE = { width: 390, height: 844 }
 test('one tap adds snow as a single row that can be opened, hidden and deleted', async ({ page }) => {
   await openEditor(page)
   await createObject(page, 'rectangle', 640, 360)
-  await page.getByTestId('tool-library').click()
-  await page.getByTestId('library-tab-decor').click()
+  await openLibrary(page, 'decor')
   await page.getByTestId('effect-snow').click()
   const fold = page.getByTestId('layer-fold')
   await expect(fold).toContainText('Snow (38)')
@@ -42,8 +41,7 @@ test('effects work on a phone and the picture under them can still be selected',
   await createObject(page, 'rectangle', 640, 360)
   await page.getByTestId('selection-done').click()
   for (const id of ['lights', 'fireworks', 'confetti', 'goldFrame']) {
-    await page.getByTestId('tool-library').click()
-    await page.getByTestId('library-tab-decor').click()
+    await openLibrary(page, 'decor')
     const box = await page.getByTestId(`effect-${id}`).boundingBox()
     expect(box!.x + box!.width).toBeLessThanOrEqual(PHONE.width)
     await page.getByTestId(`effect-${id}`).click()

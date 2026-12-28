@@ -22,7 +22,6 @@ import { BezierEditor } from '../ui/BezierEditor'
 import { IconButton } from '../ui/IconButton'
 import styles from './BottomTimeline.module.css'
 import { LayerBar } from './LayerBar'
-import { showSection } from '../../services/show-section'
 import { PlaybackSpeed } from './PlaybackSpeed'
 import { Tool, ToolSheet } from './PhoneToolbar'
 import sheet from './PhoneToolbar.module.css'
@@ -398,7 +397,7 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
             data-testid="graph-editor"
           />
           {selectedIds.length > 0 && (
-            <button type="button" className={`${styles.motion} ${styles.inMore}`} aria-label="Transitions" title="How the selection arrives and leaves" onClick={() => showSection('transitions')} data-testid="timeline-transitions">
+            <button type="button" className={`${styles.motion} ${styles.inMore}`} aria-label="Transitions" title="How the selection arrives and leaves" onClick={() => useEditorStore.getState().openLibrary('transitions')} data-testid="timeline-transitions">
               <Icons.Transition /> <span>Transitions</span>
             </button>
           )}

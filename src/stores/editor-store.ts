@@ -1,11 +1,12 @@
 import type { Scene } from '../engine/types'
+import { useSectionStore } from './section-store'
 import { create } from 'zustand'
 import { sanitizePlaybackSpeed } from '../engine/slow-motion'
 import { createId } from '../utils/id'
 
 export type ToolId = 'select' | 'rectangle' | 'circle' | 'text'
 
-export type LibraryTab = 'media' | 'music' | 'effects' | 'text' | 'shapes' | 'decor' | 'transitions' | 'stickers' | 'brand'
+export type LibraryTab = 'media' | 'music' | 'effects' | 'text' | 'captions' | 'shapes' | 'decor' | 'transitions' | 'stickers' | 'brand'
 
 export type NotificationKind = 'info' | 'success' | 'error'
 export interface EditorNotification {
@@ -91,7 +92,7 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   welcomeOpen: false,
   projectDialog: null,
   libraryOpen: false,
-  libraryTab: 'music',
+  libraryTab: 'media',
   notifications: [],
   textFocusRequest: 0,
   textSheetOpen: false,
@@ -99,7 +100,11 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
 
   setTool: (tool) => set({ activeTool: tool }),
   setFrame: (frame, durationFrames) =>
-    set({ currentFrame: Math.min(Math.max(0, Math.round(frame)), Math.max(0, durationFrames - 1)) }),
+    set((state) => ({
+      currentFrame: Math.min(Math.max(0, Math.round(frame)), Math.max(0, durationFrames - 1)),
+      // Going somewhere else ends a part that is being shown, which would otherwise jump back when it is over.
+      ...(state.playPart ? { isPlaying: false, playPart: null, exactFrame: null } : {}),
+    })),
   setPlaying: (playing) => set((state) => ({ isPlaying: playing, playPart: null, isPreviewing: playing ? state.isPreviewing : false })),
   togglePlaying: () => set((state) => ({ isPlaying: !state.isPlaying, playPart: null, isPreviewing: state.isPlaying ? false : state.isPreviewing })),
   setPlaybackSpeed: (speed) => set({ playbackSpeed: sanitizePlaybackSpeed(speed) }),
@@ -109,10 +114,13 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   toggleRightPanel: () => set((state) => ({ rightPanelOpen: state.motionOpen || !state.rightPanelOpen, motionOpen: false, motionPreview: null })),
   setWelcomeOpen: (welcomeOpen) => set({ welcomeOpen }),
   setProjectDialog: (projectDialog) => set({ projectDialog }),
-  setLibraryOpen: (libraryOpen) => set({ libraryOpen, libraryTab: 'music', ...(libraryOpen ? { motionOpen: false, motionPreview: null } : {}) }),
+  setLibraryOpen: (libraryOpen) => set({ libraryOpen, ...(libraryOpen ? { motionOpen: false, motionPreview: null } : {}) }),
   openLibrary: (libraryTab) => set({ libraryOpen: true, libraryTab, motionOpen: false, motionPreview: null }),
   setTimelineScale: (timelineScale) => set({ timelineScale }),
-  requestTextFocus: () => set((state) => ({ textFocusRequest: state.textFocusRequest + 1 })),
+  requestTextFocus: () => {
+    useSectionStore.getState().setPart('text', 'text')
+    set((state) => ({ textFocusRequest: state.textFocusRequest + 1 }))
+  },
   setTextSheetOpen: (textSheetOpen) => set({ textSheetOpen }),
   notify: (kind, message) => {
     const id = createId()

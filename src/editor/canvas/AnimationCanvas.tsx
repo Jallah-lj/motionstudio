@@ -131,8 +131,8 @@ export function AnimationCanvas() {
   /** Masks, blur and adjustments. Fewer moments are mixed while playing, so playback keeps up. */
   const effects = useMemo(() => {
     const sources = new Map(scene.layers.map((layer) => [layer.id, layer]))
-    return new Map(resolvedLayers.map((layer) => [layer.id, effectsAt(sources.get(layer.id) ?? layer, layer, currentFrame, scene.durationFrames, isPlaying ? 8 : 16)]))
-  }, [scene.layers, resolvedLayers, currentFrame, scene.durationFrames, isPlaying])
+    return new Map(resolvedLayers.map((layer) => [layer.id, effectsAt(sources.get(layer.id) ?? layer, layer, currentFrame, scene.durationFrames, canvasSize, isPlaying ? 8 : 16)]))
+  }, [scene.layers, resolvedLayers, currentFrame, scene.durationFrames, canvasSize, isPlaying])
   const stageTool = useStageStore((state) => state.tool)
   const editingMask = useStageStore((state) => state.editingMask)
   const layersById = useMemo(() => new Map(resolvedLayers.map((layer) => [layer.id, layer])), [resolvedLayers])

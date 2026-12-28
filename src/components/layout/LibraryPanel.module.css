@@ -17,54 +17,66 @@
   padding: 4px 8px 0 16px;
 }
 
-.projectMedia {
-  border-radius: 8px;
-  border: 1px solid var(--color-border);
-  color: var(--color-accent-text);
-  padding: 7px 10px;
-  font-size: 13px;
-  font-weight: 550;
-}
-
-.projectMedia:hover, .projectMedia[aria-pressed=true] {
-  background: var(--color-accent-soft-solid);
-}
-
 .header h2 {
   margin: 0;
   font-size: 16px;
   font-weight: 550;
 }
 
-.tabs {
-  display: grid;
+/* Phones: the same categories the toolbar has on larger screens. */
+.groups {
+  display: flex;
   flex: none;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 2px;
-  padding: 0 10px 10px;
+  padding: 0 10px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-.tab {
+.groups button {
   display: grid;
+  flex: 1 0 auto;
   justify-items: center;
   gap: 5px;
-  padding: 8px 0;
+  min-width: 62px;
+  padding: 9px 8px 8px;
   border-radius: 10px;
   color: var(--color-text-muted);
   font-size: 12px;
 }
 
-.tab svg {
-  width: 18px;
-  height: 18px;
+.groups svg {
+  width: 19px;
+  height: 19px;
 }
 
-.tab:hover {
-  background: var(--color-hover);
+.groups button[aria-current] {
+  background: var(--color-accent-soft-solid);
+  color: var(--color-accent-text);
+}
+
+.tabs {
+  display: flex;
+  flex: none;
+  margin: 0 14px 4px;
+  padding: 2px;
+  background: var(--color-input);
+  border-radius: 10px;
+}
+
+.tabs button {
+  flex: 1;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+}
+
+.tabs button:hover {
   color: var(--color-text);
 }
 
-.tab[aria-selected='true'] {
+.tabs button[aria-selected='true'] {
   background: var(--color-accent-soft-solid);
   color: var(--color-accent-text);
 }
@@ -72,7 +84,7 @@
 .panel {
   flex: 1;
   min-height: 0;
-  padding: 14px;
+  padding: 10px 14px 14px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -253,8 +265,8 @@
 }
 
 @media (pointer: coarse) {
-  .tab {
-    padding: 9px 0 10px;
+  .tabs button {
+    height: 40px;
   }
   .add {
     height: 36px;
@@ -282,9 +294,9 @@
 .library { container-type: size; }
 @container (max-height: 480px) {
   .header { height: 42px; }
-  .tabs { padding-bottom: 4px; }
-  .tab { padding: 7px 0; }
-  .tab svg { display: none; }
+  .groups { padding-bottom: 4px; }
+  .groups button { padding: 8px; }
+  .groups svg { display: none; }
   .panel { padding: 8px 12px; }
   .heading { margin: 10px 0 5px; }
   .lead { margin-bottom: 8px; }

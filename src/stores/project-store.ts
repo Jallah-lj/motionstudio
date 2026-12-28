@@ -9,7 +9,7 @@ import type { PresetId } from '../engine/presets'
 import { applyProAnimation as applyProAnimationOp } from '../engine/pro-animations'
 import type { ProAnimation } from '../engine/pro-animations'
 import { replacePictures as replacePicturesOp } from '../engine/picture-frames'
-import { closeBrokenJoins, coversCanvas, setLayerTransition, transitionOn } from '../engine/layer-transitions'
+import { closeBrokenJoins, coversCanvas, cutsIn, setLayerTransition, transitionOn } from '../engine/layer-transitions'
 import type { TransitionSide } from '../engine/layer-transitions'
 import { skipSeconds } from '../engine/clip-timing'
 import { shiftLayerInTime } from '../engine/video-operations'
@@ -165,6 +165,8 @@ export interface ProjectStoreState {
    * the layer fills the canvas; null means none. Keyframes are never touched.
    */
   setTransitions: (layerIds: readonly string[], side: TransitionSide, change: (now: LayerTransition | null, covers: boolean) => LayerTransition | null, options?: CommitOptions) => void
+  /** Puts one transition on every cut between clips. Returns how many there are. */
+  transitionEverywhere: (transition: LayerTransition) => number
 
   /** Cuts layers in two at `frame`; returns the ids of the second halves. */
   splitLayers: (ids: readonly string[], frame: number) => string[]
@@ -644,6 +646,14 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
           }, layers),
         options,
       )
+    },
+
+    transitionEverywhere: (transition) => {
+      const { fps, width, height } = get().project
+      const stage = { fps, width, height, durationFrames: selectActiveScene(get()).durationFrames }
+      const cuts = cutsIn(selectLayers(get()), stage)
+      commitLayers((layers) => cuts.reduce((current, { id }) => setLayerTransition(current, id, 'enter', transition, stage), layers))
+      return cuts.length
     },
 
     setKeyframesEasing: (refs, easing, bezier, options) => {

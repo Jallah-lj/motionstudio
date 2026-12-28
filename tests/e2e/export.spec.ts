@@ -1,13 +1,14 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { createObject, goToFrame, openEditor, readStored, setField } from './helpers'
+import { createObject, goToFrame, openEditor, openLibrary, readStored, setField, showPart } from './helpers'
 
 /** A short animated scene: a rectangle moving right over 10 frames. */
 async function buildAnimation(page: Page): Promise<void> {
   await openEditor(page)
   await setField(page, 'scene-duration', '10')
   await createObject(page, 'rectangle', 300, 300)
+  await showPart(page, 'basic')
   await page.getByTestId('prop-x-keyframe').click()
   await goToFrame(page, 9)
   await setField(page, 'prop-x', '900')
@@ -80,7 +81,7 @@ test.describe('share viewer', () => {
     // Build a project in the editor, then serve it as a share through a mocked Firestore.
     await openEditor(page)
     await createObject(page, 'circle', 640, 360)
-    await page.getByTestId('tool-library').click()
+    await openLibrary(page, 'music')
     await page.getByTestId('add-sound-chill').click()
     await page.getByTestId('project-name').fill('Shared demo')
     await page.getByTestId('project-name').press('Enter')

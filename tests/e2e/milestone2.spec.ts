@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { createObject, dragCanvas, frameWidth, goToFrame, numberValue, openEditor, setField, unfoldLayers } from './helpers'
+import { createObject, dragCanvas, frameWidth, goToFrame, numberValue, openEditor, setField, showPart, unfoldLayers } from './helpers'
 
 test.beforeEach(({ page }) => unfoldLayers(page))
 
@@ -59,6 +59,7 @@ test.describe('keyframe animation', () => {
   test('drags keyframes in time and shows per-property tracks', async ({ page }) => {
     await openEditor(page)
     await createObject(page, 'circle', 640, 360)
+    await showPart(page, 'basic')
     await page.getByTestId('prop-opacity-keyframe').click()
     await seek(page, 20)
     await setField(page, 'prop-opacity', '10')
@@ -82,6 +83,7 @@ test.describe('keyframe animation', () => {
   test('keyframes persist across reload and play back in preview', async ({ page }) => {
     await openEditor(page)
     await createObject(page, 'rectangle', 300, 200)
+    await showPart(page, 'basic')
     await page.getByTestId('prop-rotation-keyframe').click()
     await seek(page, 40)
     await setField(page, 'prop-rotation', '90')
@@ -106,6 +108,7 @@ test.describe('editing', () => {
     await page.keyboard.press('Control+c')
     await page.keyboard.press('Control+v')
     await expect(page.getByTestId('layer-count')).toHaveText('3')
+    await showPart(page, 'basic')
     await page.getByTestId('duplicate-layer').click()
     await expect(page.getByTestId('layer-count')).toHaveText('4')
     await page.keyboard.press('Control+z')
@@ -133,6 +136,7 @@ test.describe('image layers', () => {
     const buffer = await pngBuffer(page)
     await page.getByTestId('image-input').setInputFiles({ name: 'brand-logo.png', mimeType: 'image/png', buffer })
     await expect(page.getByTestId('layer-name')).toHaveText(['brand-logo'])
+    await showPart(page, 'basic')
     await expect(page.getByTestId('prop-image-info')).toHaveText('200 × 100 px')
     expect(await numberValue(page, 'prop-width')).toBe(200)
     await expect(page.getByTestId('save-status')).toHaveText('Saved')

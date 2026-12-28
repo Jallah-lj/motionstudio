@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { canvasPoint, canvasScale, clickCanvas, createObject, dragCanvas, goToFrame, numberValue, openEditor, readStored, setField, unfoldLayers } from './helpers'
+import { canvasPoint, canvasScale, clickCanvas, createObject, dragCanvas, goToFrame, numberValue, openEditor, readStored, setField, showPart, unfoldLayers } from './helpers'
 
 test.beforeEach(({ page }) => unfoldLayers(page))
 
@@ -48,6 +48,7 @@ test.describe('canvas objects', () => {
     await openEditor(page)
     await createObject(page, 'text', 640, 360)
     const singleLine = await numberValue(page, 'prop-height')
+    await showPart(page, 'text')
     await page.getByTestId('prop-text').fill('A much longer headline that has to wrap across several lines')
     await expect.poll(() => numberValue(page, 'prop-height')).toBeGreaterThan(singleLine * 2)
     await expect(page.getByTestId('prop-height')).toBeDisabled()

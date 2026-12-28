@@ -1,6 +1,7 @@
 import { shapeVertices } from '../engine/shapes'
 import { keyframeValueOf, resolveLayerAtFrame, sampleTrack } from '../engine/animation'
 import { bakeTransitions } from '../engine/layer-transitions'
+import { isPro } from '../engine/pro-transitions'
 import { sortByZIndex } from '../engine/layer-operations'
 import { DEFAULT_BEZIER } from '../engine/types'
 import { DEFAULT_LINE_HEIGHT, inCase, needsRichText } from '../engine/text-format'
@@ -332,6 +333,7 @@ export function projectToLottie(project: Project, sceneIndex = 0, speed = 1): Lo
   if (scene.layers.some((layer) => layer.mask)) warnings.push('Masks are not included in Lottie files; the whole layer shows.')
   if (scene.layers.some((layer) => layer.fire)) warnings.push('Fire is not included in Lottie files.')
   if (scene.layers.some((layer) => layer.tiltX || layer.tiltY || layer.animation.tracks.tiltX || layer.animation.tracks.tiltY)) warnings.push('3D tilt is not included in Lottie files.')
+  if (scene.layers.some((layer) => [layer.enter, layer.exit].some((transition) => transition && isPro(transition.kind)))) warnings.push('Pro transitions become a plain fade in Lottie files.')
   if (scene.layers.some((layer) => layer.motionBlur)) warnings.push('Motion blur is not included in Lottie files.')
   if (scene.layers.some((layer) => layer.shadow)) warnings.push('Shadows and glows are not included in Lottie files.')
   if (scene.layers.some((layer) => layer.type === 'image' && layer.strokeWidth > 0)) warnings.push('Image outlines are not included in Lottie files.')

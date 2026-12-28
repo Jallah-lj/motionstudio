@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { canvasPoint, clickCanvas, createObject, dragCanvas, goToFrame, numberValue, openEditor, setField, unfoldLayers } from './helpers'
+import { canvasPoint, clickCanvas, createObject, dragCanvas, goToFrame, numberValue, openEditor, setField, showPart, unfoldLayers } from './helpers'
 
 test.beforeEach(({ page }) => unfoldLayers(page))
 
@@ -48,6 +48,7 @@ test.describe('editing tools', () => {
     await clickCanvas(page, 60, 660)
     // 240x140 turned upright: 100 px above the centre is now inside it, 100 px to the side is not.
     await clickCanvas(page, 640, 260)
+    await showPart(page, 'basic')
     await expect(page.getByTestId('prop-rotation')).toHaveValue('90')
     await clickCanvas(page, 740, 360)
     await expect(page.getByTestId('properties-panel')).toContainText('Nothing selected')
@@ -93,8 +94,10 @@ test.describe('animation features', () => {
 
   test('presets add keyframes, and a custom curve can be shaped', async ({ page }) => {
     await createObject(page, 'circle', 640, 360)
+    await showPart(page, 'motion')
     await page.getByTestId('preset-fadeIn').click()
     await expect(page.getByTestId('keyframe')).toHaveCount(2)
+    await showPart(page, 'basic')
     await expect(page.getByTestId('prop-opacity')).toHaveValue('0')
     await page.getByTestId('keyframe').first().click()
     await page.getByTestId('keyframe-easing').selectOption('custom')
@@ -117,6 +120,7 @@ test.describe('animation features', () => {
 
   test('ghost frames appear around the playhead only when switched on', async ({ page }) => {
     await createObject(page, 'rectangle', 640, 360)
+    await showPart(page, 'motion')
     await page.getByTestId('preset-slideLeft').click()
     await goToFrame(page, 5)
     const canvas = page.getByTestId('canvas-container')

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { encodeWav } from '../../src/audio/audio-data'
 import { readFile } from 'node:fs/promises'
-import { createObject, goToFrame, openEditor, readStored, recordClip } from './helpers'
+import { createObject, goToFrame, openEditor, openLibrary, readStored, recordClip, showPart } from './helpers'
 
 /** The canvas colour at a fraction of the stage's width and height. */
 const pixel = (page: Page, x: number, y: number) =>
@@ -47,13 +47,13 @@ function drums(seconds: number): Buffer {
 }
 
 const addDrums = async (page: Page, seconds: number) => {
-  await page.keyboard.press('l')
-  await page.getByRole('tab', { name: 'Sounds' }).click()
+  await openLibrary(page, 'effects')
   await page.getByTestId('sound-input').setInputFiles({ name: 'drums.wav', mimeType: 'audio/wav', buffer: drums(seconds) })
   await expect(page.getByTestId('audio-clip')).toHaveCount(1)
 }
 
 async function open(page: Page, section: string) {
+  await showPart(page, section === 'Crop and size' ? 'basic' : 'look')
   const heading = page.getByRole('button', { name: section, exact: true })
   if ((await heading.getAttribute('aria-expanded')) === 'false') await heading.click()
 }
@@ -63,6 +63,7 @@ test('fixes the light and smooths only skin', async ({ page }) => {
   await addPhoto(page, '#26221e')
   await open(page, 'Light and colour')
   const dark = await pixel(page, 640, 360)
+  await showPart(page, 'look')
   await page.getByTestId('fix-light').click()
   await expect.poll(async () => (await pixel(page, 640, 360))[0]).toBeGreaterThan(dark[0] + 8)
   await page.getByTestId('look-none').click()
@@ -95,6 +96,7 @@ test('fixes the light and smooths only skin', async ({ page }) => {
   })
   const change = async (patch: string) => {
     await page.getByTestId('image-input').setInputFiles({ name: 'patch.png', mimeType: 'image/png', buffer: Buffer.from(patch, 'base64') })
+    await showPart(page, 'look')
     await expect(page.getByTestId('adjust-skin')).toBeVisible()
     await expect.poll(contrast).toBeGreaterThan(5)
     const before = await contrast()
@@ -135,18 +137,21 @@ test('colours and crops a photo, and undoes it', async ({ page }) => {
   await addPhoto(page, '#4060c0')
   await expect.poll(async () => near(await pixel(page, 640, 360), [0x40, 0x60, 0xc0])).toBe(true)
   await open(page, 'Light and colour')
+  await showPart(page, 'look')
   await page.getByTestId('look-bw').click()
   await expect.poll(async () => new Set(await pixel(page, 640, 360)).size).toBe(1)
   await page.keyboard.press('Control+Z')
   await expect.poll(async () => near(await pixel(page, 640, 360), [0x40, 0x60, 0xc0])).toBe(true)
 
+  await showPart(page, 'look')
   await page.getByTestId('adjust-brightness').fill('60')
   await page.getByTestId('adjust-brightness').press('Enter')
   await expect.poll(async () => (await pixel(page, 640, 360))[0]).toBeGreaterThan(0x55)
 
-  await open(page, 'Crop')
+  await open(page, 'Crop and size')
   const before = await pixel(page, 640, 360)
   expect(await pixel(page, 820, 360)).toEqual(before)
+  await showPart(page, 'basic')
   await page.getByTestId('crop-1:1').click()
   await expect.poll(() => pixel(page, 820, 360)).not.toEqual(before)
   expect(await pixel(page, 640, 360)).toEqual(before)
@@ -159,6 +164,7 @@ test('colours and crops a photo, and undoes it', async ({ page }) => {
 test('fills a shape with a gradient', async ({ page }) => {
   await openEditor(page)
   await createObject(page, 'rectangle', 640, 360)
+  await showPart(page, 'basic')
   await page.getByTestId('prop-fill').first().waitFor()
   await page.getByTestId('prop-gradient').selectOption('linear')
   await page.getByTestId('gradient-color').first().waitFor()
@@ -219,12 +225,10 @@ test('zooms the timeline, also for very long scenes', async ({ page }) => {
 test('explains when the speech model cannot be downloaded', async ({ page, context }) => {
   await context.route(/huggingface\.co|\.hf\.co/, (route) => route.abort())
   await openEditor(page)
-  await page.keyboard.press('l')
-  await page.getByRole('tab', { name: 'Text' }).click()
+  await openLibrary(page, 'captions')
   await expect(page.getByTestId('make-captions')).toBeDisabled()
-  await page.keyboard.press('l')
   await addDrums(page, 2)
-  await page.getByRole('tab', { name: 'Text' }).click()
+  await openLibrary(page, 'captions')
   await page.getByTestId('make-captions').click()
   await expect(page.getByText(/Captions could not be made/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByTestId('make-captions')).toBeEnabled()
@@ -264,7 +268,9 @@ test.describe('exported videos', () => {
     test.setTimeout(90_000)
     await openEditor(page)
     await page.getByTestId('image-input').setInputFiles({ name: 'clip.mp4', mimeType: 'video/mp4', buffer: await recordClip(page) })
+    await showPart(page, 'basic')
     await expect(page.getByTestId('prop-video-info')).toContainText('320 × 180')
+    await showPart(page, 'speed')
     await page.getByTestId('speed-0.25').click()
     await expect(page.getByTestId('prop-smooth')).toBeChecked()
     // Somewhere around 2.4 seconds red turns blue: with blending there are purple pictures in between.
@@ -281,8 +287,10 @@ test.describe('exported videos', () => {
     test.setTimeout(90_000)
     await openEditor(page)
     await page.getByTestId('image-input').setInputFiles({ name: 'clip.mp4', mimeType: 'video/mp4', buffer: await recordClip(page) })
+    await showPart(page, 'basic')
     await expect(page.getByTestId('prop-video-info')).toContainText('320 × 180')
     await expect(page.getByTestId('clip-thumbnails')).toBeVisible()
+    await showPart(page, 'speed')
     await page.getByTestId('speed-0.5').click()
     await page.getByTestId('export-open').click()
     // Red lasts 0.6 seconds in the clip, so 1.2 at half speed.
@@ -290,6 +298,7 @@ test.describe('exported videos', () => {
     expect(slow.colours[0][0]).toBeGreaterThan(200)
     expect(slow.colours[1][2]).toBeGreaterThan(200)
     await expect(page.getByTestId('export-start')).toHaveCount(0)
+    await showPart(page, 'look')
     await page.getByTestId('look-bw').click()
     await page.getByTestId('export-open').click()
     const { colours } = await exportAndWatch(page, [0.9])

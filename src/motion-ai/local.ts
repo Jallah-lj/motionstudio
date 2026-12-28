@@ -1,3 +1,4 @@
+import { PRO_TRANSITIONS } from '../engine/pro-transitions'
 import { coach, question } from './coach'
 import type { Edit, Plan } from './contract'
 import type { Scope } from './edits'
@@ -32,6 +33,8 @@ function timeline(text: string, scope: Scope): Plan | null {
   if (/^(?:please )?(?:remove|delete|get rid of)\s+(?:this|it|that|the|my)(?:\s+(?:selected|title|text|video|clip|photo|picture|image|sound|music|song|shape))*[.!\s]*$/i.test(text))
     return plan('I’ll take it out. You can always bring it back with Undo.', 'remove', 'yes')
   if (/\bgaps?\b|\bblank (?:part|flash|bit)/i.test(text)) return plan('I’ll pull your clips together so nothing blank shows between them.', 'closeGaps', 'yes')
+  const named = PRO_TRANSITIONS.find(({ label }) => text.toLowerCase().includes(label.toLowerCase()))
+  if (named && /\b(transitions?|clips?|cuts?|between)\b/i.test(text)) return plan(`I’ll put “${named.label}” on every cut.`, 'transition', named.id)
   if (/\btransitions?\b|\bcross-?fade\b|\bblend\b.*\bclips\b/i.test(text))
     return plan('I’ll let each clip melt into the next one instead of jumping.', 'transition', /slide/i.test(text) ? 'slideLeft' : /zoom/i.test(text) ? 'zoomIn' : 'crossfade')
   if (/\bfill\b.*\b(?:screen|canvas|frame|picture)\b|\bblack bars\b|\bempty (?:space|edges)\b/i.test(text)) return plan('I’ll make it fill the whole picture, with no empty edges.', 'fill', 'yes')

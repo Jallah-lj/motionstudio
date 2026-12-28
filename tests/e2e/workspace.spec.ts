@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { canvasScale, createObject, openEditor, readStored, setField } from './helpers'
+import { canvasScale, createObject, openEditor, openLibrary, readStored, setField, showPart } from './helpers'
 
 const photo = 'public/icons/icon-512.png'
 
@@ -49,8 +49,7 @@ test('focus modes restore the layout and off-canvas layers can be recovered', as
 test('project media persists independently of clips and can be released', async ({ page }) => {
   await openEditor(page)
   const media = async () => {
-    await page.getByTestId('tool-library').click()
-    await page.getByTestId('library-tab-media').click()
+    await openLibrary(page, 'media')
   }
   await media()
   await page.getByTestId('media-input').setInputFiles(photo)
@@ -98,5 +97,6 @@ test('a photo dropped beside the canvas is recoverable and the sizing controls p
   await expect(page.getByTestId('prop-width')).toHaveValue('1280')
   await expect(page.getByTestId('prop-height')).toHaveValue('1280')
   await page.keyboard.press('Control+z')
+  await showPart(page, 'basic')
   await expect(page.getByTestId('prop-width')).toHaveValue('720')
 })

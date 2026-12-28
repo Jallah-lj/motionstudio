@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { createObject, unfoldLayers } from './helpers'
+import { createObject, showPart, unfoldLayers } from './helpers'
 
 test.beforeEach(({ page }) => unfoldLayers(page))
 
@@ -71,6 +71,7 @@ test('dragging too far stops at a limit and leaves room for the canvas', async (
 
 test('arrow keys resize without moving the selected layer', async ({ page }) => {
   await createObject(page, 'rectangle', 400, 300)
+  await showPart(page, 'basic')
   const x = await page.getByTestId('prop-x').inputValue()
   const { width } = await panel(page, HANDLES.width)
   await page.getByTestId(HANDLES.width).focus()
@@ -96,10 +97,10 @@ test('on a phone the timeline can be resized and the sheet keeps the full width'
 test('tools keep their names on a laptop with enlarged text', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 624 })
   for (const [id, name] of [
-    ['tool-rectangle', 'Rectangle'],
-    ['tool-image', 'Photos'],
-    ['tool-library-decor', 'Effects'],
-    ['tool-library', 'Library'],
+    ['tool-image', 'Import'],
+    ['tool-library-media', 'Media'],
+    ['tool-library-transitions', 'Transitions'],
+    ['tool-library-brand', 'Brand'],
   ])
     await expect(page.getByTestId(id).getByText(name, { exact: true })).toBeInViewport({ ratio: 1 })
 })

@@ -3,7 +3,9 @@ import { cubicBezier } from '../utils/bezier'
 import { clamp } from '../utils/math'
 import { resolveLayerAtFrame } from './animation'
 import { cropBox } from './layer-looks'
+import { isPro, proTransition } from './pro-transitions'
 import { LIMITS } from './types'
+import type { ProTransitionId } from './pro-transitions'
 import type { HiddenState, Layer, LayerTransition, TransitionCurve, TransitionKind } from './types'
 
 /**
@@ -21,7 +23,9 @@ import type { HiddenState, Layer, LayerTransition, TransitionCurve, TransitionKi
 
 export type TransitionSide = 'enter' | 'exit'
 
-export const LAYER_TRANSITIONS: readonly { id: TransitionKind; label: string }[] = [
+export type BasicTransition = Exclude<TransitionKind, ProTransitionId>
+
+export const LAYER_TRANSITIONS: readonly { id: BasicTransition; label: string }[] = [
   { id: 'fade', label: 'Fade' },
   { id: 'crossfade', label: 'Crossfade' },
   { id: 'slideLeft', label: 'Slide left' },
@@ -79,6 +83,8 @@ function mixScale(from: number, share: number): number {
 }
 
 function apply<T extends Layer>(layer: T, transition: LayerTransition, progress: number): T {
+  // Drawn by the graphics card, over the layer as it is.
+  if (isPro(transition.kind)) return layer
   const { state } = transition
   const { move, fade } = presence(transition, progress)
   const away = 1 - move
@@ -130,6 +136,17 @@ export function withTransitions<T extends Layer>(source: T, frame: number, durat
   return layer
 }
 
+/** The pro transition a layer is in at `frame`. `now` goes from the old picture (0) to the new one (1), alike for both clips. */
+export function proCutAt(layer: Layer, frame: number, durationFrames: number): { transition: LayerTransition; kind: ProTransitionId; now: number; arriving: boolean } | null {
+  const { enter, exit } = layer
+  if (!(enter && isPro(enter.kind)) && !(exit && isPro(exit.kind))) return null
+  const lengths = transitionLengths(layer, durationFrames)
+  if (enter && isPro(enter.kind) && frame < layer.inFrame + lengths.enter) return { transition: enter, kind: enter.kind, now: clamp(CURVES[enter.curve]((frame - layer.inFrame) / lengths.enter), 0, 1), arriving: true }
+  const start = layerEnd(layer, durationFrames) - lengths.exit
+  if (exit && isPro(exit.kind) && frame > start) return { transition: exit, kind: exit.kind, now: clamp(CURVES[exit.curve]((frame - start) / lengths.exit), 0, 1), arriving: false }
+  return null
+}
+
 /** The layer as it is drawn at `frame`: its keyframes and, on top, its transitions. */
 export function layerOnCanvas<T extends Layer>(layer: T, frame: number, durationFrames: number): T {
   return withTransitions(resolveLayerAtFrame(layer, frame), frame, durationFrames)
@@ -172,6 +189,8 @@ export function coversCanvas(layer: Layer, stage: Pick<TransitionStage, 'width' 
 
 /** A transition with settings that suit an object, or a picture that fills the canvas. */
 export function createLayerTransition(kind: TransitionKind, side: TransitionSide, stage: Pick<TransitionStage, 'width' | 'height' | 'fps'>, covers = false): LayerTransition {
+  // It starts and ends slowly, so that the old picture leaves and the new one lands softly.
+  if (isPro(kind)) return { kind, frames: Math.max(2, Math.round(proTransition(kind).seconds * stage.fps)), curve: 'gentle', state: { ...REST, opacity: 1 }, overlap: 0 }
   const entering = side === 'enter'
   const slide = (x: number, y: number): HiddenState => {
     // Objects drift into place while they fade; whole pictures push in from the edge.
@@ -181,7 +200,7 @@ export function createLayerTransition(kind: TransitionKind, side: TransitionSide
   }
   const small = covers ? 0.8 : 0.6
   const large = covers ? 1.3 : 1.5
-  const states: Record<TransitionKind, HiddenState> = {
+  const states: Record<BasicTransition, HiddenState> = {
     fade: REST,
     crossfade: REST,
     slideLeft: slide(-1, 0),
@@ -281,6 +300,27 @@ export function neighbourOf(layers: readonly Layer[], layer: Layer, side: Transi
   return candidates.sort((a, b) => order(a) - order(b))[0] ?? null
 }
 
+/** The name people see. */
+export const transitionLabel = (kind: TransitionKind): string => (isPro(kind) ? proTransition(kind).label : LAYER_TRANSITIONS.find(({ id }) => id === kind)?.label ?? kind)
+
+/** Whether a pro transition can run between these two: photos or videos in the same place. */
+function meets(a: Layer, b: Layer, frame: number): boolean {
+  if (![a, b].every(({ type }) => type === 'image' || type === 'video')) return false
+  const [one, two] = [boxAt(a, frame), boxAt(b, frame)]
+  return one !== null && two !== null && one.left < two.right && two.left < one.right && one.top < two.bottom && two.top < one.bottom
+}
+
+/** Every place where one clip follows another, as the clip that begins there, in order. */
+export function cutsIn(layers: readonly Layer[], { width, height, fps }: Pick<TransitionStage, 'width' | 'height' | 'fps'>): Layer[] {
+  return layers
+    .filter((layer) => {
+      if (layer.locked || !layer.visible) return false
+      const before = neighbourOf(layers, layer, 'enter', fps)
+      return before !== null && ((coversCanvas(layer, { width, height }) && coversCanvas(before, { width, height })) || meets(before, layer, layer.inFrame))
+    })
+    .sort((a, b) => a.inFrame - b.inFrame)
+}
+
 /** Nothing shows through it. */
 const isSolid = (layer: Layer) => layer.type === 'video' || layer.type === 'image' ? !layer.original && !layer.key && !layer.blend && !(layer.crop?.radius) && layer.opacity === 1 : false
 
@@ -306,12 +346,12 @@ export function setLayerTransition(current: readonly Layer[], id: string, side: 
   if (!target || (!wanted && !target[side] && !joinOf(current, target, side))) return current as Layer[]
   const layers = withoutJoin(current, target, side)
   const layer = layers.find((candidate) => candidate.id === id)!
-  const plain = wanted && { ...sanitizeTransition(wanted), overlap: 0 }
+  const plain = wanted && { ...sanitizeTransition(wanted), overlap: 0, under: undefined }
   const alone = () => replace(layers, [{ ...layer, [side]: plain }])
   if (!plain) return alone()
 
   const other = neighbourOf(layers, layer, side, stage.fps)
-  const blends = plain.kind === 'crossfade' || (other !== null && coversCanvas(layer, stage) && coversCanvas(other, stage))
+  const blends = plain.kind === 'crossfade' || (other !== null && ((coversCanvas(layer, stage) && coversCanvas(other, stage)) || (isPro(plain.kind) && meets(layer, other, Math.max(layer.inFrame, other.inFrame)))))
   if (!other || !blends) return plain.kind === 'crossfade' ? (current as Layer[]) : alone()
 
   const [early, late] = side === 'enter' ? [other, layer] : [layer, other]
@@ -320,12 +360,23 @@ export function setLayerTransition(current: readonly Layer[], id: string, side: 
   const overlap = outFrame - (early.outFrame ?? outFrame)
   if (overlap <= 0) return alone()
   const transition = { ...plain, frames, overlap }
+  const drawn = isPro(plain.kind)
   const own: TransitionSide = late.zIndex > early.zIndex ? 'enter' : 'exit'
   const [upper, lower] = own === 'enter' ? [late, early] : [early, late]
   const upperBox = boxAt(upper, late.inFrame)
   const lowerBox = boxAt(lower, late.inFrame)
   // Fading one over the other keeps the brightness even. If the lower one would still show around it, both have to fade.
-  const both = plain.kind === 'crossfade' && !(isSolid(upper) && upperBox && lowerBox && contains(upperBox, lowerBox, 1))
+  const hides = Boolean(upperBox && lowerBox && contains(upperBox, lowerBox, 1))
+  const both = plain.kind === 'crossfade' && !(isSolid(upper) && hides)
+  if (drawn) {
+    // Both clips take part. The lower one is whole, so that nothing shines through where they meet.
+    const covering = [upper, lower].filter((clip) => coversCanvas(clip, stage)).length
+    const below = isSolid(lower) && (covering === 2 || (covering === 0 && hides)) ? { ...transition, under: true } : transition
+    return replace(layers, [
+      { ...early, outFrame, exit: own === 'exit' ? transition : below },
+      { ...late, enter: own === 'enter' ? transition : below },
+    ])
+  }
   const moving = own === side ? transition : mirrored(transition)
   return replace(layers, [
     { ...early, outFrame, exit: both || own === 'exit' ? moving : null },
@@ -344,7 +395,7 @@ export function closeBrokenJoins(before: readonly Layer[], after: Layer[]): Laye
   const changed = new Map<string, Layer>()
   const current = (id: string) => changed.get(id) ?? now.get(id)
   // A crossfade is nothing without its other clip.
-  const alone = (transition: LayerTransition | null) => (!transition || transition.overlap === 0 ? transition : transition.kind === 'crossfade' ? null : { ...transition, overlap: 0 })
+  const alone = (transition: LayerTransition | null) => (!transition || transition.overlap === 0 ? transition : transition.kind === 'crossfade' ? null : { ...transition, overlap: 0, under: undefined })
   for (const layer of before) {
     const join = joinOf(before, layer, 'enter')
     if (!join) continue
@@ -354,7 +405,9 @@ export function closeBrokenJoins(before: readonly Layer[], after: Layer[]): Laye
     if (!early || early.outFrame === null || joinOf(after, early, 'exit')) continue
     // Trimmed or cut by the user: that end is the one they want.
     const untouched = early.outFrame - early.inFrame === join.early.outFrame! - join.early.inFrame
-    changed.set(early.id, { ...early, exit: alone(early.exit), outFrame: untouched ? Math.max(early.inFrame + 1, early.outFrame - join.transition.overlap) : early.outFrame })
+    // A pro transition is on both clips; its half on this one came from the cut.
+    const half = early.exit !== null && early.exit.overlap > 0 && isPro(early.exit.kind)
+    changed.set(early.id, { ...early, exit: half ? null : alone(early.exit), outFrame: untouched ? Math.max(early.inFrame + 1, early.outFrame - join.transition.overlap) : early.outFrame })
   }
   return changed.size === 0 ? after : after.map((layer) => changed.get(layer.id) ?? layer)
 }
@@ -372,7 +425,8 @@ export function soundFades(layers: readonly Layer[], layer: Layer, durationFrame
   const fades = (side: TransitionSide) => {
     const join = joinOf(layers, layer, side)
     if (join) return join.transition.frames
-    return (layer[side]?.state.opacity ?? 1) < 1 ? lengths[side] : 0
+    const own = layer[side]
+    return own && (own.state.opacity < 1 || isPro(own.kind)) ? lengths[side] : 0
   }
   return { enter: fades('enter'), exit: fades('exit') }
 }
@@ -386,10 +440,12 @@ export function resizeTransitions(layer: Layer, sx: number, sy: number): Layer {
 const BAKED = ['x', 'y', 'scale', 'rotation', 'opacity'] as const
 
 /** The same movement as plain keyframes, one for each frame, for formats that only know keyframes. */
-export function bakeTransitions<T extends Layer>(layer: T, durationFrames: number): T {
+export function bakeTransitions<T extends Layer>(source: T, durationFrames: number): T {
+  const plain = (transition: LayerTransition | null) => (transition && isPro(transition.kind) ? { ...transition, kind: 'fade' as const, state: REST } : transition)
+  const layer = { ...source, enter: plain(source.enter), exit: plain(source.exit) }
   const { x, y } = layer.animation.tracks
   const curved = [...(x ?? []), ...(y ?? [])].some((key) => key.bendIn !== undefined || key.bendOut !== undefined)
-  if (!layer.enter && !layer.exit && !curved && !layer.followPath) return layer
+  if (!layer.enter && !layer.exit && !curved && !layer.followPath) return source
   const lengths = transitionLengths(layer, durationFrames)
   const end = layerEnd(layer, durationFrames)
   const all: number[] = []

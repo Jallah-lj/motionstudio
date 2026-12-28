@@ -1,7 +1,7 @@
 import Konva from 'konva'
 import { SceneCanvas } from 'konva/lib/Canvas'
 import { isOnScreen } from '../engine/animation'
-import { layerEnd, layerOnCanvas } from '../engine/layer-transitions'
+import { coversCanvas, layerEnd, layerOnCanvas, proCutAt } from '../engine/layer-transitions'
 import { maskPath } from '../engine/masks'
 import type { Layer, LayerFire, LayerMask, PictureAdjust } from '../engine/types'
 import { flames, tilted, turned } from './fire-and-depth'
@@ -9,6 +9,9 @@ import type { Turn } from './fire-and-depth'
 import { baseAttrs, geometryAttrs } from './layer-shapes'
 import { gradePicture } from './picture-grade'
 import { drawRepeatedly } from './picture-paint'
+import { cutOf, drawCut } from './transition-card'
+import type { Area, Cut } from './transition-card'
+import { changesNothingBelow } from './transition-shaders'
 
 /**
  * Masks, motion blur, fire, depth and adjustment layers. They need more than setting
@@ -27,6 +30,8 @@ export interface LayerEffects {
   seconds: number
   /** Degrees, and the point it turns around, from the layer's middle in canvas pixels. */
   tilt: { x: number; y: number; around: { x: number; y: number } } | null
+  /** The pro transition it is in, and the canvas that runs over. */
+  cut: (Cut & { width: number; height: number }) | null
 }
 
 /** Flames move alike in every project, whatever its frame rate. */
@@ -40,13 +45,15 @@ const LEAST_TRAVEL = 2
 const MOST_MOMENTS = 32
 
 /** What a layer needs at a frame; null for the ordinary case. `most` keeps the live preview quick. */
-export function effectsAt(source: Layer, resolved: Layer, frame: number, durationFrames: number, most = MOST_MOMENTS): LayerEffects | null {
+export function effectsAt(source: Layer, resolved: Layer, frame: number, durationFrames: number, stage: { width: number; height: number }, most = MOST_MOMENTS): LayerEffects | null {
   if (!resolved.visible) return null
-  if (resolved.type === 'rectangle' && resolved.adjustment) return { adjustment: true, mask: resolved.mask ?? null, adjust: resolved.adjust, moments: [], fire: null, seconds: 0, tilt: null }
+  if (resolved.type === 'rectangle' && resolved.adjustment) return { adjustment: true, mask: resolved.mask ?? null, adjust: resolved.adjust, moments: [], fire: null, seconds: 0, tilt: null, cut: null }
   const moments = source.motionBlur ? momentsAt(source, frame, durationFrames, source.motionBlur / OPEN_AT, most) : []
   const tilt = resolved.tiltX || resolved.tiltY ? { x: resolved.tiltX ?? 0, y: resolved.tiltY ?? 0, around: resolved.tiltAround ?? { x: 0, y: 0 } } : null
   const fire = resolved.fire ?? null
-  return resolved.mask || moments.length > 0 || fire || tilt ? { adjustment: false, mask: resolved.mask ?? null, adjust: null, moments, fire, seconds: frame / FRAMES_PER_SECOND, tilt } : null
+  const pro = proCutAt(source, frame, durationFrames)
+  const cut = pro && !(pro.transition.under && changesNothingBelow(pro.kind)) ? { ...cutOf(pro.transition, pro.kind, pro.now, pro.arriving, coversCanvas(resolved, stage, frame)), ...stage } : null
+  return resolved.mask || moments.length > 0 || fire || tilt || cut ? { adjustment: false, mask: resolved.mask ?? null, adjust: null, moments, fire, seconds: frame / FRAMES_PER_SECOND, tilt, cut } : null
 }
 
 /** Places of the corners of a layer's box, enough to see how far anything in it moves. */
@@ -73,12 +80,6 @@ export function momentsAt(layer: Layer, frame: number, durationFrames: number, o
   return Array.from({ length: count }, (_, index) => at(first + ((last - first) * (index + 0.5)) / count))
 }
 
-interface Area {
-  x: number
-  y: number
-  width: number
-  height: number
-}
 type Paint = CanvasRenderingContext2D
 
 const attached = new WeakMap<Konva.Shape, LayerEffects>()
@@ -191,12 +192,42 @@ function drawWith(node: Konva.Shape, effects: LayerEffects, target: SceneCanvas)
     }
     const mode = (attrs.globalCompositeOperation as GlobalCompositeOperation) ?? 'source-over'
     if (effects.fire) area = burn(picture, area, effects.fire, effects.seconds, Math.hypot(base.a, base.b) * ghost.getAbsoluteScale().y / (ghost.scaleY() || 1))
+    if (effects.cut) area = passed(ghost, effects.cut, picture, area, base)
+    if (!area) return
     if (!effects.tilt || !drawTilted(node, effects.tilt, picture, area, paint, base, mode)) copy(paint, bitmapOf(picture), area, node.getAbsoluteOpacity(), mode)
   } finally {
     ghost.parent = null
     ghost.destroy()
     Konva.autoDrawEnabled = before
   }
+}
+
+/** Turns the picture into what a transition shows of it. Returns the part of the canvas that takes up. */
+function passed(node: Konva.Shape, cut: NonNullable<LayerEffects['cut']>, picture: SceneCanvas, area: Area, base: DOMMatrix): Area | null {
+  let frame = boundsOf(node, base)
+  if (cut.whole && node.parent) {
+    const [a, , , d, e, f] = node.parent.getAbsoluteTransform().getMatrix()
+    frame = { x: base.a * e + base.e, y: base.d * f + base.f, width: base.a * a * cut.width, height: base.d * d * cut.height }
+  }
+  const to = cut.whole ? areaOf([{ x: frame.x + 2, y: frame.y + 2, width: frame.width - 4, height: frame.height - 4 }], picture) : area
+  if (!to) return null
+  const part = document.createElement('canvas')
+  part.width = area.width
+  part.height = area.height
+  part.getContext('2d')?.drawImage(bitmapOf(picture), area.x, area.y, area.width, area.height, 0, 0, area.width, area.height)
+  const result = drawCut(part, area, frame, to, cut)
+  const paint = paintOf(picture)
+  if (!result) {
+    // Without a graphics card it is a plain dissolve.
+    if (!cut.under) wash(paint, area, cut.arriving ? 1 - cut.now : cut.now)
+    return area
+  }
+  paint.save()
+  paint.setTransform(1, 0, 0, 1, 0, 0)
+  paint.globalCompositeOperation = 'copy'
+  paint.drawImage(result, to.x, to.y)
+  paint.restore()
+  return to
 }
 
 /** Longest side at which flames are worked out. They are soft, so they can be enlarged. */

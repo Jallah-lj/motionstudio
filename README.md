@@ -30,7 +30,8 @@ video export.
 - **Speed** (Milestone 7): play a video at 0.25× to 4×, with its sound. The clip gets longer or shorter so the same part is shown.
 - **Light and colour**: 15 cinema looks shown on the user's own picture, one-tap **Fix the light**, and sliders for skin smoothing, brightness, contrast, highlights, shadows, saturation, warmth, tint, cinema tone, glow, fade, film grain, vignette and blur. They work on photos and videos, with one button to use the same on all of them, and look the same in Safari on iPhones, which has no canvas filters: the work is done on the graphics card (`render/picture-grade.ts`). Skin smoothing goes by colour, so it finds skin from very light to very dark but can also soften things of the same colour, such as sand or wood.
 - **Crop** (Milestone 7): by side or to a shape, with rounded corners.
-- **Transitions in and out**: every layer can arrive and leave with a fade, slide, zoom, scale or turn, under Properties > Motion. Select something and press **Transitions** (in the timeline, or in the bar at the bottom on a phone) to go straight there. Duration, movement curve and the hidden state (distance, size, turn, opacity) can be changed, and choosing one plays it on the canvas. Between two clips that follow each other they blend without a gap, also as a crossfade. They are settings on the layer (`src/engine/layer-transitions.ts`), never keyframes, so removing one gives back what was there.
+- **77 pro transitions, in one place**: Library > Transitions, which every **Transitions** button opens. Whip pans, light leaks, glitches, page turns, a cube, glass, fire and more, each previewed between two photos, with search, groups, length, direction and colour. Without a selection they go on the cut closest to the playhead, and one button puts the same one on every cut; anything selected can also arrive or leave with one. They are drawn on the graphics card by our own shaders (`src/render/transition-shaders.ts`), listed in `src/engine/pro-transitions.ts`. The basic ones (fade, crossfade, slide, zoom, scale, turn) and shapes that pass over the whole screen are groups of their own. All are settings on the layer (`src/engine/layer-transitions.ts`), never keyframes, so removing one gives back what was there. A Lottie file gets a fade instead of a pro one.
+- **One category per tool**: Media, Audio, Text, Elements, Effects, Transitions and Brand on the left (`src/components/layout/library-groups.ts`; the Library on phones has the same ones), drawing tools under them, and the properties on the right split into Text, Basic, Speed, Audio, Look, Cut out and Motion, showing only what fits the selected layer.
 - **Slow motion for the whole scene**: Speed next to the timeline plays everything, with its sound, at 0.5×, 0.25× or any speed down to 0.1×. Pictures between two frames are drawn, not repeated. The speed isn't part of the project; export starts at the same speed and can use another one.
 - **Smooth slow motion**: below normal speed, exported videos blend neighbouring pictures. The preview shows the plain pictures.
 - **Gradients** (Milestone 7): straight or round gradients with transparency for shapes and text.
@@ -88,7 +89,7 @@ video export.
 | Import photos or videos | `I` |
 | Add or remove a marker | `M` |
 | Zoom the timeline | `Ctrl` + scroll |
-| Library (music, sounds, text styles, transitions, stickers) | `L` |
+| Library (media, audio, text, elements, effects, transitions, brand) | `L` |
 | Split at the playhead | `S` |
 | Copy / Cut / Paste / Duplicate | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+D` |
 | Delete selected keyframes | `Delete` (when keyframes are selected) |

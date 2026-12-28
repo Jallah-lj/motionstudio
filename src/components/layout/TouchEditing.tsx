@@ -6,7 +6,6 @@ import { duplicateSelection } from '../../services/clipboard'
 import { rippleDeleteSelection } from '../../services/clip-editing'
 import { deleteSelection } from '../../services/delete-selection'
 import { editSelectedText } from '../../services/edit-text'
-import { showSection } from '../../services/show-section'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectLayers, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
@@ -47,7 +46,7 @@ export function SelectionBar() {
         </button>
       )}
       {selectedIds.length > 0 && (
-        <button type="button" onClick={() => showSection('transitions')} data-testid="selection-transitions">
+        <button type="button" onClick={() => useEditorStore.getState().openLibrary('transitions')} data-testid="selection-transitions">
           <Icons.Transition />
           Transitions
         </button>

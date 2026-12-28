@@ -1,12 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { canvasPoint, openEditor, readStored, setField, unfoldLayers } from './helpers'
+import { canvasPoint, openEditor, openLibrary, readStored, setField, unfoldLayers } from './helpers'
 
 test.beforeEach(({ page }) => unfoldLayers(page))
 
 test('adds a star from the Shapes tab, resizes it and keeps it after a reload', async ({ page }) => {
   await openEditor(page)
-  await page.getByTestId('tool-library-shapes').click()
+  await openLibrary(page, 'shapes')
   await page.getByTestId('shape-star').click()
   await expect(page.getByTestId('layer-item')).toContainText('Star')
   await setField(page, 'prop-width', '500')
@@ -50,7 +50,7 @@ test('a phone offers all shapes with their names', async ({ browser }) => {
 test('exports in the shape a place wants and leaves the project alone', async ({ page }) => {
   await openEditor(page)
   await setField(page, 'scene-duration', '5')
-  await page.getByTestId('tool-library-shapes').click()
+  await openLibrary(page, 'shapes')
   await page.getByTestId('shape-heart').click()
   await page.getByTestId('export-open').click()
   await expect(page.getByTestId('export-place-wide')).toHaveAttribute('aria-checked', 'true')

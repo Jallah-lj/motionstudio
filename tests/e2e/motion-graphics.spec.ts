@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { canvasPoint, createObject, exportedColours, goToFrame, numberValue, openEditor, setField } from './helpers'
+import { canvasPoint, createObject, exportedColours, goToFrame, numberValue, openEditor, openLibrary, setField, showPart } from './helpers'
 
 async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
   await page.mouse.move(from.x, from.y)
@@ -18,6 +18,7 @@ async function middle(page: Page, testId: string, index = 0) {
 test('sends an object along a path that can be bent and drawn', async ({ page }) => {
   await openEditor(page)
   await createObject(page, 'rectangle', 640, 360)
+  await showPart(page, 'motion')
   await page.getByTestId('path-arc').click()
   await expect(page.getByTestId('motion-path')).toBeAttached()
   const line = page.getByTestId('motion-path-line')
@@ -31,6 +32,7 @@ test('sends an object along a path that can be bent and drawn', async ({ page })
 
   // A new point keeps the way it goes.
   await goToFrame(page, 40)
+  await showPart(page, 'motion')
   const points = await page.getByTestId('path-point').count()
   if ((await page.getByTestId('path-point-add').count()) > 0) {
     await page.getByTestId('path-point-add').click()
@@ -52,6 +54,7 @@ test('sends an object along a path that can be bent and drawn', async ({ page })
 test('shapes movement in the graph editor', async ({ page }) => {
   await openEditor(page)
   await createObject(page, 'rectangle', 640, 360)
+  await showPart(page, 'motion')
   await page.getByTestId('path-wave').click()
   await goToFrame(page, 0)
   await page.getByTestId('graph-editor').click()
@@ -90,6 +93,7 @@ test('exports masks and adjustment layers as they look', async ({ page }) => {
   await setField(page, 'prop-width', '1280')
   await setField(page, 'prop-height', '720')
   await setField(page, 'prop-fill', '#e02020')
+  await showPart(page, 'look')
   if ((await page.getByTestId('mask-ellipse').count()) === 0) await page.getByTestId('section-mask').click()
   await page.getByTestId('mask-ellipse').click()
   await expect(page.getByTestId('mask-handles')).toBeAttached()
@@ -99,8 +103,7 @@ test('exports masks and adjustment layers as they look', async ({ page }) => {
   expect(corner[0] - corner[2]).toBeLessThan(40)
   await page.keyboard.press('Escape')
 
-  await page.keyboard.press('l')
-  await page.getByRole('tab', { name: 'Effects' }).click()
+  await openLibrary(page, 'decor')
   await page.getByTestId('add-adjustment').click()
   await expect(page.getByTestId('layer-count')).toHaveText('2')
   await setField(page, 'adjust-saturation', '-100')
@@ -146,6 +149,7 @@ test('follows something in a video', async ({ page }) => {
   await createObject(page, 'circle', target.x, target.y)
   await goToFrame(page, 3)
   const before = await numberValue(page, 'prop-x')
+  await showPart(page, 'motion')
   await page.getByTestId('follow-video').click()
   const from = await middle(page, 'track-target')
   await drag(page, from, await canvasPoint(page, target.x + 18 * scale, target.y))
@@ -163,6 +167,7 @@ test('turns a text into kinetic typography', async ({ page }) => {
   await openEditor(page)
   await createObject(page, 'text', 400, 300)
   await page.getByTestId('prop-text').fill('Make every word count! Then watch it move across the screen.')
+  await showPart(page, 'motion')
   await page.getByTestId('kinetic-punch').click()
   await expect.poll(async () => Number(await page.getByTestId('layer-count').textContent())).toBeGreaterThan(3)
   await page.keyboard.press('Control+z')

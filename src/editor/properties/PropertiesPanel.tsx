@@ -31,8 +31,9 @@ import { fillPhotoSlots, replacePhotos } from '../../services/replace-photos'
 import { BackgroundProperties } from './BackgroundProperties'
 import { BlendProperties } from './BlendProperties'
 import { SectionTabs } from './SectionTabs'
-import { TransitionProperties } from './TransitionProperties'
-import { CaptionList, AdjustmentProperties, CaptionStyleProperties, GradientProperties, PictureProperties } from './LookProperties'
+import { usePart } from './use-part'
+import { useSectionStore } from '../../stores/section-store'
+import { CaptionList, AdjustmentProperties, CaptionStyleProperties, CropProperties, GradientProperties, PictureProperties } from './LookProperties'
 import { SliderRow } from './rows'
 import { MaskProperties, PathProperties } from './MotionProperties'
 import { SpeedProperties } from './SpeedProperties'
@@ -57,7 +58,6 @@ export function PropertiesPanel() {
         <h2 className={styles.title}>Properties</h2>
         {selected.length === 1 && <span className={styles.badge}>{selected[0].type === 'rectangle' && selected[0].adjustment ? 'Adjustment' : layerTypeLabel(selected[0].type)}</span>}
       </header>
-      <SectionTabs layers={selected} />
       <div key={selected.length === 1 ? selected[0].id : selectedAudioId ?? 'project'} className={styles.body} data-sections>
         {selected.length === 0 && (audioClip ? <AudioProperties key={audioClip.id} clip={audioClip} /> : <ProjectSettings />)}
         {selected.length === 1 && <LayerProperties key={selected[0].id} layer={selected[0]} />}
@@ -96,22 +96,25 @@ function LayerProperties({ layer }: { layer: Layer }) {
   const adjustment = layer.type === 'rectangle' && layer.adjustment === true
   const asset = layer.type === 'image' ? assets.find((candidate) => candidate.id === layer.assetId) : undefined
 
+  const picture = layer.type === 'image' || layer.type === 'video' ? layer : null
+  const { part, parts } = usePart(layer, video?.hasSound === true)
+
   return (
     <>
-      {layer.type === 'text' && <TextProperties layer={layer} onUpdate={update} />}
-      {layer.type === 'text' && !layer.captions && <TextMotionProperties layer={layer} onUpdate={update} />}
-      {layer.type === 'text' && !layer.captions && <KineticProperties layer={layer} />}
-      {layer.type === 'text' && !layer.captions && <TextShapeProperties layer={layer} onUpdate={update} />}
-
+      <SectionTabs layer={layer} part={part} parts={parts} />
+      <div key={part}>
       {!layer.locked && (
         <div className={styles.quickActions}>
-          {(layer.type === 'image' || layer.type === 'video') && (
+          {part === 'basic' && picture && (
             <PhotoButton className={styles.actionButton} onFiles={(files) => replacePhotos([layer.id], files)} testId="replace-photo">
               {isPhotoSlot(layer) ? 'Add photo or video' : 'Replace'}
             </PhotoButton>
           )}
-          {(layer.type === 'image' || layer.type === 'video') && (
-            <button type="button" className={styles.actionButton} onClick={() => showSection('crop')}>Crop &amp; size</button>
+          {part === 'basic' && picture && (
+            <button type="button" className={styles.actionButton} onClick={() => {
+              useSectionStore.getState().setPart(layer.type, 'basic')
+              showSection('crop')
+            }} data-testid="open-crop">Crop &amp; size</button>
           )}
           {outsideCanvas(shown, project) && (
             <button type="button" className={styles.actionButton} data-testid="center-layer" onClick={() => {
@@ -121,7 +124,16 @@ function LayerProperties({ layer }: { layer: Layer }) {
           )}
         </div>
       )}
-      {adjustment && <AdjustmentProperties layer={layer} onUpdate={update} />}
+
+      {part === 'text' && (
+        <>
+        {layer.type === 'text' && <TextProperties layer={layer} onUpdate={update} />}
+        {layer.type === 'text' && !layer.captions && <TextShapeProperties layer={layer} onUpdate={update} />}
+        </>
+      )}
+
+      {part === 'basic' && (
+        <>
       <Section id="transform" title="Transform">
         <Row label="Position">
           <NumberField label="X" value={shown.x} min={-max} max={max} onCommit={(x) => update({ x })} testId="prop-x" keyframe={keyframe('x')} />
@@ -252,8 +264,34 @@ function LayerProperties({ layer }: { layer: Layer }) {
         {layer.type !== 'video' && layer.type !== 'image' && !adjustment && <GradientProperties layer={layer} onUpdate={update} />}
       </Section>
 
-      {layer.type === 'video' && <SpeedProperties layer={layer} onUpdate={update} />}
-      {layer.type === 'video' && video?.hasSound && (
+          {picture && <CropProperties layer={picture} onUpdate={update} />}
+      <div className={styles.group}>
+        <Row label="Layer">
+          <label className={styles.toggle}>
+            <input type="checkbox" checked={layer.visible} onChange={(event) => update({ visible: event.target.checked })} data-testid="prop-visible" />
+            Visible
+          </label>
+          <label className={styles.toggle}>
+            <input type="checkbox" checked={layer.locked} onChange={(event) => update({ locked: event.target.checked })} data-testid="prop-locked" />
+            Locked
+          </label>
+        </Row>
+        <Row label="Actions">
+          <button type="button" className={styles.actionButton} onClick={() => duplicateSelection()} data-testid="duplicate-layer">
+            <Icons.Duplicate /> Duplicate
+          </button>
+          <button type="button" className={styles.actionButton} onClick={() => removeLayers([layer.id])}>
+            <Icons.Trash /> Delete
+          </button>
+        </Row>
+        <LookButtons />
+      </div>
+        </>
+      )}
+
+      {part === 'speed' && layer.type === 'video' && <SpeedProperties layer={layer} onUpdate={update} />}
+
+      {part === 'audio' && layer.type === 'video' && (
         <Section id="sound" title="Sound">
           <Row label="Volume">
             <input
@@ -283,39 +321,33 @@ function LayerProperties({ layer }: { layer: Layer }) {
         </Section>
       )}
 
-      {(layer.type === 'video' || layer.type === 'image') && <PictureProperties layer={layer} onUpdate={update} />}
-      {(layer.type === 'video' || layer.type === 'image') && <BlendProperties layer={layer} onUpdate={update} />}
-      {!adjustment && <EffectProperties layer={layer} onUpdate={update} />}
-      {!adjustment && <FireProperties layer={layer} onUpdate={update} />}
-      <MaskProperties layer={layer} onUpdate={update} />
-      {(layer.type === 'video' || layer.type === 'image') && <BackgroundProperties key={layer.assetId} layer={layer} onUpdate={update} />}
+      {part === 'look' && (
+        <>
+          {adjustment && <AdjustmentProperties layer={layer} onUpdate={update} />}
+          {picture && <PictureProperties layer={picture} onUpdate={update} />}
+          {picture && <BlendProperties layer={picture} onUpdate={update} />}
+          {!adjustment && <EffectProperties layer={layer} onUpdate={update} />}
+          {!adjustment && <FireProperties layer={layer} onUpdate={update} />}
+          {!picture && <MaskProperties layer={layer} onUpdate={update} />}
+        </>
+      )}
 
-      <TransitionProperties key={layer.id} layers={[layer]} />
-      <PathProperties layer={layer} onUpdate={update} />
+      {part === 'cutout' && picture && (
+        <>
+          <BackgroundProperties key={picture.assetId} layer={picture} onUpdate={update} />
+          <MaskProperties layer={layer} onUpdate={update} />
+        </>
+      )}
 
-      <ProAnimations layers={[layer]} />
-      <PresetPicker layers={[layer]} />
-
-      <div className={styles.group}>
-        <Row label="Layer">
-          <label className={styles.toggle}>
-            <input type="checkbox" checked={layer.visible} onChange={(event) => update({ visible: event.target.checked })} data-testid="prop-visible" />
-            Visible
-          </label>
-          <label className={styles.toggle}>
-            <input type="checkbox" checked={layer.locked} onChange={(event) => update({ locked: event.target.checked })} data-testid="prop-locked" />
-            Locked
-          </label>
-        </Row>
-        <Row label="Actions">
-          <button type="button" className={styles.actionButton} onClick={() => duplicateSelection()} data-testid="duplicate-layer">
-            <Icons.Duplicate /> Duplicate
-          </button>
-          <button type="button" className={styles.actionButton} onClick={() => removeLayers([layer.id])}>
-            <Icons.Trash /> Delete
-          </button>
-        </Row>
-        <LookButtons />
+      {part === 'motion' && (
+        <>
+          <ProAnimations layers={[layer]} />
+          {layer.type === 'text' && !layer.captions && <TextMotionProperties layer={layer} onUpdate={update} />}
+          {layer.type === 'text' && !layer.captions && <KineticProperties layer={layer} />}
+          <PresetPicker layers={[layer]} />
+          <PathProperties layer={layer} onUpdate={update} />
+        </>
+      )}
       </div>
     </>
   )
@@ -593,7 +625,6 @@ function MultiSelection({ layers }: { layers: Layer[] }) {
       </Row>
       <LookButtons />
     </div>
-    <TransitionProperties layers={layers} />
     <ProAnimations layers={layers} />
     <PresetPicker layers={layers} />
     </>

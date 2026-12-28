@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { openEditor, readStored, recordClip } from './helpers'
+import { openEditor, openLibrary, readStored, recordClip, showPart } from './helpers'
 
 const sample = (name: string) => resolve(`src/assets/samples/${name}.webp`)
 
@@ -29,8 +29,7 @@ test('a video from the project media fills a photo spot', async ({ page }) => {
   await page.getByTestId('template-retro-tv').click()
   await expect(page.getByTestId('project-name')).toHaveValue('Retro TV')
   const before = await page.getByTestId('layer-count').innerText()
-  await page.getByTestId('tool-library').click()
-  await page.getByTestId('library-tab-media').click()
+  await openLibrary(page, 'media')
   await page.getByTestId('media-input').setInputFiles({ name: 'clip.mp4', mimeType: 'video/mp4', buffer: await recordClip(page) })
   await page.getByTestId('media-item').filter({ hasText: 'clip' }).getByText('Fill slot').click()
   await expect(page.getByTestId('fill-photos')).toHaveCount(0)
@@ -41,6 +40,7 @@ test('a pro animation is applied to a photo, can be undone, and plays', async ({
   await openEditor(page)
   await page.getByTestId('image-input').setInputFiles(sample('ocean'))
   await expect(page.getByTestId('layer-count')).toHaveText('1')
+  await showPart(page, 'motion')
   await page.getByTestId('animations-depth').click()
   await page.locator('[data-testid^="animation-"]:not([disabled])').first().click()
   // It is played at once, to show what was chosen.

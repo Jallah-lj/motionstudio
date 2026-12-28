@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openEditor, setField } from './helpers'
+import { openEditor, setField, showPart } from './helpers'
 
 /** A white disc on green, 480 × 320. */
 const disc = async (page: Page) =>
@@ -87,6 +87,7 @@ async function drawAround(page: Page, x: number, y: number, radius: number) {
 test('a rough pencil line cuts a photo out exactly', async ({ page }) => {
   await openEditor(page)
   await page.getByTestId('image-input').setInputFiles({ name: 'disc.png', mimeType: 'image/png', buffer: await disc(page) })
+  await showPart(page, 'cutout')
   await page.getByTestId('open-brush').click()
   await expect(page.getByTestId('brush-save')).toBeDisabled()
   await drawAround(page, 240, 160, 93)
@@ -105,6 +106,7 @@ test('a pencil line follows a video and cuts it out', async ({ page }) => {
   test.setTimeout(60_000)
   await openEditor(page)
   await page.getByTestId('image-input').setInputFiles({ name: 'disc.webm', mimeType: 'video/webm', buffer: await movingDisc(page) })
+  await showPart(page, 'cutout')
   await page.getByTestId('open-brush').click()
   await expect(page.getByText('Opening the video')).toHaveCount(0)
   await expect(page.getByTestId('cut-follow')).toBeDisabled()
@@ -130,6 +132,7 @@ test('both pencil screens fit a small phone', async ({ page }) => {
   await openEditor(page)
   await page.getByTestId('image-input').setInputFiles({ name: 'disc.webm', mimeType: 'video/webm', buffer: await movingDisc(page) })
   await page.getByTestId('selection-adjust').click()
+  await showPart(page, 'cutout')
   await page.getByTestId('open-brush').click()
   await expect(page.getByText('Opening the video')).toHaveCount(0)
   await drawAround(page, 140, 160, 63)
@@ -157,6 +160,7 @@ test('a picture fades into and takes on the colours of what is behind', async ({
   // Colours may come out a step off after scaling.
   const green = async (x: number) => Math.max(...(await pixel(x, 100)).map((value, i) => Math.abs(value - [28, 122, 52][i])))
   await expect.poll(() => green(1250)).toBeLessThan(4)
+  await showPart(page, 'look')
   await page.getByTestId('fade-right').click()
   // White canvas shows through on the right only.
   await expect.poll(async () => (await pixel(1250, 100))[0]).toBeGreaterThan(230)

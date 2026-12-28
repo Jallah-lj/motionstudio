@@ -160,6 +160,16 @@
   }
 }
 
+/* The same while choosing transitions: they play on the canvas as they are picked. */
+@media (max-width: 700px) and (min-height: 481px) {
+  .shell:not([data-motion]):has(> .library > [data-tab='transitions']) {
+    grid-template-rows: auto minmax(0, 1fr) calc(62dvh - env(safe-area-inset-bottom)) 0;
+  }
+  .shell:not([data-motion]):has(> .library > [data-tab='transitions']) > :is(.bottom, .left, .selection) {
+    display: none;
+  }
+}
+
 @media (max-height: 600px) and (min-width: 701px) {
   .shell {
     --timeline-default: 130px;

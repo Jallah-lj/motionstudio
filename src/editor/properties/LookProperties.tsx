@@ -72,18 +72,11 @@ export function AdjustmentProperties({ layer, onUpdate }: { layer: Layer; onUpda
   )
 }
 
-/** Light, colours and cropping of a photo or video. */
+/** Light and colours of a photo or video. */
 export function PictureProperties({ layer, onUpdate }: { layer: ImageLayer | VideoLayer; onUpdate: Update }) {
   const project = useProjectStore((state) => state.project)
   const adjust = layer.adjust ?? NEUTRAL_ADJUST
-  const crop = layer.crop ?? NO_CROP
   const setAdjust = (patch: Partial<PictureAdjust>) => onUpdate({ adjust: { ...adjust, ...patch } }, `adjust-${layer.id}`)
-  const [keepFilled, setKeepFilled] = useState(true)
-  const fillable = canKeepCovering(layer, project)
-  const setCrop = (patch: Partial<PictureCrop>) => {
-    const next = { ...crop, ...patch }
-    onUpdate(keepFilled && fillable && next.radius === 0 ? cropToCover(layer, next, project) : { crop: next }, `crop-${layer.id}`)
-  }
   const applyToAll = () => {
     const { updateLayers } = useProjectStore.getState()
     const pictures = selectLayers(useProjectStore.getState()).filter((other) => (other.type === 'image' || other.type === 'video') && !other.locked)
@@ -114,44 +107,58 @@ export function PictureProperties({ layer, onUpdate }: { layer: ImageLayer | Vid
         </button>
       </Section>
       <GradeSections layerId={layer.id} adjust={layer.adjust} sample={sample} onUpdate={onUpdate} />
-      <Section id="crop" title="Crop" defaultOpen={layer.crop !== null}>
-        {!layer.locked && (
-          <div className={styles.chips} role="group" aria-label="Size to canvas">
-            {(['Fit', 'Fill'] as const).map((mode) => (
-              <button type="button" key={mode} data-testid={'canvas-' + mode.toLowerCase()} onClick={() => {
-                const source = (layer.type === 'image' ? project.assets : project.videoAssets).find(({ id }) => id === layer.assetId)
-                if (!source) return
-                // A crop made by hand stays; what it leaves is enlarged.
-                if (mode === 'Fill' && layer.crop) return onUpdate(fillCanvas(layer, project))
-                const ratio = (mode === 'Fit' ? Math.min : Math.max)(project.width / source.width, project.height / source.height)
-                const width = source.width * ratio
-                const height = source.height * ratio
-                onUpdate({
-                  width, height, scale: 1, rotation: 0, x: (project.width - width) / 2, y: (project.height - height) / 2,
-                  crop: mode === 'Fit' ? null : cropToAspect(width, height, project.width / project.height),
-                })
-              }}>{mode} to canvas</button>
-            ))}
-          </div>
-        )}
-        {fillable && !layer.locked && (
-          <Row label="Keep filled">
-            <input type="checkbox" checked={keepFilled} onChange={(event) => setKeepFilled(event.target.checked)} data-testid="crop-keep-filled" />
-          </Row>
-        )}
-        <div className={styles.chips} role="group" aria-label="Crop shape">
-          {SHAPES.map(({ label, aspect, radius }) => (
-            <button key={label} type="button" onClick={() => onUpdate({ crop: aspect === null ? null : cropToAspect(layer.width, layer.height, aspect, radius) })} data-testid={`crop-${label}`}>
-              {label}
-            </button>
+    </>
+  )
+}
+
+/** Which part of a photo or video is shown, and how it fills the canvas. */
+export function CropProperties({ layer, onUpdate }: { layer: ImageLayer | VideoLayer; onUpdate: Update }) {
+  const project = useProjectStore((state) => state.project)
+  const crop = layer.crop ?? NO_CROP
+  const [keepFilled, setKeepFilled] = useState(true)
+  const fillable = canKeepCovering(layer, project)
+  const setCrop = (patch: Partial<PictureCrop>) => {
+    const next = { ...crop, ...patch }
+    onUpdate(keepFilled && fillable && next.radius === 0 ? cropToCover(layer, next, project) : { crop: next }, `crop-${layer.id}`)
+  }
+  return (
+    <Section id="crop" title="Crop and size">
+      {!layer.locked && (
+        <div className={styles.chips} role="group" aria-label="Size to canvas">
+          {(['Fit', 'Fill'] as const).map((mode) => (
+            <button type="button" key={mode} data-testid={'canvas-' + mode.toLowerCase()} onClick={() => {
+              const source = (layer.type === 'image' ? project.assets : project.videoAssets).find(({ id }) => id === layer.assetId)
+              if (!source) return
+              // A crop made by hand stays; what it leaves is enlarged.
+              if (mode === 'Fill' && layer.crop) return onUpdate(fillCanvas(layer, project))
+              const ratio = (mode === 'Fit' ? Math.min : Math.max)(project.width / source.width, project.height / source.height)
+              const width = source.width * ratio
+              const height = source.height * ratio
+              onUpdate({
+                width, height, scale: 1, rotation: 0, x: (project.width - width) / 2, y: (project.height - height) / 2,
+                crop: mode === 'Fit' ? null : cropToAspect(width, height, project.width / project.height),
+              })
+            }}>{mode} to canvas</button>
           ))}
         </div>
-        {(['left', 'right', 'top', 'bottom'] as const).map((side) => (
-          <SliderRow key={side} label={side[0].toUpperCase() + side.slice(1)} unit="%" value={Math.round(crop[side] * 100)} min={0} max={LIMITS.maxCrop * 100} onChange={(percent) => setCrop({ [side]: percent / 100 })} testId={`crop-${side}`} />
+      )}
+      {fillable && !layer.locked && (
+        <Row label="Keep filled">
+          <input type="checkbox" checked={keepFilled} onChange={(event) => setKeepFilled(event.target.checked)} data-testid="crop-keep-filled" />
+        </Row>
+      )}
+      <div className={styles.chips} role="group" aria-label="Crop shape">
+        {SHAPES.map(({ label, aspect, radius }) => (
+          <button key={label} type="button" onClick={() => onUpdate({ crop: aspect === null ? null : cropToAspect(layer.width, layer.height, aspect, radius) })} data-testid={`crop-${label}`}>
+            {label}
+          </button>
         ))}
-        <SliderRow label="Corners" unit="%" value={Math.round(crop.radius * 100)} min={0} max={100} onChange={(percent) => setCrop({ radius: percent / 100 })} testId="crop-radius" />
-      </Section>
-    </>
+      </div>
+      {(['left', 'right', 'top', 'bottom'] as const).map((side) => (
+        <SliderRow key={side} label={side[0].toUpperCase() + side.slice(1)} unit="%" value={Math.round(crop[side] * 100)} min={0} max={LIMITS.maxCrop * 100} onChange={(percent) => setCrop({ [side]: percent / 100 })} testId={`crop-${side}`} />
+      ))}
+      <SliderRow label="Corners" unit="%" value={Math.round(crop.radius * 100)} min={0} max={100} onChange={(percent) => setCrop({ radius: percent / 100 })} testId="crop-radius" />
+    </Section>
   )
 }
 

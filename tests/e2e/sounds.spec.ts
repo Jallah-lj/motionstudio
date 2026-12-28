@@ -3,11 +3,10 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { ALL_FORMATS, BufferSource, Input } from 'mediabunny'
 import { encodeWav } from '../../src/audio/audio-data'
-import { createObject, frameWidth, goToFrame, openEditor, readStored, setField } from './helpers'
+import { createObject, frameWidth, goToFrame, openEditor, openLibrary, readStored, setField, showPart } from './helpers'
 
 async function addSound(page: Page, id: string, tab: 'music' | 'effects'): Promise<void> {
-  await page.getByTestId('tool-library').click()
-  await page.getByTestId(`library-tab-${tab}`).click()
+  await openLibrary(page, tab)
   await page.getByTestId(`add-sound-${id}`).click()
   await page.getByTestId('library-close').click()
 }
@@ -90,7 +89,7 @@ test.describe('sounds', () => {
 
   test('imports a sound file and refuses other files', async ({ page }) => {
     await openEditor(page)
-    await page.getByTestId('tool-library').click()
+    await openLibrary(page, 'music')
     await page.getByTestId('sound-input').setInputFiles({ name: 'song.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('<script>alert(1)</script>') })
     await expect(page.getByText('Unsupported sound type')).toBeVisible()
     const tone = Float32Array.from({ length: 48_000 * 8 }, (_, i) => Math.sin(i / 20) * 0.5)
@@ -152,9 +151,12 @@ test.describe('CapCut-style tools', () => {
   test('typewriter, text styles, transitions and splitting', async ({ page }) => {
     await openEditor(page)
     await page.keyboard.press('l')
-    await page.getByTestId('library-tab-text').click()
+    await expect(page.getByTestId('library-panel')).toBeVisible()
+    await openLibrary(page, 'text')
     await page.getByTestId('text-style-neonPink').click()
+    await showPart(page, 'look')
     await expect(page.getByTestId('prop-shadow')).toBeChecked()
+    await showPart(page, 'motion')
     await page.getByTestId('preset-typewriter').click()
     await page.getByTestId('timeline-expand').click()
     await expect(page.locator('[data-testid=keyframe][data-property=reveal]')).toHaveCount(2)
@@ -166,7 +168,8 @@ test.describe('CapCut-style tools', () => {
     await dragBy(page, page.getByTestId('layer-trim-end').first(), -5 * (await frameWidth(page)))
     await expect(page.getByTestId('layer-bar').first()).toHaveAttribute('data-out', /^14\d$/)
 
-    await page.getByTestId('library-tab-transitions').click()
+    await openLibrary(page, 'transitions')
+    await page.getByTestId('transition-group-screen').click()
     await page.getByTestId('transition-curtain').click()
     await expect(page.getByTestId('timeline-row')).toHaveCount(4)
   })

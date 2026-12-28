@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import type { Project, TextLayer } from '../../src/engine/types'
-import { createObject, goToFrame, openEditor, readStored, recordClip, setField, unfoldLayers } from './helpers'
+import { createObject, goToFrame, openEditor, readStored, recordClip, setField, showPart, unfoldLayers } from './helpers'
 
 test.beforeEach(({ page }) => unfoldLayers(page))
 
@@ -199,6 +199,7 @@ test('lights up each caption word as it is spoken', async ({ page }) => {
   await expectColour(page, ...right, [255, 0, 0])
 
   await page.getByTestId('layer-item').first().click()
+  await showPart(page, 'text')
   await page.getByTestId('caption-motion-single').click()
   await expectColour(page, 640, 400, [255, 0, 0])
   await page.getByTestId('caption-motion-none').click()
@@ -209,6 +210,7 @@ test('removes a green screen', async ({ page }) => {
   await openEditor(page)
   await page.getByTestId('image-input').setInputFiles(await photo(page, 'green.png', '#18b048'))
   await expectColour(page, 450, 300, [0x18, 0xb0, 0x48])
+  await showPart(page, 'cutout')
   await page.getByTestId('key-toggle').click()
   await expect(page.getByTestId('key-color').first()).toBeVisible()
   await expectColour(page, 450, 300, [255, 255, 255])
@@ -221,6 +223,7 @@ test('removes the background of a photo and brings it back', async ({ page }) =>
   await fakeFinder(page)
   await openEditor(page)
   await page.getByTestId('image-input').setInputFiles(await photo(page, 'person.png', '#2040a0'))
+  await showPart(page, 'cutout')
   await page.getByTestId('remove-background').click()
   await expect(page.getByTestId('restore-background')).toBeVisible()
   await expectColour(page, 450, 300, [255, 255, 255])
@@ -230,6 +233,7 @@ test('removes the background of a photo and brings it back', async ({ page }) =>
   await expect(page.getByTestId('layer-count')).toHaveText('1')
   await expectColour(page, 450, 300, [255, 255, 255])
   await page.getByTestId('layer-item').first().click()
+  await showPart(page, 'cutout')
   await page.getByTestId('restore-background').click()
   await expectColour(page, 450, 300, [0x20, 0x40, 0xa0])
   expect((await stored(page)).assets).toHaveLength(1)
@@ -239,6 +243,7 @@ test('says so when the background model cannot be downloaded', async ({ page, co
   await context.route(/huggingface\.co|\.hf\.co/, (route) => route.abort())
   await openEditor(page)
   await page.getByTestId('image-input').setInputFiles(await photo(page, 'person.png', '#2040a0'))
+  await showPart(page, 'cutout')
   await page.getByTestId('remove-background').click()
   await expect(page.getByText(/The background was not removed/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByTestId('remove-background')).toBeEnabled()
@@ -250,6 +255,7 @@ test('removes the background of a clip, also in the exported video', async ({ pa
   await openEditor(page)
   await page.getByTestId('scene-background').first().waitFor()
   await page.getByTestId('image-input').setInputFiles({ name: 'clip.mp4', mimeType: 'video/mp4', buffer: await recordClip(page) })
+  await showPart(page, 'cutout')
   await page.getByTestId('remove-background').click()
   await expect(page.getByTestId('restore-background')).toBeVisible({ timeout: 30_000 })
   await expectColour(page, 60, 360, [255, 255, 255])

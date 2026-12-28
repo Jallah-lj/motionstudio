@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { createObject, openEditor, readStored, recordClip } from './helpers'
+import { createObject, openEditor, readStored, recordClip, showPart } from './helpers'
 
 const layer = async (page: Page) => JSON.parse((await readStored(page, 'projects'))!).scenes[0].layers[0]
 async function ask(page: Page, prompt: string) {
@@ -150,6 +150,7 @@ test('the beginner can pick an item inside the panel and try a free suggestion',
 test('a selected recording can be cut evenly, previewed, applied and undone without a second prompt', async ({ page }) => {
   await openEditor(page)
   await page.getByTestId('image-input').setInputFiles({ name: 'recording.mp4', mimeType: 'video/mp4', buffer: await recordClip(page) })
+  await showPart(page, 'basic')
   await expect(page.getByTestId('prop-video-info')).toContainText('320 × 180')
   const videos = async () => JSON.parse((await readStored(page, 'projects'))!).scenes[0].layers
   await expect.poll(async () => (await videos()).length).toBe(1)
@@ -195,6 +196,7 @@ test('a suggestion for a title cannot be applied to the scene after deselection'
 test('a beginner can cut, retitle and undo without selecting anything or being online', async ({ page }) => {
   await openEditor(page)
   await page.getByTestId('image-input').setInputFiles({ name: 'holiday.mp4', mimeType: 'video/mp4', buffer: await recordClip(page) })
+  await showPart(page, 'basic')
   await expect(page.getByTestId('prop-video-info')).toContainText('320 × 180')
   const scene = async () => JSON.parse((await readStored(page, 'projects'))!).scenes[0]
   await expect.poll(async () => (await scene()).layers.length).toBe(1)
@@ -228,6 +230,7 @@ test('follow-ups carry the conversation but never file or layer names', async ({
   })
   await openEditor(page)
   await page.getByTestId('image-input').setInputFiles({ name: 'private-name.mp4', mimeType: 'video/mp4', buffer: await recordClip(page) })
+  await showPart(page, 'basic')
   await expect(page.getByTestId('prop-video-info')).toContainText('320 × 180')
   await page.getByTestId('motion-toggle').click()
   const panel = page.getByTestId('motion-panel')
