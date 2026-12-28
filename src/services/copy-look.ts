@@ -13,7 +13,7 @@ import { followsMagnet } from './clip-editing'
 
 /** Copies how one thing looks, moves and sounds onto others, a part at a time. */
 
-export type LookPart = 'style' | 'colours' | 'crop' | 'mask' | 'text' | 'letters' | 'place' | 'transitions' | 'animation' | 'speed' | 'sound'
+export type LookPart = 'style' | 'colours' | 'effects' | 'crop' | 'mask' | 'text' | 'letters' | 'place' | 'transitions' | 'animation' | 'speed' | 'sound'
 
 type Source = { kind: 'layer'; layer: Layer; durationFrames: number } | { kind: 'audio'; clip: AudioClip }
 type Target = Layer | AudioClip
@@ -36,6 +36,7 @@ interface Part {
 export const LOOK_PARTS: readonly Part[] = [
   { id: 'style', label: 'Colour and outline', hint: 'Fill, gradient, outline, shadow, opacity and blending', fits: isLayer },
   { id: 'colours', label: 'Light and colour', hint: 'Every light, colour and filter setting', fits: isPicture },
+  { id: 'effects', label: 'Effects', hint: 'Pro effects with their settings', fits: isLayer },
   { id: 'crop', label: 'Crop', hint: 'What is cut off, and round corners', fits: isPicture, rare: true },
   { id: 'mask', label: 'Mask', hint: 'The shape it is seen through, and how that moves', fits: isLayer, rare: true },
   { id: 'text', label: 'Text style', hint: 'Font, size, spacing, curve and background', fits: isWords },
@@ -144,6 +145,7 @@ export function withLook(target: Layer, source: Layer, parts: ReadonlySet<LookPa
     }
     if (parts.has('letters') && !next.captions) next = { ...next, motion: source.motion }
   }
+  if (parts.has('effects')) next = { ...next, effects: source.effects }
   if (parts.has('place')) {
     const { x, y, width, height, rotation, scale, pivot } = source
     next = { ...next, x, y, width, rotation, scale, pivot, ...(next.type === 'text' ? {} : { height }) }

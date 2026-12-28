@@ -297,7 +297,7 @@
   .groups { padding-bottom: 4px; }
   .groups button { padding: 8px; }
   .groups svg { display: none; }
-  .panel { padding: 8px 12px; }
+  .panel { --panel-side: 12px; --panel-under: 8px; padding: 8px 12px; }
   .heading { margin: 10px 0 5px; }
   .lead { margin-bottom: 8px; }
   .import { padding: 7px; margin-bottom: 8px; }

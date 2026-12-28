@@ -1,0 +1,140 @@
+.whole,
+.remove,
+.stack button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  gap: 6px;
+  background: var(--color-hover);
+  border-radius: 15px;
+  color: var(--color-text);
+  font-size: 12.5px;
+}
+
+.whole:hover,
+.remove:hover,
+.stack button:hover {
+  background: var(--color-hover-strong);
+}
+
+.remove svg,
+.stack svg {
+  width: 13px;
+  height: 13px;
+}
+
+.stack {
+  display: flex;
+  overflow-x: auto;
+  gap: 5px;
+  scrollbar-width: none;
+}
+
+.stack button {
+  color: var(--color-text-muted);
+}
+
+.stack button[aria-pressed='true'] {
+  background: var(--color-accent-soft-solid);
+  color: var(--color-accent-text);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 72px;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+}
+
+.field input[type='range'] {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--color-accent);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (pointer: coarse) {
+  .whole,
+  .remove,
+  .stack button {
+    height: 44px;
+    border-radius: 22px;
+  }
+}
+
+/* On a low screen the kinds stay on one line and the numbers stand side by side, so that there is room left for the list. */
+@container (max-height: 620px) {
+  .groups {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .groups > button {
+    flex: none;
+  }
+  /* One line for the effects and what can be done with them, then the numbers. */
+  .settings {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding-block: 7px 8px;
+    gap: 6px 8px;
+  }
+  .foot {
+    grid-area: 1 / 2;
+    flex-wrap: nowrap;
+  }
+  .remove {
+    width: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+  .remove span {
+    display: none;
+  }
+  .fields {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 10px;
+  }
+  .field {
+    grid-template-columns: minmax(0, 1fr) 72px;
+    gap: 6px;
+  }
+  .field input[type='range'] {
+    display: none;
+  }
+}
+
+@container (max-height: 480px) {
+  .target small {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  @container (max-height: 620px) {
+    .remove {
+      width: 44px;
+    }
+    .field {
+      grid-template-columns: minmax(0, 1fr) 84px;
+    }
+  }
+}

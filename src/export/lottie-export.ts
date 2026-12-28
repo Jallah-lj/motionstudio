@@ -331,6 +331,7 @@ export function projectToLottie(project: Project, sceneIndex = 0, speed = 1): Lo
     }
   })
   if (scene.layers.some((layer) => layer.mask)) warnings.push('Masks are not included in Lottie files; the whole layer shows.')
+  if (scene.layers.some((layer) => layer.effects)) warnings.push('Pro effects are not included in Lottie files.')
   if (scene.layers.some((layer) => layer.fire)) warnings.push('Fire is not included in Lottie files.')
   if (scene.layers.some((layer) => layer.tiltX || layer.tiltY || layer.animation.tracks.tiltX || layer.animation.tracks.tiltY)) warnings.push('3D tilt is not included in Lottie files.')
   if (scene.layers.some((layer) => [layer.enter, layer.exit].some((transition) => transition && isPro(transition.kind)))) warnings.push('Pro transitions become a plain fade in Lottie files.')

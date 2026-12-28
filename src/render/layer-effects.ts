@@ -3,18 +3,21 @@ import { SceneCanvas } from 'konva/lib/Canvas'
 import { isOnScreen } from '../engine/animation'
 import { coversCanvas, layerEnd, layerOnCanvas, proCutAt } from '../engine/layer-transitions'
 import { maskPath } from '../engine/masks'
+import type { LayerEffect } from '../engine/pro-effects'
 import type { Layer, LayerFire, LayerMask, PictureAdjust } from '../engine/types'
+import { drawEffect } from './effect-card'
 import { flames, tilted, turned } from './fire-and-depth'
 import type { Turn } from './fire-and-depth'
 import { baseAttrs, geometryAttrs } from './layer-shapes'
 import { gradePicture } from './picture-grade'
 import { drawRepeatedly } from './picture-paint'
+import type { Area } from './shader-card'
 import { cutOf, drawCut } from './transition-card'
-import type { Area, Cut } from './transition-card'
+import type { Cut } from './transition-card'
 import { changesNothingBelow } from './transition-shaders'
 
 /**
- * Masks, motion blur, fire, depth and adjustment layers. They need more than setting
+ * Masks, motion blur, pro effects, fire, depth and adjustment layers. They need more than setting
  * attributes, so they take over the drawing of a layer's node. The editor
  * canvas and the export both call `setEffects`, so they cannot differ.
  */
@@ -25,8 +28,10 @@ export interface LayerEffects {
   adjust: PictureAdjust | null
   /** The layer at moments around the frame, all mixed into one picture. Empty means sharp. */
   moments: Layer[]
+  /** Pro effects, one after the other. `whole` when they are laid over the canvas instead of the object. */
+  styles: { list: readonly LayerEffect[]; whole: boolean; width: number; height: number } | null
   fire: LayerFire | null
-  /** Moves the flames. */
+  /** Moves the flames and the effects. */
   seconds: number
   /** Degrees, and the point it turns around, from the layer's middle in canvas pixels. */
   tilt: { x: number; y: number; around: { x: number; y: number } } | null
@@ -47,13 +52,16 @@ const MOST_MOMENTS = 32
 /** What a layer needs at a frame; null for the ordinary case. `most` keeps the live preview quick. */
 export function effectsAt(source: Layer, resolved: Layer, frame: number, durationFrames: number, stage: { width: number; height: number }, most = MOST_MOMENTS): LayerEffects | null {
   if (!resolved.visible) return null
-  if (resolved.type === 'rectangle' && resolved.adjustment) return { adjustment: true, mask: resolved.mask ?? null, adjust: resolved.adjust, moments: [], fire: null, seconds: 0, tilt: null, cut: null }
+  const seconds = frame / FRAMES_PER_SECOND
+  const list = resolved.effects?.length ? resolved.effects : null
+  if (resolved.type === 'rectangle' && resolved.adjustment) return { adjustment: true, mask: resolved.mask ?? null, adjust: resolved.adjust, moments: [], styles: list && { list, whole: true, ...stage }, fire: null, seconds, tilt: null, cut: null }
   const moments = source.motionBlur ? momentsAt(source, frame, durationFrames, source.motionBlur / OPEN_AT, most) : []
   const tilt = resolved.tiltX || resolved.tiltY ? { x: resolved.tiltX ?? 0, y: resolved.tiltY ?? 0, around: resolved.tiltAround ?? { x: 0, y: 0 } } : null
   const fire = resolved.fire ?? null
   const pro = proCutAt(source, frame, durationFrames)
   const cut = pro && !(pro.transition.under && changesNothingBelow(pro.kind)) ? { ...cutOf(pro.transition, pro.kind, pro.now, pro.arriving, coversCanvas(resolved, stage, frame)), ...stage } : null
-  return resolved.mask || moments.length > 0 || fire || tilt || cut ? { adjustment: false, mask: resolved.mask ?? null, adjust: null, moments, fire, seconds: frame / FRAMES_PER_SECOND, tilt, cut } : null
+  const styles = list && { list, whole: coversCanvas(resolved, stage, frame), ...stage }
+  return resolved.mask || moments.length > 0 || styles || fire || tilt || cut ? { adjustment: false, mask: resolved.mask ?? null, adjust: null, moments, styles, fire, seconds, tilt, cut } : null
 }
 
 /** Places of the corners of a layer's box, enough to see how far anything in it moves. */
@@ -159,9 +167,9 @@ function drawWith(node: Konva.Shape, effects: LayerEffects, target: SceneCanvas)
     let area: Area | null
     if (effects.adjustment) {
       area = areaOf([boundsOf(ghost, base)], target)
-      if (!area || !effects.adjust) return
+      if (!area || !(effects.adjust || effects.styles)) return
       picture = onto(scratch('adjust', target))
-      if (!drawAdjusted(ghost, effects.adjust, picture, target, area, base)) return
+      if (!drawAdjusted(ghost, effects, picture, target, area, base)) return
       if (effects.mask) cutOut(ghost, effects.mask, onto(scratch('mask', target)), picture, area, base)
     } else {
       // While it is dragged or resized its real place is not in the project yet, so it is shown sharp.
@@ -191,6 +199,7 @@ function drawWith(node: Konva.Shape, effects: LayerEffects, target: SceneCanvas)
       drawRepeatedly(() => mixed(Math.max(1, poses.length), 0, draw, seen, target))
     }
     const mode = (attrs.globalCompositeOperation as GlobalCompositeOperation) ?? 'source-over'
+    if (effects.styles && !effects.adjustment) area = styled(ghost, effects.styles, effects.seconds, picture, area, base)
     if (effects.fire) area = burn(picture, area, effects.fire, effects.seconds, Math.hypot(base.a, base.b) * ghost.getAbsoluteScale().y / (ghost.scaleY() || 1))
     if (effects.cut) area = passed(ghost, effects.cut, picture, area, base)
     if (!area) return
@@ -202,20 +211,70 @@ function drawWith(node: Konva.Shape, effects: LayerEffects, target: SceneCanvas)
   }
 }
 
-/** Turns the picture into what a transition shows of it. Returns the part of the canvas that takes up. */
-function passed(node: Konva.Shape, cut: NonNullable<LayerEffects['cut']>, picture: SceneCanvas, area: Area, base: DOMMatrix): Area | null {
-  let frame = boundsOf(node, base)
-  if (cut.whole && node.parent) {
-    const [a, , , d, e, f] = node.parent.getAbsoluteTransform().getMatrix()
-    frame = { x: base.a * e + base.e, y: base.d * f + base.f, width: base.a * a * cut.width, height: base.d * d * cut.height }
+/** What a transition or effect is laid over: the canvas, or the object by itself. */
+function frameOf(node: Konva.Shape, { whole, width, height }: { whole: boolean; width: number; height: number }, base: DOMMatrix): Area {
+  if (!whole || !node.parent) return boundsOf(node, base)
+  const [a, , , d, e, f] = node.parent.getAbsoluteTransform().getMatrix()
+  return { x: base.a * e + base.e, y: base.d * f + base.f, width: base.a * a * width, height: base.d * d * height }
+}
+
+/** How far effects may shine past the edge of an object, against its shorter side. */
+const SHINE = 0.3
+
+/** Puts the pro effects on the picture. Returns the part of the canvas it takes up now. */
+function styled(node: Konva.Shape, styles: NonNullable<LayerEffects['styles']>, seconds: number, picture: SceneCanvas, area: Area, base: DOMMatrix): Area {
+  const frame = frameOf(node, styles, base)
+  const past = styles.whole ? 0 : Math.min(frame.width, frame.height) * SHINE
+  const to = areaOf([{ x: area.x - past, y: area.y - past, width: area.width + past * 2, height: area.height + past * 2 }], picture) ?? area
+  const result = restyled(cutFrom(picture, area), area, frame, to, styles.list, seconds, styles.whole)
+  if (!result) return area
+  const paint = paintOf(picture)
+  paint.save()
+  paint.setTransform(1, 0, 0, 1, 0, 0)
+  paint.globalCompositeOperation = 'copy'
+  paint.imageSmoothingQuality = 'high'
+  paint.drawImage(result, to.x, to.y, to.width, to.height)
+  paint.restore()
+  return to
+}
+
+/** Largest side that is sent through the graphics card. */
+const MOST_SENT = 4096
+
+/** One effect after the other. Null when none could be drawn, as without a graphics card. */
+function restyled(picture: HTMLCanvasElement, from: Area, frame: Area, to: Area, effects: readonly LayerEffect[], seconds: number, whole: boolean): HTMLCanvasElement | null {
+  const scale = Math.min(1, MOST_SENT / Math.max(to.width, to.height))
+  const small = ({ x, y, width, height }: Area) => ({ x: x * scale, y: y * scale, width: width * scale, height: height * scale })
+  const goal = { ...small(to), width: Math.max(1, Math.round(to.width * scale)), height: Math.max(1, Math.round(to.height * scale)) }
+  let [now, seen] = [picture, small(from)]
+  let done: HTMLCanvasElement | null = null
+  for (const effect of effects) {
+    const result = drawEffect(now, seen, small(frame), goal, effect, seconds, whole)
+    if (!result) continue
+    // The card draws the next one, so this one moves to a canvas of its own.
+    done = document.createElement('canvas')
+    Object.assign(done, { width: goal.width, height: goal.height })
+    done.getContext('2d')?.drawImage(result, 0, 0)
+    ;[now, seen] = [done, goal]
   }
-  const to = cut.whole ? areaOf([{ x: frame.x + 2, y: frame.y + 2, width: frame.width - 4, height: frame.height - 4 }], picture) : area
-  if (!to) return null
+  return done
+}
+
+/** A part of the picture on a canvas of its own. */
+function cutFrom(picture: SceneCanvas, area: Area): HTMLCanvasElement {
   const part = document.createElement('canvas')
   part.width = area.width
   part.height = area.height
   part.getContext('2d')?.drawImage(bitmapOf(picture), area.x, area.y, area.width, area.height, 0, 0, area.width, area.height)
-  const result = drawCut(part, area, frame, to, cut)
+  return part
+}
+
+/** Turns the picture into what a transition shows of it. Returns the part of the canvas that takes up. */
+function passed(node: Konva.Shape, cut: NonNullable<LayerEffects['cut']>, picture: SceneCanvas, area: Area, base: DOMMatrix): Area | null {
+  const frame = frameOf(node, cut, base)
+  const to = cut.whole ? areaOf([{ x: frame.x + 2, y: frame.y + 2, width: frame.width - 4, height: frame.height - 4 }], picture) : area
+  if (!to) return null
+  const result = drawCut(cutFrom(picture, area), area, frame, to, cut)
   const paint = paintOf(picture)
   if (!result) {
     // Without a graphics card it is a plain dissolve.
@@ -279,11 +338,7 @@ function drawTilted(node: Konva.Shape, tilt: NonNullable<LayerEffects['tilt']>, 
   const box = { x: Math.min(...corners.map(({ x }) => x)), y: Math.min(...corners.map(({ y }) => y)) }
   const seen = areaOf([{ ...box, width: Math.max(...corners.map(({ x }) => x)) - box.x, height: Math.max(...corners.map(({ y }) => y)) - box.y }], picture)
   if (!seen) return true
-  const part = document.createElement('canvas')
-  part.width = area.width
-  part.height = area.height
-  part.getContext('2d')?.drawImage(bitmapOf(picture), area.x, area.y, area.width, area.height, 0, 0, area.width, area.height)
-  const result = tilted(part, area, seen, turn)
+  const result = tilted(cutFrom(picture, area), area, seen, turn)
   if (!result) return false
   paint.save()
   paint.setTransform(1, 0, 0, 1, 0, 0)
@@ -365,18 +420,27 @@ function cutOut(node: Konva.Shape, mask: LayerMask, canvas: SceneCanvas, picture
   copy(paintOf(picture), bitmapOf(canvas), area, 1, mask.invert ? 'destination-out' : 'destination-in')
 }
 
-/** Largest side that is sent through the graphics card for an adjustment. */
-const MOST_GRADED = 4096
-
-/** Everything drawn so far, with its light and colours changed, in the shape of the node. */
-function drawAdjusted(node: Konva.Shape, adjust: PictureAdjust, picture: SceneCanvas, below: SceneCanvas, area: Area, base: DOMMatrix): boolean {
-  const scale = Math.min(1, MOST_GRADED / Math.max(area.width, area.height))
+/** Everything drawn so far, with its light, colours and effects changed, in the shape of the node. */
+function drawAdjusted(node: Konva.Shape, { adjust, styles, seconds }: LayerEffects, picture: SceneCanvas, below: SceneCanvas, area: Area, base: DOMMatrix): boolean {
+  const scale = Math.min(1, MOST_SENT / Math.max(area.width, area.height))
   const [width, height] = [Math.max(1, Math.round(area.width * scale)), Math.max(1, Math.round(area.height * scale))]
   const part = document.createElement('canvas')
   part.width = width
   part.height = height
   part.getContext('2d')?.drawImage(bitmapOf(below), area.x, area.y, area.width, area.height, 0, 0, width, height)
-  const graded = gradePicture(part, adjust, width, height, Math.hypot(base.a, base.b) * node.getAbsoluteScale().x * scale)
+  let graded = adjust ? gradePicture(part, adjust, width, height, Math.hypot(base.a, base.b) * node.getAbsoluteScale().x * scale) : null
+  if (styles) {
+    if (graded) {
+      const paint = part.getContext('2d')
+      if (paint) {
+        paint.globalCompositeOperation = 'copy'
+        paint.drawImage(graded, 0, 0, width, height)
+      }
+    }
+    const here = { x: 0, y: 0, width, height }
+    const { x, y, width: wide, height: high } = boundsOf(node, base)
+    graded = restyled(part, here, { x: (x - area.x) * scale, y: (y - area.y) * scale, width: wide * scale, height: high * scale }, here, styles.list, seconds, true) ?? graded
+  }
   if (!graded) return false
   const paint = paintOf(picture)
   wash(paint, area)

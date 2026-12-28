@@ -1,3 +1,4 @@
+import { cleanEffects } from './pro-effects'
 import { clamp } from '../utils/math'
 import { dissolveSingletons } from './group-operations'
 import { captionBoxHeight, sanitizeAdjust, sanitizeBlend, sanitizeCaptions, sanitizeCaptionStyle, sanitizeCrop, sanitizeGradient, sanitizeKey, sanitizeSpeed } from './layer-looks'
@@ -106,6 +107,7 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
   if (patch.tiltX !== undefined) next.tiltX = clamp(finite(patch.tiltX, 0), -36_000, 36_000) || undefined
   if (patch.tiltY !== undefined) next.tiltY = clamp(finite(patch.tiltY, 0), -36_000, 36_000) || undefined
   if ('tiltAround' in patch) next.tiltAround = patch.tiltAround
+  if ('effects' in patch) next.effects = cleanEffects(patch.effects)
   if ('fire' in patch) next.fire = patch.fire && sanitizeFire(patch.fire)
   if (patch.zIndex !== undefined) next.zIndex = Math.max(0, Math.round(finite(patch.zIndex, layer.zIndex)))
 

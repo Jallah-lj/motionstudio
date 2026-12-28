@@ -1,16 +1,11 @@
 import type { LayerTransition } from '../engine/types'
 import { proTransition } from '../engine/pro-transitions'
 import type { Direction, ProTransitionId } from '../engine/pro-transitions'
+import { cardFor, programFor } from './shader-card'
+import type { Area } from './shader-card'
 import { TRANSITION_VERTEX, transitionShader } from './transition-shaders'
 
 /** Draws one side of a pro transition on the graphics card. Used by the editor, previews and every export alike. */
-
-export interface Area {
-  x: number
-  y: number
-  width: number
-  height: number
-}
 
 export interface Cut {
   kind: ProTransitionId
@@ -30,51 +25,6 @@ export const cutOf = (transition: LayerTransition, kind: ProTransitionId, now: n
   return { kind, now, arriving, under: transition.under ?? false, whole, direction: transition.direction ?? direction, color: transition.color ?? color }
 }
 
-interface Card {
-  canvas: HTMLCanvasElement
-  gl: WebGLRenderingContext
-  programs: Map<ProTransitionId, WebGLProgram | null>
-}
-
-/** The library's small previews play while the canvas does. One card for both would change its size several times a frame. */
-const SMALL = 256
-const cards = new Map<'small' | 'large', Card | null>()
-
-function open(size: 'small' | 'large'): Card | null {
-  const canvas = document.createElement('canvas')
-  const gl = canvas.getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false, depth: false })
-  if (!gl) return null
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
-  for (const [name, value] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, name, value)
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 1, 1, -1, 0, 1, -1, 1, 0, 1, 1, 1, 0, 1]), gl.STATIC_DRAW)
-  gl.enableVertexAttribArray(0)
-  gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0)
-  canvas.addEventListener('webglcontextlost', () => cards.delete(size), { once: true })
-  return { canvas, gl, programs: new Map() }
-}
-
-function programFor({ gl, programs }: Card, kind: ProTransitionId): WebGLProgram | null {
-  const known = programs.get(kind)
-  if (known !== undefined) return known
-  const program = gl.createProgram()
-  if (!program) return null
-  for (const [type, source] of [[gl.VERTEX_SHADER, TRANSITION_VERTEX], [gl.FRAGMENT_SHADER, transitionShader(kind)]] as const) {
-    const shader = gl.createShader(type)
-    if (!shader) return null
-    gl.shaderSource(shader, source)
-    gl.compileShader(shader)
-    if (import.meta.env.DEV && !gl.getShaderParameter(shader, gl.COMPILE_STATUS)) console.error(`Transition ${kind}: ${gl.getShaderInfoLog(shader)}`)
-    gl.attachShader(program, shader)
-  }
-  gl.bindAttribLocation(program, 0, 'corner')
-  gl.linkProgram(program)
-  const ready = gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null
-  programs.set(kind, ready)
-  return ready
-}
-
 const HEADING: Record<Direction, [number, number]> = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }
 
 /**
@@ -83,17 +33,10 @@ const HEADING: Record<Direction, [number, number]> = { left: [-1, 0], right: [1,
  * over: the whole canvas, or the object. Null where there is no graphics card.
  */
 export function drawCut(picture: HTMLCanvasElement | HTMLImageElement, from: Area, frame: Area, to: Area, cut: Cut): HTMLCanvasElement | null {
-  const size = to.width <= SMALL && to.height <= SMALL ? 'small' : 'large'
-  let card = cards.get(size)
-  if (card === undefined) cards.set(size, (card = open(size)))
-  if (!card) return null
+  const card = cardFor(to)
+  const program = card && programFor(card, cut.kind, TRANSITION_VERTEX, () => transitionShader(cut.kind))
+  if (!card || !program) return null
   const { canvas, gl } = card
-  const program = programFor(card, cut.kind)
-  if (!program) return null
-  if (canvas.width !== to.width || canvas.height !== to.height) Object.assign(canvas, { width: to.width, height: to.height })
-  gl.viewport(0, 0, to.width, to.height)
-  gl.clearColor(0, 0, 0, 0)
-  gl.clear(gl.COLOR_BUFFER_BIT)
   gl.useProgram(program)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture)
   const at = (name: string) => gl.getUniformLocation(program, name)

@@ -124,7 +124,7 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 10px 8px;
 }
 
@@ -186,12 +186,12 @@
 /* Stays in reach however far down the list is. */
 .settings {
   position: sticky;
-  bottom: -14px;
+  bottom: calc(-1 * var(--panel-under, 14px));
   z-index: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  margin: 4px -14px -14px;
-  padding: 10px 14px 12px;
+  margin: 4px calc(-1 * var(--panel-side, 14px)) calc(-1 * var(--panel-under, 14px));
+  padding: 10px var(--panel-side, 14px) 12px;
   gap: 8px;
   background: var(--color-panel-raised);
   border-radius: 14px 14px 0 0;
@@ -384,8 +384,40 @@
   }
 }
 
+/* On a low screen it takes three short rows, so that there is room left for the list. */
 @container (max-height: 480px) {
   .settings {
-    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-block: 7px 8px;
+    gap: 6px 8px;
+  }
+  .settingsHead,
+  .settings > .length:has(> input[type='range']) {
+    display: contents;
+  }
+  .settingsHead b {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .settings > .length > input[type='range'] {
+    display: none;
+  }
+  .settings > .length:has(> input[type='range']) > :last-child {
+    flex: 0 0 76px;
+    order: 1;
+  }
+  .play {
+    order: 2;
+  }
+  .settings > .length:not(:has(> input[type='range'])),
+  .foot {
+    flex: 1 0 100%;
+    order: 3;
   }
 }

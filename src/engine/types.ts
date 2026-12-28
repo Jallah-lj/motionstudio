@@ -1,3 +1,4 @@
+import type { LayerEffect } from './pro-effects'
 import type { ColourGrade } from './colour-grade'
 import type { BezierCurve } from '../utils/bezier'
 import { PRO_TRANSITION_IDS } from './pro-transitions'
@@ -299,6 +300,8 @@ export interface BaseLayer {
   tiltY?: number
   /** What it turns around in depth, in canvas pixels from its middle, so that several layers can turn as one object. */
   tiltAround?: { x: number; y: number }
+  /** Pro effects, drawn one after the other. On an adjustment layer they change everything below it. */
+  effects?: LayerEffect[]
   fire?: LayerFire
 }
 

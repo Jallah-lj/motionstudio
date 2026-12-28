@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { cubeLength, LARGEST_CUBE, MOST_CURVE_POINTS } from './colour-grade'
 import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, BLEND_MODES, CAPTION_MOTIONS, MASK_SHAPES, CURRENT_SCHEMA_VERSION, EASINGS, FADE_SIDES, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES, SHAPE_IDS, TEXT_BOX_FITS, TEXT_CASES, TEXT_MOTIONS, TEXT_ORDERS, TEXT_UNITS, TRANSITION_CURVES, TRANSITION_KINDS } from './types'
+import { MOST_EFFECT_SPEED, MOST_EFFECTS, PRO_EFFECT_IDS } from './pro-effects'
 import { DIRECTIONS } from './pro-transitions'
 import type { AudioAsset, AudioClip, ImageAsset, KeyframeTracks, Layer, Project, ProjectSummary, VideoAsset } from './types'
 
@@ -140,6 +141,10 @@ const baseLayerShape = {
   tiltX: z.number().min(-36_000).max(36_000).optional(),
   tiltY: z.number().min(-36_000).max(36_000).optional(),
   tiltAround: z.object({ x: coordinate, y: coordinate }).optional(),
+  effects: z
+    .array(z.object({ kind: z.enum(PRO_EFFECT_IDS), strength: z.number().min(1).max(100), size: z.number().min(1).max(100).optional(), speed: z.number().min(0).max(MOST_EFFECT_SPEED).optional(), color: colour.optional(), angle: z.number().min(0).max(360).optional() }))
+    .max(MOST_EFFECTS)
+    .optional(),
   fire: z.object({ height: z.number().min(1).max(LIMITS.maxFireHeight), heat: z.number().min(1).max(100), color: colour, only: z.boolean().optional(), down: z.boolean().optional() }).optional(),
 }
 

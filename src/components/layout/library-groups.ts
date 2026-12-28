@@ -7,7 +7,7 @@ export const LIBRARY_GROUPS = [
   { id: 'audio', name: 'Audio', title: 'Music, sound effects and voice recordings', icon: Icons.Music, tabs: [{ id: 'music', name: 'Music' }, { id: 'effects', name: 'Sound effects' }] },
   { id: 'text', name: 'Text', title: 'Text styles and automatic captions', icon: Icons.TextStyles, tabs: [{ id: 'text', name: 'Styles' }, { id: 'captions', name: 'Auto captions' }] },
   { id: 'elements', name: 'Elements', title: 'Shapes, arrows, bubbles and stickers', icon: Icons.Shapes, tabs: [{ id: 'shapes', name: 'Shapes' }, { id: 'stickers', name: 'Stickers' }] },
-  { id: 'effects', name: 'Effects', title: 'Snow, lights, fireworks and adjustment layers', icon: Icons.Sparkles, tabs: [{ id: 'decor', name: 'Effects' }] },
+  { id: 'effects', name: 'Effects', title: 'Film, glitch, light and glass looks, and overlays such as snow', icon: Icons.Sparkles, tabs: [{ id: 'pro-effects', name: 'Effects' }, { id: 'decor', name: 'Overlays' }] },
   { id: 'transitions', name: 'Transitions', title: 'How clips follow one another, and how anything arrives and leaves', icon: Icons.Transition, tabs: [{ id: 'transitions', name: 'Transitions' }] },
   { id: 'brand', name: 'Brand', title: 'Your logo, colours and fonts', icon: Icons.Brand, tabs: [{ id: 'brand', name: 'Brand' }] },
 ] as const satisfies readonly { id: string; name: string; title: string; icon: unknown; tabs: readonly { id: LibraryTab; name: string }[] }[]

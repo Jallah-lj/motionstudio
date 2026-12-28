@@ -23,6 +23,7 @@ import { MusicSearch } from './MusicSearch'
 import { AutoCaptions } from './AutoCaptions'
 import { BrandPanel } from './BrandPanel'
 import { ShapeGrid } from './ShapeGrid'
+import { EffectGallery } from './EffectGallery'
 import { TransitionGallery } from './TransitionGallery'
 import { VoiceRecorder } from './VoiceRecorder'
 import styles from './LibraryPanel.module.css'
@@ -141,6 +142,7 @@ function Library() {
           </div>
         )}
         {tab === 'shapes' && <ShapeGrid onAdded={handleAdded} />}
+        {tab === 'pro-effects' && <EffectGallery />}
         {tab === 'decor' && (
           <>
             <button type="button" className={styles.feature} onClick={() => addLayer(createAdjustmentLayer)} data-testid="add-adjustment">

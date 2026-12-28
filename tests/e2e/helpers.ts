@@ -154,7 +154,7 @@ export async function unfoldLayers(page: Page): Promise<void> {
 }
 
 /** Where each part of the library is: the category, and the tab in it where there is more than one. */
-const LIBRARY = { media: 'media', music: 'audio', effects: 'audio', text: 'text', captions: 'text', shapes: 'elements', stickers: 'elements', decor: 'effects', transitions: 'transitions', brand: 'brand' } as const
+const LIBRARY = { media: 'media', music: 'audio', effects: 'audio', text: 'text', captions: 'text', shapes: 'elements', stickers: 'elements', 'pro-effects': 'effects', decor: 'effects', transitions: 'transitions', brand: 'brand' } as const
 
 /** Opens a part of the library: from the toolbar on larger screens, inside the library on phones. */
 export async function openLibrary(page: Page, tab: keyof typeof LIBRARY): Promise<void> {
@@ -167,7 +167,7 @@ export async function openLibrary(page: Page, tab: keyof typeof LIBRARY): Promis
     if (!(await page.getByTestId('library-panel').isVisible())) await page.getByTestId('tool-library').click()
     await page.getByTestId(`library-group-${group}`).click()
   }
-  if (['audio', 'text', 'elements'].includes(group)) await page.getByTestId(`library-tab-${tab}`).click()
+  if (['audio', 'text', 'elements', 'effects'].includes(group)) await page.getByTestId(`library-tab-${tab}`).click()
 }
 
 /** Shows one part of a layer's properties. */

@@ -4,11 +4,11 @@ import type { Direction, ProTransitionId } from '../../engine/pro-transitions'
 import { drawCut } from '../../render/transition-card'
 import { useOnScreen } from '../../hooks/useOnScreen'
 import { playWhilePointedAt } from './play-while-pointed-at'
+import { PREVIEW_AREA, preparedPicture } from './preview-picture'
 import styles from './TransitionPreview.module.css'
 
-const WIDTH = 240
-const HEIGHT = 150
-const STAGE = { x: 0, y: 0, width: WIDTH, height: HEIGHT }
+const STAGE = PREVIEW_AREA
+const { width: WIDTH, height: HEIGHT } = STAGE
 /** Seconds each picture is seen on its own. */
 const HOLD = 0.45
 
@@ -16,31 +16,6 @@ const HOLD = 0.45
 const STILL: Partial<Record<ProTransitionId, number>> = {
   dipBlack: 0.3, dipWhite: 0.26, exposure: 0.34, shutter: 0.3, blink: 0.27, tvOff: 0.22, tvStatic: 0.27, clouds: 0.27, smoke: 0.19,
   flip: 0.3, shake: 0.44, flash: 0.45, whip: 0.24, stretch: 0.42, swing: 0.62, melt: 0.52, twistZoom: 0.26, punchIn: 0.3, noir: 0.62,
-}
-
-const pictures = new Map<string, Promise<HTMLCanvasElement>>()
-
-/** A picture cut to the size of the preview, once for all previews. */
-function prepared(url: string): Promise<HTMLCanvasElement> {
-  let picture = pictures.get(url)
-  if (!picture) {
-    picture = new Promise((resolve, reject) => {
-      const image = new Image()
-      image.onload = () => {
-        const canvas = document.createElement('canvas')
-        canvas.width = WIDTH
-        canvas.height = HEIGHT
-        const scale = Math.max(WIDTH / image.width, HEIGHT / image.height)
-        canvas.getContext('2d')?.drawImage(image, (WIDTH - image.width * scale) / 2, (HEIGHT - image.height * scale) / 2, image.width * scale, image.height * scale)
-        resolve(canvas)
-      }
-      image.onerror = reject
-      image.src = url
-    })
-    pictures.set(url, picture)
-    picture.catch(() => pictures.delete(url))
-  }
-  return picture
 }
 
 interface TransitionPreviewProps {
@@ -65,7 +40,7 @@ export function TransitionPreview({ kind, from, to, direction, color }: Transiti
     let stop = () => {}
     const entry = proTransition(kind)
     const look = { kind, whole: true, direction: direction ?? entry.direction, color: color ?? entry.color }
-    void Promise.all([prepared(from), prepared(to)]).then(([before, after]) => {
+    void Promise.all([preparedPicture(from), preparedPicture(to)]).then(([before, after]) => {
       if (gone) return
       const context = canvas.getContext('2d')
       const draw = (now: number) => {

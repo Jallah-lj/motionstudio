@@ -16,11 +16,8 @@ import type { ProTransitionId } from '../engine/pro-transitions'
 
 export const TRANSITION_VERTEX = 'attribute vec4 corner; varying vec2 at; void main() { at = vec2(corner.x, -corner.y) * 0.5 + 0.5; gl_Position = vec4(corner.xy, 0.0, 1.0); }'
 
-const TOOLS = `precision highp float;
-varying vec2 at;
-uniform sampler2D picture; uniform vec4 place; uniform vec4 view; uniform vec2 pixels;
-uniform float now; uniform float side; uniform float under; uniform float whole; uniform float ratio; uniform vec2 dir; uniform vec3 tint;
-const float PI = 3.14159265;
+/** Repeatable noise, shared with the effects. */
+export const NOISE = `const float PI = 3.14159265;
 float chance(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float hum(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -32,7 +29,13 @@ float cloud(vec2 p) {
   return clamp((sum / 0.96875 - 0.5) * 1.7 + 0.5, 0.0, 1.0);
 }
 float bright(vec4 c) { return dot(c.rgb, vec3(0.299, 0.587, 0.114)); }
-float inside(vec2 u) { vec2 e = step(0.0, u) * step(u, vec2(1.0)); return e.x * e.y; }
+`
+
+const TOOLS = `precision highp float;
+varying vec2 at;
+uniform sampler2D picture; uniform vec4 place; uniform vec4 view; uniform vec2 pixels;
+uniform float now; uniform float side; uniform float under; uniform float whole; uniform float ratio; uniform vec2 dir; uniform vec3 tint;
+${NOISE}float inside(vec2 u) { vec2 e = step(0.0, u) * step(u, vec2(1.0)); return e.x * e.y; }
 /* Beyond its edges a whole picture goes on in a mirror; an object just ends. */
 vec4 pic(vec2 u) {
   if (whole > 0.5) u = abs(mod(u + 1.0, 2.0) - 1.0);
