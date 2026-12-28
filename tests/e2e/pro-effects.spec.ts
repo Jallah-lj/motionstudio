@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { exportedColours, openEditor, openLibrary, readStored, recordClip, setField } from './helpers'
+import { exportedColours, openEditor, openLibrary, readStored, recordClip, setField, unfoldLayers } from './helpers'
 
 type Saved = { name: string; type: string; effects?: { kind: string; strength: number }[] }
 const layers = async (page: Page) => (JSON.parse((await readStored(page, 'projects')) ?? '{"scenes":[{"layers":[]}]}') as { scenes: { layers: Saved[] }[] }).scenes[0].layers
@@ -58,6 +58,40 @@ test('an effect for the whole video covers everything, and goes away completely'
   await expect.poll(async () => (await layers(page)).map(({ name, effects }) => [name, effects?.[0].kind])).toEqual([['clip', undefined], ['Super 8', 'super8']])
   await page.getByTestId('effect-remove').click()
   await expect.poll(() => kinds(page)).toEqual([[]])
+})
+
+test('an effect for the whole video is named after the effect in use, unless it was renamed', async ({ page }) => {
+  await unfoldLayers(page)
+  await openEditor(page)
+  await openLibrary(page, 'pro-effects')
+  const names = async () => (await layers(page)).map(({ name }) => name)
+  await page.getByTestId('pro-effect-super8').click()
+  await expect.poll(names).toEqual(['Super 8'])
+  await page.getByTestId('pro-effect-vhs').click()
+  await expect.poll(() => kinds(page)).toEqual([['vhs']])
+  await expect.poll(names).toEqual(['VHS tape'])
+
+  // One undo takes back the effect and its name together.
+  await page.keyboard.press('Control+z')
+  await expect.poll(async () => [await names(), await kinds(page)]).toEqual([['Super 8'], [['super8']]])
+
+  // The second effect does not change the name; taking the first away does.
+  await page.getByTestId('effect-add').click()
+  await page.getByTestId('pro-effect-crt').click()
+  await expect.poll(() => kinds(page)).toEqual([['super8', 'crt']])
+  await expect.poll(names).toEqual(['Super 8'])
+  await page.getByTestId('effect-slot-0').click()
+  await page.getByTestId('effect-remove').click()
+  await expect.poll(() => kinds(page)).toEqual([['crt']])
+  await expect.poll(names).toEqual(['Tube TV'])
+
+  await page.getByTestId('layer-name').dblclick()
+  await page.getByTestId('layer-name-input').fill('My look')
+  await page.getByTestId('layer-name-input').press('Enter')
+  await expect.poll(names).toEqual(['My look'])
+  await page.getByTestId('pro-effect-vhs').click()
+  await expect.poll(() => kinds(page)).toEqual([['vhs']])
+  await expect.poll(names).toEqual(['My look'])
 })
 
 test('on a phone the picture stays in sight while effects are chosen', async ({ page }) => {

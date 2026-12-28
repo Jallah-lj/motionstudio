@@ -27,6 +27,13 @@ const SHOWN_ON: Partial<Record<ProEffectId, string>> = { heatHaze: villa, infrar
 const entriesIn = (group: Group) => (group === 'popular' ? POPULAR_EFFECTS.map(proEffect) : PRO_EFFECTS.filter((entry) => entry.group === group)) as readonly { id: ProEffectId; label: string }[]
 const covers = (layer: Layer): boolean => layer.type === 'rectangle' && layer.adjustment === true
 
+/** A layer that is only there for its effect is named after the first one, until the user gives it a name of their own. */
+function withEffects(layer: Layer, effects: LayerEffect[]): { effects: LayerEffect[]; name?: string } {
+  const [before] = layer.effects ?? []
+  const named = covers(layer) && before && effects[0] && layer.name === proEffect(before.kind).label
+  return named ? { effects, name: proEffect(effects[0].kind).label } : { effects }
+}
+
 /** Every pro effect, for what is selected or for the whole video. The only place they are chosen. */
 export function EffectGallery() {
   const [group, setGroupNow] = useState<Group>('popular')
@@ -50,8 +57,8 @@ export function EffectGallery() {
     if (!target) return
     const { updateLayer, updateLayers } = useProjectStore.getState()
     // One layer goes the way that joins the steps of a slider into a single undo.
-    if (open.length === 1) updateLayer(target.id, { effects: next }, key ? { coalesceKey: `effect-${key}-${target.id}` } : undefined)
-    else updateLayers(new Map(open.map(({ id }) => [id, { effects: next }])))
+    if (open.length === 1) updateLayer(target.id, withEffects(target, next), key ? { coalesceKey: `effect-${key}-${target.id}` } : undefined)
+    else updateLayers(new Map(open.map((layer) => [layer.id, withEffects(layer, next)])))
   }
   const change = (patch: Partial<LayerEffect>, key: string) => effect && save(list.map((other, at) => (at === index ? { ...other, ...patch } : other)), key)
 
