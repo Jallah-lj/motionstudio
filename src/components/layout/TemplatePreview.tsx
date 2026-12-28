@@ -20,7 +20,7 @@ export function TemplatePreview({ template, playing, images: given, size = PREVI
     let closed = false
     const draw = (images: ReadonlyMap<string, CanvasImageSource>) => {
       if (closed) return
-      renderer = new SceneRenderer(project, project.scenes[0], { container, scale: size / Math.max(project.width, project.height), images })
+      renderer = new SceneRenderer(project, project.scenes[0], { container, scale: size / Math.max(project.width, project.height), images, mostMoments: 4 })
       renderer.renderFrame(template.posterFrame)
       rendererRef.current = renderer
     }

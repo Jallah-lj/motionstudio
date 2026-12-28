@@ -54,6 +54,26 @@ function fadeEdges(context: CanvasRenderingContext2D, { side, amount, color }: P
 
 type Picture = CanvasImageSource & TexImageSource & { width: number; height: number }
 
+interface Held {
+  source: Picture
+  layer: ImageLayer | VideoLayer
+  density: number
+}
+/** The picture that lies ready on the spare canvas while one frame of motion blur is drawn; null outside of that. */
+let held: Held | 'none' | null = null
+
+/** For motion blur the same picture is drawn many times in other places. It only has to be prepared once. */
+export function drawRepeatedly(draw: () => void): void {
+  held = 'none'
+  try {
+    draw()
+  } finally {
+    held = null
+  }
+}
+
+const sameLook = (a: ImageLayer | VideoLayer, b: ImageLayer | VideoLayer) => a.adjust === b.adjust && a.crop === b.crop && a.key === b.key && a.blend === b.blend && a.width === b.width && a.height === b.height
+
 /** `width`/`height` are the picture's size on the output, in real pixels; `density` is how many of them one project pixel gets. */
 function prepare(source: Picture, layer: ImageLayer | VideoLayer, width: number, height: number, density: number): HTMLCanvasElement | null {
   const { adjust, crop, key } = layer
@@ -126,7 +146,9 @@ export function pictureAttrs(layer: ImageLayer | VideoLayer): Pick<Konva.ShapeCo
       if (!picture || (picture instanceof HTMLVideoElement && picture.readyState < 2)) return
       const matrix = context._context.getTransform()
       const density = Math.min(Math.hypot(matrix.a, matrix.b), MAX_SIDE / Math.max(layer.width, layer.height))
-      const prepared = prepare(picture, layer, Math.max(1, layer.width * density), Math.max(1, layer.height * density), density)
+      const ready = held !== null && held !== 'none' && held.source === picture && sameLook(held.layer, layer) && density <= held.density * 1.35
+      const prepared = ready ? spare : prepare(picture, layer, Math.max(1, layer.width * density), Math.max(1, layer.height * density), density)
+      if (held !== null && !ready) held = prepared ? { source: picture, layer, density } : 'none'
       const box = cropBox(layer.crop, layer.width, layer.height)
       if (prepared) context.drawImage(prepared, box.x, box.y, box.width, box.height)
     },

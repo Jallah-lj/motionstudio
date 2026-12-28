@@ -149,13 +149,16 @@ export function richTextScene(layer: TextLayer): Konva.ShapeConfig['sceneFunc'] 
 
     const paintBehind = (piece: Piece, color: string, share: number) => {
       const neighbour = shown.find((other) => other.letter === piece.letter + 1 && other.line === piece.line && other.word === piece.word)
+      // A stroke along a whole line goes on through the space after a word.
+      const next = !neighbour && motion?.kind === 'marker' && motion.by === 'line' ? shown.find((other) => other.line === piece.line && other.word === piece.word + 1) : undefined
+      const gap = next ? Math.max(0, next.x - next.width / 2 - (piece.x + piece.width / 2)) : 0
       const pad = piece.size * 0.08
       context.save()
       enter(context, place(piece, poseFor(piece), centerFor(piece)))
       context.globalAlpha = alpha * poseFor(piece).alpha
       context.fillStyle = color
       // Reaches a little into the next letter, so that no hairline shows between them.
-      context.fillRect(-piece.width / 2 - pad, -piece.size * 0.82, (piece.width + pad * 2 + (neighbour ? 0.5 : 0)) * share, piece.size * 1.06)
+      context.fillRect(-piece.width / 2 - pad, -piece.size * 0.82, (piece.width + pad * 2 + (neighbour ? 0.5 : 0) + gap) * share, piece.size * 1.06)
       context.restore()
     }
     if (motion?.kind === 'marker' && poses) {

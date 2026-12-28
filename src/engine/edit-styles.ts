@@ -1,20 +1,52 @@
+import type { OverlayId } from './edit-overlays'
+import type { StageId } from './edit-stages'
 import type { LOOKS } from './layer-looks'
 import type { Gradient, TextLayer } from './types'
 
 /** How a picture arrives. It lands on the beat, so the movement begins a little before it. */
-export type Cut = 'hard' | 'fade' | 'pushLeft' | 'pushRight' | 'pushUp' | 'pushDown' | 'zoom' | 'spin'
+export type Cut =
+  | 'hard' | 'fade' | 'pushLeft' | 'pushRight' | 'pushUp' | 'pushDown' | 'zoom' | 'spin'
+  // A camera swung from one picture to the next, blurred by its speed.
+  | 'whipLeft' | 'whipRight' | 'whipUp' | 'whipDown'
+  /** Flies through the picture into the next one. */
+  | 'warp'
+  /** Upright strips, and level ones. */
+  | 'slices' | 'bands'
+  /** A slanted edge with two bars of colour. */
+  | 'wipe'
+  // Opens from the middle in this shape.
+  | 'iris' | 'diamond' | 'heart'
+  /** The picture before parts in two. */
+  | 'doors'
+  /** Grows out of the middle, one copy after another. */
+  | 'echo'
+  | 'glitch'
+  // For cards: turning over, and springing up.
+  | 'flip' | 'pop'
 /** What a picture does while it is shown. */
-export type Move = 'in' | 'out' | 'left' | 'right' | 'punch' | 'shake'
+export type Move = 'in' | 'out' | 'left' | 'right' | 'punch' | 'shake' | 'ramp' | 'sway'
+
+export const STYLE_GROUPS = [
+  { id: 'cinema', name: 'Cinematic' },
+  { id: 'action', name: 'Action' },
+  { id: 'social', name: 'Social' },
+  { id: 'elegant', name: 'Elegant' },
+  { id: 'retro', name: 'Retro' },
+  { id: 'business', name: 'Business' },
+  { id: 'moments', name: 'Moments' },
+] as const
+export type StyleGroup = (typeof STYLE_GROUPS)[number]['id']
 
 export interface EditStyle {
   id: string
+  group: StyleGroup
   name: string
   hint: string
   look: (typeof LOOKS)[number]['id']
   /** Seconds a picture is usually shown. */
   pace: number
-  /** `full` fills the canvas, `framed` has gold frames, `prints` pile up on a table, `magazine` lays out two at a time. */
-  stage: 'full' | 'framed' | 'prints' | 'magazine'
+  /** `full` fills the canvas, `framed` has gold frames, `prints` pile up on a table, `magazine` lays out two at a time; the rest is in edit-stages.ts. */
+  stage: 'full' | 'framed' | 'prints' | 'magazine' | StageId
   /** Taken in turn. */
   cuts: readonly Cut[]
   /** Frames a picture needs to arrive. */
@@ -23,59 +55,331 @@ export interface EditStyle {
   /** A white flash on every so many cuts; 0 for none. */
   flashEvery: number
   /** What lies over the pictures. */
-  extras: readonly ('confetti' | 'bars' | 'leaks' | 'bokeh' | 'streaks')[]
-  title: 'rise' | 'stamp' | 'slide' | 'type'
+  extras: readonly ('confetti' | 'bars' | 'leaks' | 'bokeh' | 'streaks' | OverlayId)[]
+  title: 'rise' | 'stamp' | 'slide' | 'type' | 'letters' | 'words' | 'whip' | 'pop' | 'scatter' | 'flicker' | 'swing' | 'spin' | 'drop' | 'marker' | 'slab' | 'echo'
   /** What makes the title readable. */
-  titleBack: 'shade' | 'card'
+  titleBack: 'shade' | 'card' | 'none'
   font: string
   fontStyle: TextLayer['fontStyle']
   textColor: string
   textGradient?: Gradient
   accent: string
+  /** Where the title stands; low when absent. */
+  place?: 'middle'
+  align?: 'left'
+  capitals?: boolean
+  /** Nearly every word on a line of its own, very large. */
+  stacked?: boolean
+  /** Room between letters, in percent of their size. */
+  spacing?: number
+  /** A short line of colour above the title. */
+  rule?: boolean
+  /** Red and blue light come apart for a moment on each cut. */
+  colourSplit?: boolean
+  /** Behind cards: the colour in the middle and at the edge. Without it, a blurred copy of the picture where the stage has one. */
+  ground?: readonly [string, string]
+  /** Sheets of colour of the poster stage, taken in turn. */
+  blocks?: readonly string[]
+  /** Corners 0..1 and edge as a share of the canvas; tilt in degrees. */
+  card?: { radius?: number; edge?: number; edgeColor?: string; tilt?: number }
 }
+
+// The two fonts that come with the app first, then what computers and phones have.
+const SANS = 'Geist Variable, Inter, Segoe UI, sans-serif'
+const DIDONE = 'Bodoni Moda Variable, Didot, Bodoni MT, Georgia, serif'
+const TIGHT = 'Impact, Haettenschweiler, Arial Narrow, sans-serif-condensed, sans-serif'
+const HEAVY = 'Arial Black, Geist Variable, Arial, sans-serif'
+const BOOK = 'Garamond, EB Garamond, Georgia, serif'
+const SCRIPT = 'Snell Roundhand, Segoe Script, Brush Script MT, cursive'
+const MONO = 'Courier New, Courier, monospace'
 
 const GOLD_TEXT: Gradient = { type: 'linear', angle: 25, color: '#fdf0c4', startOpacity: 1, endOpacity: 1 }
 
 export const EDIT_STYLES = [
   {
-    id: 'celebration', name: 'Celebration', hint: 'Gold titles, confetti and flashes', look: 'gold', pace: 1.6, stage: 'full',
+    id: 'celebration', group: 'moments', name: 'Celebration', hint: 'Gold titles, confetti and flashes', look: 'gold', pace: 1.6, stage: 'full',
     cuts: ['zoom', 'pushLeft', 'zoom', 'pushUp', 'spin'], arrive: 9, moves: ['punch', 'in', 'punch', 'out'], flashEvery: 4, extras: ['confetti'],
     title: 'stamp', titleBack: 'shade', font: 'Georgia, Times New Roman, serif', fontStyle: 'bold', textColor: '#d9a93f', textGradient: GOLD_TEXT, accent: '#e8c25a',
   },
   {
-    id: 'luxury', name: 'Luxury', hint: 'Gold frames gliding on black', look: 'none', pace: 2.4, stage: 'framed',
+    id: 'luxury', group: 'elegant', name: 'Luxury', hint: 'Gold frames gliding on black', look: 'none', pace: 2.4, stage: 'framed',
     cuts: ['pushUp', 'pushLeft', 'pushDown', 'pushRight'], arrive: 16, moves: ['in', 'out'], flashEvery: 0, extras: [],
     title: 'rise', titleBack: 'shade', font: 'Didot, Bodoni MT, Georgia, serif', fontStyle: 'normal', textColor: '#d9a93f', textGradient: GOLD_TEXT, accent: '#d9b95b',
   },
   {
-    id: 'cinematic', name: 'Cinematic', hint: 'Film bars, light leaks, slow moves', look: 'cinematic', pace: 3, stage: 'full',
+    id: 'cinematic', group: 'cinema', name: 'Cinematic', hint: 'Film bars, light leaks, slow moves', look: 'cinematic', pace: 3, stage: 'full',
     cuts: ['fade'], arrive: 16, moves: ['in', 'left', 'out', 'right'], flashEvery: 0, extras: ['leaks', 'bars'],
     title: 'rise', titleBack: 'shade', font: 'Garamond, EB Garamond, Georgia, serif', fontStyle: 'normal', textColor: '#ffffff', accent: '#ff9a4a',
   },
   {
-    id: 'energetic', name: 'Energetic', hint: 'Spins, whips and colour streaks', look: 'vivid', pace: 0.8, stage: 'full',
+    id: 'energetic', group: 'action', name: 'Energetic', hint: 'Spins, whips and colour streaks', look: 'vivid', pace: 0.8, stage: 'full',
     cuts: ['pushLeft', 'zoom', 'spin', 'pushUp', 'hard', 'pushRight', 'zoom', 'pushDown'], arrive: 6, moves: ['shake', 'punch', 'punch', 'shake'], flashEvery: 6, extras: ['streaks'],
     title: 'stamp', titleBack: 'shade', font: 'Impact, Futura-CondensedExtraBold, Haettenschweiler, Arial Narrow, sans-serif', fontStyle: 'normal', textColor: '#ffe94a', accent: '#ff2e63',
   },
   {
-    id: 'memories', name: 'Memories', hint: 'Printed photos dropping on a table', look: 'faded', pace: 1.6, stage: 'prints',
+    id: 'memories', group: 'moments', name: 'Memories', hint: 'Printed photos dropping on a table', look: 'faded', pace: 1.6, stage: 'prints',
     cuts: ['zoom'], arrive: 9, moves: ['in'], flashEvery: 0, extras: [],
     title: 'type', titleBack: 'card', font: 'Segoe Print, Bradley Hand, Comic Sans MS, cursive', fontStyle: 'normal', textColor: '#3b2a1a', accent: '#fbf7ee',
   },
   {
-    id: 'magazine', name: 'Magazine', hint: 'Pages with two photos sliding in', look: 'none', pace: 2.4, stage: 'magazine',
+    id: 'magazine', group: 'elegant', name: 'Magazine', hint: 'Pages with two photos sliding in', look: 'none', pace: 2.4, stage: 'magazine',
     cuts: ['pushLeft', 'pushRight'], arrive: 14, moves: ['in', 'out'], flashEvery: 0, extras: [],
     title: 'slide', titleBack: 'card', font: 'Didot, Bodoni MT, Georgia, serif', fontStyle: 'bold', textColor: '#17120a', accent: '#f1ebdf',
   },
   {
-    id: 'dreamy', name: 'Dreamy', hint: 'Soft glow and floating lights', look: 'faded', pace: 2.8, stage: 'full',
+    id: 'dreamy', group: 'elegant', name: 'Dreamy', hint: 'Soft glow and floating lights', look: 'faded', pace: 2.8, stage: 'full',
     cuts: ['fade'], arrive: 22, moves: ['in', 'right', 'out', 'left'], flashEvery: 0, extras: ['bokeh'],
     title: 'rise', titleBack: 'shade', font: 'Snell Roundhand, Segoe Script, Brush Script MT, cursive', fontStyle: 'normal', textColor: '#fff6ea', accent: '#ffd9a8',
   },
   {
-    id: 'clean', name: 'Clean', hint: 'Smooth slides, for business', look: 'none', pace: 2.2, stage: 'full',
+    id: 'clean', group: 'business', name: 'Clean', hint: 'Smooth slides, for business', look: 'none', pace: 2.2, stage: 'full',
     cuts: ['pushLeft', 'pushUp'], arrive: 14, moves: ['in', 'out'], flashEvery: 0, extras: [],
     title: 'slide', titleBack: 'card', font: 'Inter, Segoe UI, Helvetica Neue, sans-serif', fontStyle: 'bold', textColor: '#17120a', accent: '#ffffff',
+  },
+  {
+    id: 'blockbuster', group: 'cinema', name: 'Blockbuster', hint: 'Trailer beats, blue light, big letters', look: 'teal', pace: 1.9, stage: 'full',
+    cuts: ['warp', 'hard', 'doors', 'warp'], arrive: 14, moves: ['ramp', 'in', 'ramp', 'out'], flashEvery: 5, extras: ['flare', 'bars', 'embers'],
+    title: 'letters', titleBack: 'shade', font: SANS, fontStyle: 'bold', textColor: '#ffffff', accent: '#4aa8ff', stacked: true, capitals: true, spacing: 10, place: 'middle',
+  },
+  {
+    id: 'noir', group: 'cinema', name: 'Noir', hint: 'Black and white with slow slanted light', look: 'noir', pace: 2.8, stage: 'full',
+    cuts: ['doors', 'fade', 'wipe'], arrive: 18, moves: ['in', 'left', 'out', 'right'], flashEvery: 0, extras: ['bars'],
+    title: 'letters', titleBack: 'shade', font: DIDONE, fontStyle: 'bold', textColor: '#ffffff', accent: '#d8d8d8', capitals: true, spacing: 8,
+  },
+  {
+    id: 'travel-film', group: 'cinema', name: 'Travel film', hint: 'Whip pans from place to place', look: 'teal', pace: 1.5, stage: 'full',
+    cuts: ['whipLeft', 'whipUp', 'whipRight', 'whipDown'], arrive: 13, moves: ['ramp', 'in', 'left', 'right'], flashEvery: 0, extras: ['counter'],
+    title: 'words', titleBack: 'shade', font: SANS, fontStyle: 'bold', textColor: '#ffffff', accent: '#ffb703', capitals: true, rule: true, align: 'left',
+  },
+  {
+    id: 'documentary', group: 'cinema', name: 'Documentary', hint: 'Quiet moves, numbers and a fine frame', look: 'film', pace: 3.2, stage: 'full',
+    cuts: ['fade', 'doors'], arrive: 18, moves: ['in', 'left', 'out', 'right'], flashEvery: 0, extras: ['line', 'counter'],
+    title: 'words', titleBack: 'shade', font: BOOK, fontStyle: 'normal', textColor: '#f7f1e3', accent: '#e0c48a', align: 'left', rule: true,
+  },
+  {
+    id: 'film-burn', group: 'cinema', name: 'Film burn', hint: 'Warm light burns through each cut', look: 'film', pace: 2.0, stage: 'full',
+    cuts: ['fade', 'hard'], arrive: 14, moves: ['sway', 'in', 'sway', 'out'], flashEvery: 0, extras: ['burn'],
+    title: 'rise', titleBack: 'shade', font: BOOK, fontStyle: 'bold', textColor: '#fff3d9', accent: '#ff8a3d',
+  },
+  {
+    id: 'dark-energy', group: 'cinema', name: 'Dark energy', hint: 'Moody rush with sparks in the air', look: 'moody', pace: 1.3, stage: 'full',
+    cuts: ['warp', 'slices', 'warp', 'bands'], arrive: 14, moves: ['ramp', 'punch', 'ramp', 'in'], flashEvery: 0, extras: ['embers', 'flare'],
+    title: 'flicker', titleBack: 'shade', font: TIGHT, fontStyle: 'normal', textColor: '#ffe2c2', accent: '#ff5a1f', stacked: true, capitals: true, spacing: 6, place: 'middle',
+  },
+  {
+    id: 'aurora', group: 'cinema', name: 'Night lights', hint: 'Neon city colours and drifting glow', look: 'night', pace: 2.2, stage: 'full',
+    cuts: ['iris', 'fade', 'warp'], arrive: 16, moves: ['in', 'left', 'out', 'right'], flashEvery: 0, extras: ['bokeh', 'flare'],
+    title: 'letters', titleBack: 'shade', font: SANS, fontStyle: 'bold', textColor: '#eaf6ff', accent: '#8f5bff', spacing: 4,
+  },
+  {
+    id: 'widescreen', group: 'cinema', name: 'Storyteller', hint: 'Cards of film floating in the dark', look: 'cinematic', pace: 2.6, stage: 'float',
+    cuts: ['fade', 'pushLeft', 'fade', 'pushRight'], arrive: 18, moves: ['in'], flashEvery: 0, extras: ['bars'],
+    title: 'words', titleBack: 'shade', font: BOOK, fontStyle: 'normal', textColor: '#ffffff', accent: '#c9a66b', ground: ['#23262c', '#060708'], card: { radius: 0.02, tilt: 0 },
+  },
+  {
+    id: 'velocity', group: 'action', name: 'Velocity', hint: 'Rush, slow, rush, right on the beat', look: 'vivid', pace: 1.1, stage: 'full',
+    cuts: ['warp', 'whipLeft', 'warp', 'whipRight'], arrive: 12, moves: ['ramp'], flashEvery: 4, extras: ['flare'],
+    title: 'whip', titleBack: 'shade', font: TIGHT, fontStyle: 'normal', textColor: '#ffffff', accent: '#00d4ff', colourSplit: true, stacked: true, capitals: true, place: 'middle',
+  },
+  {
+    id: 'glitch', group: 'action', name: 'Glitch', hint: 'Torn pictures and split colours', look: 'night', pace: 0.9, stage: 'full',
+    cuts: ['glitch', 'hard', 'glitch', 'bands'], arrive: 9, moves: ['punch', 'shake', 'in', 'punch'], flashEvery: 0, extras: ['recording'],
+    title: 'flicker', titleBack: 'shade', font: MONO, fontStyle: 'bold', textColor: '#ffffff', accent: '#00ffd5', colourSplit: true, stacked: true, capitals: true, place: 'middle',
+  },
+  {
+    id: 'match-day', group: 'action', name: 'Match day', hint: 'Slanted wipes in team colours', look: 'studio', pace: 1.1, stage: 'full',
+    cuts: ['wipe', 'slices', 'wipe', 'whipLeft'], arrive: 13, moves: ['punch', 'ramp', 'in', 'punch'], flashEvery: 0, extras: ['shapes'],
+    title: 'slab', titleBack: 'none', font: TIGHT, fontStyle: 'normal', textColor: '#ffffff', accent: '#e01b3c', capitals: true,
+  },
+  {
+    id: 'street', group: 'action', name: 'Street', hint: 'Colour washes, crosses and dots', look: 'studio', pace: 1.1, stage: 'full',
+    cuts: ['slices', 'whipUp', 'hard', 'wipe'], arrive: 12, moves: ['punch', 'in', 'ramp', 'left'], flashEvery: 0, extras: ['wash', 'shapes', 'dots'],
+    title: 'whip', titleBack: 'shade', font: TIGHT, fontStyle: 'normal', textColor: '#ffffff', accent: '#e6123d', stacked: true, capitals: true, place: 'middle',
+  },
+  {
+    id: 'workout', group: 'action', name: 'Workout', hint: 'Hard hits, shakes and running words', look: 'moody', pace: 0.8, stage: 'full',
+    cuts: ['whipLeft', 'hard', 'whipRight', 'bands'], arrive: 10, moves: ['shake', 'punch', 'shake', 'ramp'], flashEvery: 3, extras: ['ticker'],
+    title: 'stamp', titleBack: 'shade', font: HEAVY, fontStyle: 'bold', textColor: '#d8ff3e', accent: '#d8ff3e', stacked: true, capitals: true, place: 'middle',
+  },
+  {
+    id: 'gaming', group: 'action', name: 'Gaming', hint: 'Neon glitches and a targeting frame', look: 'night', pace: 0.9, stage: 'full',
+    cuts: ['glitch', 'warp', 'slices'], arrive: 11, moves: ['ramp', 'shake', 'punch'], flashEvery: 0, extras: ['corners', 'shapes'],
+    title: 'scatter', titleBack: 'shade', font: HEAVY, fontStyle: 'bold', textColor: '#7dffb2', accent: '#b14bff', colourSplit: true, stacked: true, capitals: true, place: 'middle',
+  },
+  {
+    id: 'drift', group: 'action', name: 'Night drive', hint: 'Streaks of light and sideways whips', look: 'teal', pace: 1.2, stage: 'full',
+    cuts: ['whipLeft', 'whipLeft', 'warp', 'whipRight'], arrive: 12, moves: ['left', 'ramp', 'right', 'ramp'], flashEvery: 0, extras: ['streaks', 'flare'],
+    title: 'whip', titleBack: 'shade', font: TIGHT, fontStyle: 'normal', textColor: '#ffffff', accent: '#ff3d2e', capitals: true,
+  },
+  {
+    id: 'shutter', group: 'action', name: 'Shutter', hint: 'Pictures cut into strips on the beat', look: 'vivid', pace: 1.2, stage: 'full',
+    cuts: ['slices', 'bands'], arrive: 13, moves: ['in', 'punch', 'out', 'punch'], flashEvery: 0, extras: ['dots'],
+    title: 'echo', titleBack: 'shade', font: TIGHT, fontStyle: 'normal', textColor: '#ffffff', accent: '#ffe600', capitals: true, place: 'middle',
+  },
+  {
+    id: 'pop-art', group: 'social', name: 'Pop art', hint: 'Sheets of colour and bouncing shapes', look: 'vivid', pace: 1.4, stage: 'poster',
+    cuts: ['pushLeft'], arrive: 13, moves: ['in'], flashEvery: 0, extras: [],
+    title: 'slab', titleBack: 'none', font: HEAVY, fontStyle: 'bold', textColor: '#17120a', accent: '#ffffff', capitals: true, blocks: ['#ffd23f', '#ff5d8f', '#2ec4b6', '#5b7cfa'], card: { radius: 0.08, edge: 0.012, tilt: 4 },
+  },
+  {
+    id: 'product-drop', group: 'social', name: 'Product drop', hint: 'Bold colour behind every product', look: 'studio', pace: 1.6, stage: 'poster',
+    cuts: ['pushLeft'], arrive: 14, moves: ['in'], flashEvery: 0, extras: [],
+    title: 'slab', titleBack: 'none', font: SANS, fontStyle: 'bold', textColor: '#ffffff', accent: '#111111', capitals: true, blocks: ['#ff6b35', '#f7f0e4', '#1f4bff'], card: { radius: 0.1, tilt: 3 },
+  },
+  {
+    id: 'carousel', group: 'social', name: 'Carousel', hint: 'A turning row of cards', look: 'none', pace: 1.7, stage: 'carousel',
+    cuts: ['pushLeft'], arrive: 15, moves: ['in'], flashEvery: 0, extras: [],
+    title: 'pop', titleBack: 'shade', font: SANS, fontStyle: 'bold', textColor: '#ffffff', accent: '#7c9cff', card: { radius: 0.1 }, ground: ['#2a3358', '#0a0d1a'],
+  },
+  {
+    id: 'card-swipe', group: 'social', name: 'Card swipe', hint: 'Throw one card off, see the next', look: 'none', pace: 1.5, stage: 'deck',
+    cuts: ['pushLeft'], arrive: 14, moves: ['in'], flashEvery: 0, extras: [],
+    title: 'pop', titleBack: 'shade', font: SANS, fontStyle: 'bold', textColor: '#ffffff', accent: '#ff4f79', ground: ['#ffb199', '#ff3868'], card: { radius: 0.09 },
+  },
+  {
+    id: 'split-screen', group: 'social', name: 'Split screen', hint: 'Two pictures at once, always moving', look: 'vivid', pace: 1.8, stage: 'split',
+    cuts: ['pushLeft'], arrive: 14, moves: ['in'], flashEvery: 0, extras: [],
+    title: 'slab', titleBack: 'none', font: SANS, fontStyle: 'bold', textColor: '#17120a', accent: '#ffe14d', capitals: true, ground: ['#111111', '#111111'],
+  },
+  {
+    id: 'vlog', group: 'social', name: 'Vlog', hint: 'A recording frame and quick jumps', look: 'airy', pace: 1.5, stage: 'full',
+    cuts: ['hard', 'whipLeft', 'hard', 'warp'], arrive: 12, moves: ['punch', 'in', 'punch', 'right'], flashEvery: 0, extras: ['recording'],
+    title: 'marker', titleBack: 'shade', font: SANS, fontStyle: 'bold', textColor: '#ffffff', accent: '#ff4d4d',
+  },
+  {
+    id: 'trending', group: 'social', name: 'Trending', hint: 'Echo zooms with words running by', look: 'vivid', pace: 1.2, stage: 'full',
+    cuts: ['echo', 'warp', 'echo', 'whipUp'], arrive: 14, moves: ['punch', 'ramp', 'in', 'punch'], flashEvery: 0, extras: ['ticker'],
+    title: 'pop', titleBack: 'shade', font: HEAVY, fontStyle: 'bold', textColor: '#ffffff', accent: '#ff2e88', stacked: true, capitals: true, place: 'middle',
+  },
+  {
+    id: 'fashion', group: 'social', name: 'Fashion week', hint: 'Tall windows and thin letters', look: 'studio', pace: 1.6, stage: 'panels',
+    cuts: ['pushUp'], arrive: 14, moves: ['in'], flashEvery: 0, extras: ['line'],
+    title: 'echo', titleBack: 'shade', font: DIDONE, fontStyle: 'bold', textColor: '#ffffff', accent: '#ffffff', capitals: true, place: 'middle', ground: ['#1a1a1a', '#000000'],
+  },
+  {
+    id: 'foodie', group: 'social', name: 'Foodie', hint: 'Juicy colours and round openings', look: 'vivid', pace: 1.6, stage: 'full',
+    cuts: ['iris', 'pushUp', 'iris', 'pushLeft'], arrive: 14, moves: ['in', 'out', 'punch'], flashEvery: 0, extras: ['shapes'],
+    title: 'swing', titleBack: 'shade', font: SANS, fontStyle: 'bold', textColor: '#ffffff', accent: '#ff8c1a',
+  },
+  {
+    id: 'wedding-film', group: 'elegant', name: 'Wedding film', hint: 'Falling petals and soft light', look: 'portrait', pace: 3.0, stage: 'full',
+    cuts: ['fade'], arrive: 22, moves: ['in', 'left', 'out', 'right'], flashEvery: 0, extras: ['petals', 'line'],
+    title: 'words', titleBack: 'shade', font: DIDONE, fontStyle: 'normal', textColor: '#fffaf3', accent: '#f3d9c0', place: 'middle',
+  },
+  {
+    id: 'love-story', group: 'elegant', name: 'Love story', hint: 'Hearts that open to the next picture', look: 'rose', pace: 2.4, stage: 'full',
+    cuts: ['heart', 'fade'], arrive: 18, moves: ['in', 'out'], flashEvery: 0, extras: ['hearts'],
+    title: 'rise', titleBack: 'shade', font: SCRIPT, fontStyle: 'normal', textColor: '#ffffff', accent: '#ff6f8f',
+  },
+  {
+    id: 'golden-hour', group: 'elegant', name: 'Golden hour', hint: 'Warm sunlight and slow doors', look: 'gold', pace: 2.6, stage: 'full',
+    cuts: ['doors', 'fade', 'iris'], arrive: 18, moves: ['in', 'right', 'out', 'left'], flashEvery: 0, extras: ['burn', 'sparkles'],
+    title: 'letters', titleBack: 'shade', font: DIDONE, fontStyle: 'bold', textColor: '#ffe9b8', accent: '#ffc65c', spacing: 4,
+  },
+  {
+    id: 'jewel', group: 'elegant', name: 'Jewel', hint: 'Diamond openings that glitter', look: 'studio', pace: 2.2, stage: 'full',
+    cuts: ['diamond', 'fade'], arrive: 16, moves: ['in', 'out'], flashEvery: 0, extras: ['sparkles', 'line'],
+    title: 'letters', titleBack: 'shade', font: DIDONE, fontStyle: 'bold', textColor: '#e2b955', accent: '#e8c25a', capitals: true, spacing: 10, textGradient: GOLD_TEXT,
+  },
+  {
+    id: 'gallery', group: 'elegant', name: 'Gallery', hint: 'A walk along framed pictures', look: 'none', pace: 2.4, stage: 'wall',
+    cuts: ['pushLeft'], arrive: 20, moves: ['in'], flashEvery: 0, extras: [],
+    title: 'words', titleBack: 'shade', font: DIDONE, fontStyle: 'bold', textColor: '#ffffff', accent: '#d9c7a0', ground: ['#5c5a55', '#2b2a28'], card: { edge: 0.03, edgeColor: '#f6f1e7' },
+  },
+  {
+    id: 'editorial', group: 'elegant', name: 'Editorial', hint: 'A dark page, numbers, sharp type', look: 'studio', pace: 2.2, stage: 'float',
+    cuts: ['pushUp', 'pushLeft', 'pushDown', 'pushRight'], arrive: 15, moves: ['in'], flashEvery: 0, extras: ['counter'],
+    title: 'words', titleBack: 'shade', font: DIDONE, fontStyle: 'bold', textColor: '#ffffff', accent: '#ff4b2b', ground: ['#2d2b2a', '#131211'], card: { radius: 0 },
+  },
+  {
+    id: 'perfume', group: 'elegant', name: 'Perfume', hint: 'Dark, glossy and slow', look: 'moody', pace: 2.8, stage: 'float',
+    cuts: ['pop', 'fade'], arrive: 20, moves: ['in'], flashEvery: 0, extras: ['flare'],
+    title: 'letters', titleBack: 'shade', font: DIDONE, fontStyle: 'bold', textColor: '#f5dfbe', accent: '#d99b4a', capitals: true, spacing: 10, ground: ['#3a2415', '#080503'], card: { radius: 0.03, edge: 0.002, edgeColor: '#d9a45e' },
+  },
+  {
+    id: 'vhs', group: 'retro', name: 'Home video', hint: 'A tape from the eighties', look: 'faded', pace: 1.8, stage: 'full',
+    cuts: ['glitch', 'hard', 'fade'], arrive: 10, moves: ['in', 'left', 'punch', 'right'], flashEvery: 0, extras: ['tape'],
+    title: 'type', titleBack: 'shade', font: MONO, fontStyle: 'bold', textColor: '#ffffff', accent: '#3f6bff', colourSplit: true,
+  },
+  {
+    id: 'film-strip', group: 'retro', name: 'Film strip', hint: 'The reel runs from picture to picture', look: 'film', pace: 1.9, stage: 'film',
+    cuts: ['pushUp'], arrive: 15, moves: ['in'], flashEvery: 0, extras: [],
+    title: 'type', titleBack: 'shade', font: BOOK, fontStyle: 'bold', textColor: '#fff1d0', accent: '#ffb347', ground: ['#3a2415', '#120a05'],
+  },
+  {
+    id: 'scrapbook', group: 'retro', name: 'Scrapbook', hint: 'Prints strewn over a wooden table', look: 'faded', pace: 2.0, stage: 'table',
+    cuts: ['pushUp'], arrive: 18, moves: ['in'], flashEvery: 0, extras: [],
+    title: 'marker', titleBack: 'shade', font: SCRIPT, fontStyle: 'normal', textColor: '#ffffff', accent: '#d98a3d', ground: ['#8a6240', '#3a2414'],
+  },
+  {
+    id: 'seventies', group: 'retro', name: 'Seventies', hint: 'Sunset stripes and round shapes', look: 'gold', pace: 1.7, stage: 'poster',
+    cuts: ['pushLeft'], arrive: 14, moves: ['in'], flashEvery: 0, extras: [],
+    title: 'swing', titleBack: 'none', font: HEAVY, fontStyle: 'bold', textColor: '#fff3d6', accent: '#5b2333', blocks: ['#e4572e', '#f3a712', '#a8322d', '#29655e'], card: { radius: 0.16, edge: 0.012, edgeColor: '#fff3d6', tilt: 3 },
+  },
+  {
+    id: 'super-eight', group: 'retro', name: 'Super 8', hint: 'Grain, burns and a shaky hand', look: 'film', pace: 1.5, stage: 'full',
+    cuts: ['hard', 'fade'], arrive: 8, moves: ['shake', 'sway', 'shake', 'in'], flashEvery: 4, extras: ['burn'],
+    title: 'type', titleBack: 'shade', font: MONO, fontStyle: 'bold', textColor: '#ffeec4', accent: '#ff9f45',
+  },
+  {
+    id: 'y2k', group: 'retro', name: 'Y2K', hint: 'Chrome blue, stars and pop-ups', look: 'cool', pace: 1.2, stage: 'float',
+    cuts: ['pop', 'flip', 'pop', 'pushLeft'], arrive: 12, moves: ['in'], flashEvery: 0, extras: ['sparkles', 'shapes'],
+    title: 'pop', titleBack: 'none', font: HEAVY, fontStyle: 'bold', textColor: '#ffffff', accent: '#66e0ff', capitals: true, ground: ['#6f8cff', '#1a1466'], card: { radius: 0.04, edge: 0.014, edgeColor: '#dff3ff', tilt: 5 },
+  },
+  {
+    id: 'company', group: 'business', name: 'Company', hint: 'Clear cards on deep blue', look: 'studio', pace: 2.4, stage: 'float',
+    cuts: ['pushLeft', 'pushUp'], arrive: 15, moves: ['in'], flashEvery: 0, extras: ['dots'],
+    title: 'words', titleBack: 'shade', font: SANS, fontStyle: 'bold', textColor: '#ffffff', accent: '#4da3ff', align: 'left', rule: true, ground: ['#17396b', '#071426'], card: { radius: 0.05 },
+  },
+  {
+    id: 'real-estate', group: 'business', name: 'Property tour', hint: 'Smooth doors from room to room', look: 'airy', pace: 2.4, stage: 'full',
+    cuts: ['doors', 'whipLeft', 'doors', 'whipRight'], arrive: 16, moves: ['left', 'in', 'right', 'out'], flashEvery: 0, extras: ['counter'],
+    title: 'slab', titleBack: 'none', font: SANS, fontStyle: 'bold', textColor: '#ffffff', accent: '#0f6b5c',
+  },
+  {
+    id: 'start-up', group: 'business', name: 'Start-up', hint: 'Cards that turn over, bright and light', look: 'none', pace: 1.9, stage: 'float',
+    cuts: ['flip', 'pop'], arrive: 16, moves: ['in'], flashEvery: 0, extras: [],
+    title: 'slab', titleBack: 'none', font: SANS, fontStyle: 'bold', textColor: '#ffffff', accent: '#6c5cff', ground: ['#ffffff', '#cfd8ff'], card: { radius: 0.1 },
+  },
+  {
+    id: 'portfolio', group: 'business', name: 'Portfolio', hint: 'A tidy wall seen from close and afar', look: 'none', pace: 2.0, stage: 'wall',
+    cuts: ['pushLeft'], arrive: 18, moves: ['in'], flashEvery: 0, extras: [],
+    title: 'slab', titleBack: 'none', font: SANS, fontStyle: 'bold', textColor: '#111111', accent: '#f5f5f0', ground: ['#2d2f33', '#141517'], card: { edge: 0, edgeColor: '#2d2f33' },
+  },
+  {
+    id: 'news', group: 'business', name: 'Headline', hint: 'Wipes and a strong band for the title', look: 'studio', pace: 1.9, stage: 'full',
+    cuts: ['wipe', 'pushLeft'], arrive: 14, moves: ['in', 'left', 'out', 'right'], flashEvery: 0, extras: [],
+    title: 'slab', titleBack: 'none', font: SANS, fontStyle: 'bold', textColor: '#ffffff', accent: '#c1121f', capitals: true,
+  },
+  {
+    id: 'sale', group: 'business', name: 'Big sale', hint: 'Loud colour and words that repeat', look: 'vivid', pace: 1.2, stage: 'poster',
+    cuts: ['pushLeft'], arrive: 12, moves: ['in'], flashEvery: 0, extras: ['ticker'],
+    title: 'echo', titleBack: 'none', font: TIGHT, fontStyle: 'normal', textColor: '#ffffff', accent: '#ffe600', capitals: true, place: 'middle', blocks: ['#e60023', '#ffcf00', '#111111'], card: { radius: 0.05, tilt: 5 },
+  },
+  {
+    id: 'birthday', group: 'moments', name: 'Birthday', hint: 'Bouncing cards and confetti', look: 'vivid', pace: 1.5, stage: 'float',
+    cuts: ['pop', 'pushUp', 'flip', 'pushLeft'], arrive: 13, moves: ['in'], flashEvery: 0, extras: ['confetti'],
+    title: 'drop', titleBack: 'shade', font: HEAVY, fontStyle: 'bold', textColor: '#ffffff', accent: '#ff5ca8', ground: ['#ffd86b', '#ff6fae'], card: { radius: 0.09, edge: 0.014, tilt: 4 },
+  },
+  {
+    id: 'graduation', group: 'moments', name: 'Graduation', hint: 'Gold sparkle and proud wipes', look: 'gold', pace: 1.9, stage: 'full',
+    cuts: ['wipe', 'iris', 'wipe', 'doors'], arrive: 15, moves: ['in', 'punch', 'out'], flashEvery: 0, extras: ['sparkles', 'confetti'],
+    title: 'letters', titleBack: 'shade', font: DIDONE, fontStyle: 'bold', textColor: '#ffffff', accent: '#d9a93f', capitals: true, spacing: 4,
+  },
+  {
+    id: 'baby', group: 'moments', name: 'Little one', hint: 'Pastel cards with floating hearts', look: 'airy', pace: 2.4, stage: 'deck',
+    cuts: ['pushLeft'], arrive: 17, moves: ['in'], flashEvery: 0, extras: ['hearts'],
+    title: 'swing', titleBack: 'shade', font: SCRIPT, fontStyle: 'normal', textColor: '#ffffff', accent: '#ff9db0', ground: ['#ffe6ec', '#b9dcf5'], card: { radius: 0.12, edge: 0.012 },
+  },
+  {
+    id: 'winter', group: 'moments', name: 'Winter', hint: 'Snow over cool, quiet pictures', look: 'cool', pace: 2.6, stage: 'full',
+    cuts: ['fade', 'iris'], arrive: 18, moves: ['in', 'left', 'out', 'right'], flashEvery: 0, extras: ['snow'],
+    title: 'words', titleBack: 'shade', font: DIDONE, fontStyle: 'bold', textColor: '#ffffff', accent: '#cfe8ff',
+  },
+  {
+    id: 'faith', group: 'moments', name: 'Faith', hint: 'Rays of light and calm words', look: 'gold', pace: 3.0, stage: 'full',
+    cuts: ['fade', 'doors'], arrive: 22, moves: ['in', 'out'], flashEvery: 0, extras: ['flare', 'embers'],
+    title: 'words', titleBack: 'shade', font: DIDONE, fontStyle: 'bold', textColor: '#fff6df', accent: '#ffd98a', place: 'middle',
   },
 ] as const satisfies readonly EditStyle[]
 export type EditStyleId = (typeof EDIT_STYLES)[number]['id']

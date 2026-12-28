@@ -1,48 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
-import { autoEdit } from '../../engine/auto-edit'
-import type { EditItem } from '../../engine/auto-edit'
-import { EDIT_STYLES } from '../../engine/edit-styles'
-import type { EditStyleId } from '../../engine/edit-styles'
-import type { ImageAsset } from '../../engine/types'
-import { loadPicture } from '../../services/load-picture'
-import { firstPicture } from '../../render/video-thumbnails'
+import { useEffect, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
+import { EDIT_STYLES, editStyle, STYLE_GROUPS } from '../../engine/edit-styles'
+import type { EditStyleId, StyleGroup } from '../../engine/edit-styles'
 import type { PickedItem } from '../../stores/auto-edit-store'
 import styles from './AutoEditDialog.module.css'
-import { SAMPLE_PICTURES } from './sample-pictures'
-import { TemplatePreview } from './TemplatePreview'
-
-/** Enough to see the changes of picture, and light on phones. */
-const SHOWN = 4
-const PICTURE_SIDE = 480
-const POSTER_FRAME = 34
-
-interface Shown {
-  assets: ImageAsset[]
-  images: Map<string, CanvasImageSource>
-}
-
-/** Small copies of the first pictures, shared by all previews. */
-async function smallCopies(items: readonly EditItem[]): Promise<Shown> {
-  const shown: Shown = { assets: [], images: new Map() }
-  for (const item of items) {
-    const { id, name, width, height } = item.asset
-    if (shown.images.has(id)) continue
-    try {
-      const picture = item.kind === 'photo' ? await loadPicture(item.asset) : await firstPicture(item.asset, PICTURE_SIDE)
-      if (!picture) continue
-      const scale = Math.min(1, PICTURE_SIDE / Math.min(width, height))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(width * scale))
-      canvas.height = Math.max(1, Math.round(height * scale))
-      canvas.getContext('2d')?.drawImage(picture, 0, 0, canvas.width, canvas.height)
-      shown.assets.push({ id, name, mimeType: 'image/png', width, height, dataUrl: '' })
-      shown.images.set(id, canvas)
-    } catch (error) {
-      console.warn('No preview of a picture', error)
-    }
-  }
-  return shown
-}
+import { usePreviewPictures } from './preview-pictures'
+import { StylePreview } from './StylePreview'
 
 interface StylePickerProps {
   items: readonly PickedItem[]
@@ -53,26 +16,22 @@ interface StylePickerProps {
   title: string
   /** Styles that already have a video. */
   made: readonly EditStyleId[]
+  /** The previews stand still while a video is made, which needs the processor. */
+  busy: boolean
 }
 
-/** The styles, each played with the user's own pictures by the engine that makes the video. */
-export function StylePicker({ items, value, onChange, width, height, title, made }: StylePickerProps) {
-  const [shown, setShown] = useState<Shown | null>(null)
-  const [hovered, setHovered] = useState<EditStyleId | null>(null)
-  const first = items.slice(0, SHOWN)
-  const key = first.map((picked) => picked.key).join()
+const STEPS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
 
-  useEffect(() => {
-    let active = true
-    void smallCopies(first.length > 0 ? first.map(({ item }) => item) : SAMPLE_PICTURES.map((asset) => ({ kind: 'photo', asset })))
-      .then((copies) => (copies.assets.length > 0 ? copies : smallCopies(SAMPLE_PICTURES.map((asset) => ({ kind: 'photo', asset })))))
-      .then((copies) => active && setShown(copies))
-    return () => {
-      active = false
-    }
-    // The key says which pictures these are.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
+/** The styles, each played with the user's own pictures by the engine that makes the video. */
+export function StylePicker({ items, value, onChange, width, height, title, made, busy }: StylePickerProps) {
+  const pictures = usePreviewPictures(items)
+  const [group, setGroup] = useState<StyleGroup | 'all'>('all')
+  const [hovered, setHovered] = useState<EditStyleId | null>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const options = EDIT_STYLES.filter((style) => group === 'all' || style.group === group)
+  const chosen = editStyle(value)
+  /** The one that Tab goes to; arrows do the rest. */
+  const reachable = options.some(({ id }) => id === value) ? value : options[0].id
 
   // Typing a title shouldn't rebuild every preview at each letter.
   const [words, setWords] = useState(title)
@@ -81,38 +40,64 @@ export function StylePicker({ items, value, onChange, width, height, title, made
     return () => clearTimeout(timer)
   }, [title])
 
-  const previews = useMemo(
-    () =>
-      shown &&
-      EDIT_STYLES.map(({ id, name }) => ({
-        posterFrame: POSTER_FRAME,
-        create: () => autoEdit({ items: shown.assets.map((asset) => ({ kind: 'photo', asset })), style: id, width, height, seconds: null, music: null, title: words.trim() || name, ending: '', keepSound: false }),
-      })),
-    [shown, width, height, words],
-  )
+  // Another group begins at its start; otherwise the chosen one is in view. Only this list scrolls, not the window.
+  useEffect(() => {
+    const list = listRef.current
+    const option = list?.querySelector<HTMLElement>('[aria-checked="true"]')
+    if (!list) return
+    list.scrollTop = option ? option.offsetTop - list.offsetTop - 6 : 0
+    list.scrollLeft = option ? option.offsetLeft - list.offsetLeft - 18 : 0
+  }, [group])
+
+  const walk = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = STEPS[event.key]
+    const at = options.findIndex(({ id }) => id === (event.target as HTMLElement).dataset.style)
+    if (!step || at < 0) return
+    event.preventDefault()
+    const next = options[(at + step + options.length) % options.length]
+    onChange(next.id)
+    listRef.current?.querySelector<HTMLElement>(`[data-style="${next.id}"]`)?.focus()
+  }
 
   return (
-    <div className={styles.styles} role="radiogroup" aria-label="Style" data-wide={width > height || undefined}>
-      {EDIT_STYLES.map((option, index) => (
-        <button
-          key={option.id}
-          type="button"
-          role="radio"
-          aria-checked={value === option.id}
-          className={styles.style}
-          onClick={() => onChange(option.id)}
-          onPointerEnter={(event) => event.pointerType === 'mouse' && setHovered(option.id)}
-          onPointerLeave={() => setHovered(null)}
-          data-testid={`auto-edit-style-${option.id}`}
-        >
-          <span className={styles.poster} style={{ aspectRatio: `${width} / ${height}` }}>
-            {previews && shown && <TemplatePreview template={previews[index]} images={shown.images} size={420} playing={(hovered ?? value) === option.id} />}
-            {made.includes(option.id) && <em>Made</em>}
-          </span>
-          <strong>{option.name}</strong>
-          <small>{option.hint}</small>
-        </button>
-      ))}
-    </div>
+    <>
+      <div className={styles.styleHead}>
+        <h3>Style</h3>
+        <p aria-live="polite">
+          <b>{chosen.name}</b> {chosen.hint}
+        </p>
+      </div>
+      <div className={styles.groups} role="group" aria-label="Kinds of style">
+        {[{ id: 'all' as const, name: `All ${EDIT_STYLES.length}` }, ...STYLE_GROUPS].map(({ id, name }) => (
+          <button key={id} type="button" aria-pressed={group === id} onClick={() => setGroup(id)} data-testid={`auto-edit-group-${id}`}>
+            {name}
+          </button>
+        ))}
+      </div>
+      <div ref={listRef} className={styles.styles} role="radiogroup" aria-label="Style" data-wide={width > height || undefined} onKeyDown={walk}>
+        {options.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            role="radio"
+            aria-checked={value === option.id}
+            tabIndex={option.id === reachable ? 0 : -1}
+            className={styles.style}
+            onClick={() => onChange(option.id)}
+            onPointerEnter={(event) => event.pointerType === 'mouse' && setHovered(option.id)}
+            onPointerLeave={() => setHovered(null)}
+            data-style={option.id}
+            data-testid={`auto-edit-style-${option.id}`}
+          >
+            <span className={styles.poster}>
+              <StylePreview style={option.id} pictures={pictures} width={width} height={height} title={words} playing={!busy && (hovered ?? value) === option.id} />
+              {made.includes(option.id) && <em>Made</em>}
+            </span>
+            <strong>{option.name}</strong>
+            <small>{option.hint}</small>
+          </button>
+        ))}
+      </div>
+    </>
   )
 }

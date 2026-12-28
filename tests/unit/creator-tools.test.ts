@@ -6,7 +6,7 @@ import { createCaptionLayer, wordsToCaptions } from '../../src/engine/captions'
 import { edgeColor, keyPixels, keySettings } from '../../src/engine/chroma'
 import { captionState, captionWordStarts, cropBox } from '../../src/engine/layer-looks'
 import { splitLines } from '../../src/engine/edit-scenes'
-import { EDIT_STYLES } from '../../src/engine/edit-styles'
+import { EDIT_STYLES, STYLE_GROUPS } from '../../src/engine/edit-styles'
 import { photoSlots, replacePicture, replacePictures } from '../../src/engine/picture-frames'
 import { createImageLayer, createLayer, createProject } from '../../src/engine/project-factory'
 import { parseProjectData } from '../../src/engine/project-serializer'
@@ -241,6 +241,18 @@ describe('auto edit', () => {
       expect(from).toBeGreaterThanOrEqual(-0.01)
       expect(to).toBeLessThanOrEqual(12.01)
     }
+  })
+
+  it('offers more than fifty styles, each of its own making', () => {
+    expect(EDIT_STYLES.length).toBeGreaterThan(50)
+    expect(new Set(EDIT_STYLES.map(({ id }) => id)).size).toBe(EDIT_STYLES.length)
+    const recipe = (style: (typeof EDIT_STYLES)[number]) => JSON.stringify({ ...style, id: '', name: '', hint: '', group: '' })
+    expect(new Set(EDIT_STYLES.map(recipe)).size).toBe(EDIT_STYLES.length)
+    for (const { id } of STYLE_GROUPS) expect(EDIT_STYLES.filter(({ group }) => group === id).length).toBeGreaterThan(4)
+  })
+
+  it.each([['wide', 1920, 1080], ['square', 1080, 1080]] as const)('makes valid videos of every style on a %s canvas', (_, width, height) => {
+    for (const { id } of EDIT_STYLES) expectValid(autoEdit({ items, style: id, width, height, seconds: 30, music: null, title: 'A title with quite a few words in it', ending: 'Bye', keepSound: true }))
   })
 
   it('works with one photo, no music and a long title', () => {

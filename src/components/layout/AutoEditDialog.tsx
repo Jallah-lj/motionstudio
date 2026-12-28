@@ -177,8 +177,7 @@ export function AutoEditDialog({ onClose }: { onClose: () => void }) {
         )}
       </div>
 
-      <h3 className={styles.heading}>Style</h3>
-      <StylePicker items={items} value={style} onChange={(next) => change({ style: next })} width={size.width} height={size.height} title={title} made={made.map((video) => video.style)} />
+      <StylePicker items={items} value={style} onChange={(next) => change({ style: next })} width={size.width} height={size.height} title={title} made={made.map((video) => video.style)} busy={busy !== null} />
 
       <div className={styles.columns}>
         <label className={dialogStyles.stacked}>

@@ -1,8 +1,9 @@
 import { clamp } from '../utils/math'
 import { upsertKeyframe } from './animation'
 import { createAudioClip } from './audio-operations'
-import { layOutExtras, layOutShots, layOutWords, withoutFocus } from './edit-scenes'
-import type { Picture, Shot } from './edit-scenes'
+import { withoutFocus } from './edit-parts'
+import type { Picture, Shot } from './edit-parts'
+import { layOutExtras, layOutShots, layOutWords } from './edit-scenes'
 import { bestParts } from './picture-insight'
 import type { Moment } from './picture-insight'
 import { editStyle } from './edit-styles'
@@ -117,21 +118,22 @@ export function autoEdit(options: EditOptions): Project {
     start: cuts[index],
     end,
   }))
-  const layers: Layer[] = [...layOutShots(shots, style, canvas), ...layOutExtras(shots, style, canvas, ending !== '')]
+  const layers: Layer[] = [...layOutShots(shots, style, canvas), ...layOutExtras(shots, style, canvas, ending !== '', title || ending)]
 
   const lengthOf = (count: number) => Math.min(durationFrames, Math.round(count * FPS))
   const together = title !== '' && ending !== '' && durationFrames < lengthOf(TITLE_SECONDS * 2)
   if (title) {
     const until = Math.min(cuts.find((cut) => cut >= lengthOf(TITLE_SECONDS)) ?? durationFrames, together ? Math.floor(durationFrames / 2) : durationFrames)
+    const middle = style.place === 'middle'
     if (style.titleBack === 'shade') {
       const shade: Layer = {
-        ...createLayer('rectangle', { name: 'Title shade', x: 0, y: height * 0.35, width, height: height * 0.65, fill: '#000000' }),
-        gradient: { type: 'linear', angle: 90, color: '#000000', startOpacity: 0, endOpacity: 0.8 },
+        ...createLayer('rectangle', { name: 'Title shade', x: 0, y: middle ? 0 : height * 0.35, width, height: middle ? height : height * 0.65, fill: '#000000' }),
+        gradient: { type: 'linear', angle: 90, color: '#000000', startOpacity: middle ? 0.45 : 0, endOpacity: middle ? 0.45 : 0.8 },
         outFrame: until,
       }
       layers.push(upsertKeyframe(upsertKeyframe(shade, 'opacity', Math.max(0, until - 8), 1), 'opacity', until - 1, 0))
     }
-    layers.push(...layOutWords(title, 'Title', style, canvas, 0, until, height * 0.74))
+    layers.push(...layOutWords(title, 'Title', style, canvas, 0, until, height * (middle ? 0.5 : 0.74)))
   }
   if (ending) {
     const from = together ? Math.floor(durationFrames / 2) : Math.max(0, cuts.findLast((cut) => cut <= durationFrames - lengthOf(TITLE_SECONDS)) ?? 0)

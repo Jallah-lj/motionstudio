@@ -1,123 +1,43 @@
-import type { BezierCurve } from '../utils/bezier'
 import { createId } from '../utils/id'
 import { clamp } from '../utils/math'
-import { upsertKeyframe } from './animation'
+import { arrive, comesInPieces, possibleCut, splitColours, staysPut } from './edit-cuts'
+import { OVERLAYS } from './edit-overlays'
+import type { OverlayId } from './edit-overlays'
+import { animate, contain, cover, GLIDE, inFrames, isWhip, plate, PUSH, scatter, WHIP } from './edit-parts'
+import type { Box, Canvas, Key, Picture, Shot, Times, Tracks } from './edit-parts'
+import { isStage, STAGES } from './edit-stages'
 import type { Cut, EditStyle, Move } from './edit-styles'
 import { createEffect, GOLD } from './effects'
 import { createLayer } from './project-factory'
 import { backdropOf } from './resize'
 import { build, OVERSHOOT } from './template-parts'
-import type { LayerSpec } from './template-parts'
 import { createTransition } from './transitions'
-import type { AnimatableProperty, EasingName, ImageLayer, Layer, Project, TextLayer, VideoLayer } from './types'
+import type { Layer, TextLayer, TextMotion } from './types'
 
 /** Lays out the shots of an automatic edit as ordinary layers with keyframes. */
-
-export type Picture = (ImageLayer | VideoLayer) & {
-  /** Middle of the subject, in shares of the picture. Only while laying out, never stored. */
-  focus?: { x: number; y: number }
-}
-
-export function withoutFocus(layer: Layer): Layer {
-  const { focus, ...rest } = layer as Layer & { focus?: unknown }
-  return focus === undefined && !('focus' in layer) ? layer : (rest as Layer)
-}
-type Canvas = Pick<Project, 'width' | 'height' | 'fps'>
-interface Box {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-/** One picture between two cuts. */
-export interface Shot {
-  /** Makes the picture's layer for these frames, with nothing placed yet. */
-  picture: (from: number, to: number) => Picture
-  /** The picture after it, for pages that show two. */
-  next: (from: number, to: number) => Picture
-  start: number
-  end: number
-}
-
-type Ease = EasingName | BezierCurve
-type Key = [frame: number, value: number, ease?: Ease]
-type Tracks = Partial<Record<Exclude<AnimatableProperty, 'fill'>, Key[]>>
-
-/** Leaves at once and settles gently. */
-const GLIDE: BezierCurve = [0.16, 1, 0.3, 1]
-/** Slow, very fast, slow: hides the cut in the movement. */
-const WHIP: BezierCurve = [0.75, 0, 0.18, 1]
-
-/** Adds keyframes. Positions are given as distances from where the layer is. */
-function animate<T extends Layer>(layer: T, tracks: Tracks): T {
-  let next = layer
-  for (const [property, keys] of Object.entries(tracks) as [AnimatableProperty, Key[]][]) {
-    const base = property === 'x' ? layer.x : property === 'y' ? layer.y : 0
-    for (const [frame, value, ease = 'linear'] of keys) {
-      const curve = Array.isArray(ease)
-      next = upsertKeyframe(next, property, frame, base + value, curve ? 'custom' : (ease as EasingName), curve ? (ease as BezierCurve) : undefined)
-    }
-  }
-  return next
-}
-
-/** Repeatable, so the same pictures always give the same video. */
-function scatter(index: number, salt: number): number {
-  const value = Math.sin((index + 1) * 127.1 + salt * 311.7) * 43_758.5453
-  return (value - Math.floor(value)) * 2 - 1
-}
-
-/** Covers `box` with the picture and hides what sticks out, so nothing shows when it is moved. */
-function cover(layer: Picture, box: Box, focus = 0.5): Picture {
-  const scale = Math.max(box.width / layer.width, box.height / layer.height)
-  const width = layer.width * scale
-  const height = layer.height * scale
-  // With the subject known, it goes to the middle, as far as the picture reaches.
-  const share = (middle: number, whole: number, part: number) => (whole - part < 0.5 ? 0.5 : clamp((middle * whole - part / 2) / (whole - part), 0, 1))
-  const across = layer.focus ? share(layer.focus.x, width, box.width) : 0.5
-  const down = layer.focus ? share(layer.focus.y, height, box.height) : focus
-  const left = Math.max(0, ((width - box.width) * across) / width)
-  const right = Math.max(0, ((width - box.width) * (1 - across)) / width)
-  const above = Math.max(0, ((height - box.height) * down) / height)
-  const below = Math.max(0, ((height - box.height) * (1 - down)) / height)
-  const crop = left + right + above + below > 0.0005 ? { left, right, top: above, bottom: below, radius: 0 } : null
-  return { ...layer, x: box.x - left * width, y: box.y - above * height, width, height, crop }
-}
-
-function contain(layer: Picture, box: Box): Picture {
-  const scale = Math.min(box.width / layer.width, box.height / layer.height)
-  const width = layer.width * scale
-  const height = layer.height * scale
-  return { ...layer, x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height }
-}
-
-const PUSH: Partial<Record<Cut, [x: number, y: number]>> = { pushLeft: [1, 0], pushRight: [-1, 0], pushUp: [0, 1], pushDown: [0, -1] }
-
-interface Times {
-  /** The movement in begins. */
-  from: number
-  /** It has landed: the beat. */
-  land: number
-  /** The next picture begins to push it away. */
-  leave: number
-  to: number
-}
 
 /** Movement of a picture that fills the canvas. It never lets the edge of the picture show. */
 function fullTracks(times: Times, cut: Cut, nextCut: Cut | null, move: Move, canvas: Canvas, index: number): Tracks {
   const { from, land, leave, to } = times
   const pan = move === 'left' ? -1 : move === 'right' ? 1 : 0
-  const first = { in: 1, out: 1.13, left: 1.14, right: 1.14, punch: 1.2, shake: 1.22 }[move]
-  const last = { in: 1.13, out: 1, left: 1.14, right: 1.14, punch: 1.07, shake: 1.08 }[move]
+  const warps = cut === 'warp' && from < land
+  const first = { in: 1, out: 1.13, left: 1.14, right: 1.14, punch: 1.2, shake: 1.22, ramp: 1.34, sway: 1.16 }[move] + (warps && move === 'in' ? 0.16 : 0)
+  const last = { in: 1.13, out: 1, left: 1.14, right: 1.14, punch: 1.07, shake: 1.08, ramp: 1.3, sway: 1.2 }[move] + (warps && move === 'in' ? 0.13 : 0)
   const drift = pan * canvas.width * 0.06
   const x: Key[] = [[land, -drift], [leave, drift, 'easeIn']]
   const y: Key[] = [[land, 0], [leave, 0, 'easeIn']]
   const scale: Key[] = [[land, first, 'easeOut'], [leave, last, 'easeIn']]
-  const rotation: Key[] = [[land, 0], [leave, 0, 'easeIn']]
+  const lean = move === 'sway' ? (index % 2 === 0 ? 2.4 : -2.4) : 0
+  const rotation: Key[] = [[land, lean, 'easeInOut'], [leave, -lean, 'easeIn']]
   const opacity: Key[] = []
   const settle = land + 8
   if ((move === 'punch' || move === 'shake') && settle < leave) scale.push([settle, 1.03])
+  if (move === 'ramp' && leave - land > 12) {
+    // Rushes in, almost stands still, and rushes on.
+    const span = leave - land
+    scale[0] = [land, first, GLIDE]
+    scale.push([land + Math.round(span * 0.3), 1.08, 'linear'], [land + Math.round(span * 0.72), 1.04, 'easeIn'])
+  }
   if (move === 'shake' && land + 7 < leave) {
     const reach = canvas.width * 0.016
     for (const [at, dx, dy] of [[1, 1, -1], [3, -0.8, 0.7], [5, 0.4, -0.3], [7, 0, 0]]) {
@@ -125,13 +45,16 @@ function fullTracks(times: Times, cut: Cut, nextCut: Cut | null, move: Move, can
       y.push([land + at, dy * reach])
     }
   }
-  if (from < land) {
+  if (from < land && !staysPut(cut)) {
     const push = PUSH[cut]
     if (push) {
       x.push([from, -drift + push[0] * canvas.width, WHIP])
       y.push([from, push[1] * canvas.height, WHIP])
     } else {
-      opacity.push([from, 0, cut === 'fade' ? 'easeInOut' : 'easeOut'], [cut === 'fade' ? land : from + Math.max(1, Math.ceil((land - from) * 0.6)), 1])
+      if (warps) {
+        opacity.push([from, 0, 'easeInOut'], [Math.round(from + (land - from) * 0.55), 1])
+        scale.push([from, 1, GLIDE])
+      } else opacity.push([from, 0, cut === 'fade' ? 'easeInOut' : 'easeOut'], [cut === 'fade' ? land : from + Math.max(1, Math.ceil((land - from) * 0.6)), 1])
       if (cut === 'zoom') scale.push([from, first * 1.7, 'easeOut'])
       if (cut === 'spin') {
         scale.push([from, first * 2.3, 'easeOut'])
@@ -141,11 +64,13 @@ function fullTracks(times: Times, cut: Cut, nextCut: Cut | null, move: Move, can
   }
   if (nextCut && leave < to) {
     const push = PUSH[nextCut]
-    // It gives way more slowly than the next one comes, which adds depth.
+    // It gives way more slowly than the next one comes, which adds depth. In a whip pan both are one picture.
+    const share = isWhip(nextCut) ? 1 : 0.35
     if (push) {
-      x.push([leave, drift, WHIP], [to, drift - push[0] * canvas.width * 0.35])
-      y.push([leave, 0, WHIP], [to, -push[1] * canvas.height * 0.35])
+      x.push([leave, drift, WHIP], [to, drift - push[0] * canvas.width * share])
+      y.push([leave, 0, WHIP], [to, -push[1] * canvas.height * share])
     } else if (nextCut === 'zoom' || nextCut === 'spin') scale.push([to, last * 1.5])
+    else if (nextCut === 'warp') scale.push([to, last * 2.8])
   }
   return { x, y, scale, rotation, opacity }
 }
@@ -165,9 +90,6 @@ function glideTracks({ from, land, leave, to }: Times, cut: Cut, nextCut: Cut | 
   }
 }
 
-const inFrames = <T extends Layer>(layer: T, inFrame: number, outFrame: number): T => ({ ...layer, inFrame, outFrame })
-const plate = (name: string, box: Box, spec: LayerSpec): Layer => build('rectangle', name, { ...box, ...spec })
-
 /** The shots, lowest layer first. `cuts[i]` is where shot i ends. */
 export function layOutShots(shots: readonly Shot[], style: EditStyle, canvas: Canvas): Layer[] {
   const { width, height } = canvas
@@ -176,16 +98,21 @@ export function layOutShots(shots: readonly Shot[], style: EditStyle, canvas: Ca
   const wide = width > height
   const end = shots[shots.length - 1].end
   const layers: Layer[] = []
-  const cutOf = (index: number): Cut => (index === 0 ? 'hard' : style.cuts[(index - 1) % style.cuts.length])
+  const kinds = shots.map((shot) => shot.picture(0, 1).type)
+  const cuts = shots.map((_, index): Cut => (index === 0 ? 'hard' : possibleCut(style.cuts[(index - 1) % style.cuts.length], kinds[index - 1], kinds[index])))
+  const cutOf = (index: number): Cut => cuts[index]
   /** Frames before the beat at which shot `index` begins to move in. */
-  const leadOf = (index: number) => (index === 0 || index >= shots.length || cutOf(index) === 'hard' ? 0 : Math.min(style.arrive, Math.floor((shots[index - 1].end - shots[index - 1].start) / 3)))
+  const leadOf = (index: number) => (index === 0 || index >= shots.length || cutOf(index) === 'hard' || cutOf(index) === 'glitch' ? 0 : Math.min(style.arrive, Math.floor((shots[index - 1].end - shots[index - 1].start) / 3)))
+
+  const allTimes = shots.map((shot, index): Times => ({ from: shot.start - leadOf(index), land: shot.start, leave: shot.end - leadOf(index + 1), to: shot.end }))
+  if (isStage(style.stage)) return STAGES[style.stage]({ shots, times: allTimes, cuts, style, canvas })
 
   if (style.stage === 'framed') layers.push(inFrames(plate('Backdrop', all, { fill: '#241c0f', gradient: { type: 'radial', angle: 0, color: '#070604', startOpacity: 1, endOpacity: 1 } }), 0, end))
   if (style.stage === 'prints') layers.push(inFrames(plate('Table', all, { fill: '#7a5a3c', gradient: { type: 'radial', angle: 0, color: '#2b1c10', startOpacity: 1, endOpacity: 1 } }), 0, end))
   if (style.stage === 'magazine') layers.push(inFrames(plate('Paper', all, { fill: '#f1ebdf' }), 0, end))
 
   shots.forEach((shot, index) => {
-    const times: Times = { from: shot.start - leadOf(index), land: shot.start, leave: shot.end - leadOf(index + 1), to: shot.end }
+    const times = allTimes[index]
     const cut = cutOf(index)
     const nextCut = index + 1 < shots.length ? cutOf(index + 1) : null
     const add = (parts: Layer[]) => {
@@ -194,14 +121,23 @@ export function layOutShots(shots: readonly Shot[], style: EditStyle, canvas: Ca
     }
 
     if (style.stage === 'full') {
-      const picture = shot.picture(times.from, times.to)
-      const shape = picture.width / picture.height / (width / height)
-      // Filling the canvas would hide too much of it: show it whole, on a blurred copy.
-      const whole = shape > 1.6 || shape < 0.6
-      // Faces are usually above the middle.
-      const parts = whole ? [cover(backdropOf(picture), all), contain(picture, all)] : [cover(picture, all, 0.4)]
-      const tracks = fullTracks(times, cut, nextCut, style.moves[index % style.moves.length], canvas, index)
-      layers.push(...parts.map((part) => animate(part, tracks)))
+      const inPieces = comesInPieces(cut)
+      const placed = (picture: Picture): Picture[] => {
+        const shape = picture.width / picture.height / (width / height)
+        // Filling the canvas would hide too much of it: show it whole, on a blurred copy.
+        const whole = shape > 1.6 || shape < 0.6
+        // Faces are usually above the middle.
+        return whole ? [cover(backdropOf(picture), all), contain(picture, all)] : [cover(picture, all, 0.4)]
+      }
+      const moveOf = (at: number) => style.moves[at % style.moves.length]
+      const tracks = fullTracks(times, cut, nextCut, moveOf(index), canvas, index)
+      const tracksBefore = index > 0 ? fullTracks(allTimes[index - 1], cutOf(index - 1), cut, moveOf(index - 1), canvas, index - 1) : tracks
+      const parts = placed(shot.picture(inPieces ? times.land : times.from, times.to))
+      const arrival = arrive({ cut, parts, before: () => placed(shots[index - 1].picture(times.from, times.land)), tracks, tracksBefore, times, style, canvas, index })
+      const fast = [cut, nextCut].some((kind) => isWhip(kind) || kind === 'warp') || moveOf(index) === 'ramp'
+      const still = arrival.parts.map((part) => ({ ...animate(part, tracks), ...(fast ? { motionBlur: 40 } : {}) }))
+      const split = style.colourSplit && index > 0 && cut !== 'glitch' ? splitColours(parts[parts.length - 1], tracks, times.land, times.to, width * 0.022) : []
+      layers.push(...arrival.under, ...still, ...arrival.over, ...split)
       return
     }
 
@@ -264,13 +200,15 @@ export function layOutShots(shots: readonly Shot[], style: EditStyle, canvas: Ca
 }
 
 /** Everything that lies over the pictures. */
-export function layOutExtras(shots: readonly Shot[], style: EditStyle, canvas: Canvas, hasEnding: boolean): Layer[] {
+export function layOutExtras(shots: readonly Shot[], style: EditStyle, canvas: Canvas, hasEnding: boolean, words = ''): Layer[] {
   const { width, height, fps } = canvas
   const durationFrames = shots[shots.length - 1].end
   const cuts = shots.slice(1).map(({ start }) => start)
   const context = { fps, durationFrames, width, height }
   const layers: Layer[] = []
   const last = durationFrames - 1
+
+  for (const extra of style.extras) if (extra in OVERLAYS) layers.push(...OVERLAYS[extra as OverlayId]({ shots, style, canvas, words }))
 
   if (style.extras.includes('leaks'))
     cuts.forEach((at, index) => {
@@ -369,14 +307,55 @@ export function splitLines(content: string): string[] {
   return lines
 }
 
+/** Hardly more than a word a line, which lets the letters be huge. */
+function stack(content: string): string[] {
+  const words = content.split(/\s+/).filter(Boolean)
+  const longest = Math.max(...words.map((word) => word.length))
+  const lines: string[] = []
+  for (const word of words) {
+    const last = lines[lines.length - 1]
+    if (last !== undefined && last.length + 1 + word.length <= longest) lines[lines.length - 1] = `${last} ${word}`
+    else lines.push(word)
+  }
+  return lines.length <= 4 ? lines : splitLines(content)
+}
+
+/** Room a line takes at size 1, on the safe side: the font may be another one on the next device. */
+function roomFor(line: string, { font, spacing = 0 }: EditStyle): number {
+  if (font.startsWith('Courier')) return line.length * (0.62 + spacing / 100)
+  const wide = font.startsWith('Arial Black') ? 1.2 : font.startsWith('Snell') ? 1.25 : 1.04
+  const letters = [...line].reduce((sum, letter) => sum + (/[MW@%]/.test(letter) ? 0.93 : /[mw]/.test(letter) ? 0.86 : /[ .,:;!'’|Iijltf]/.test(letter) ? 0.34 : /[\p{Lu}\d&?]/u.test(letter) ? 0.72 : /[\p{Ll}]/u.test(letter) ? 0.58 : 0.95), 0)
+  return letters * wide + (line.length * spacing) / 100
+}
+
+/** Longer words are not repeated: too little of the picture would be left. */
+const ECHOED = 18
+
+const MOTIONS: Partial<Record<EditStyle['title'], Pick<TextMotion, 'kind' | 'by' | 'frames' | 'stagger' | 'order'>>> = {
+  letters: { kind: 'rise', by: 'letter', frames: 14, stagger: 1.2 },
+  words: { kind: 'rise', by: 'word', frames: 16, stagger: 4 },
+  whip: { kind: 'whip', by: 'word', frames: 12, stagger: 3 },
+  pop: { kind: 'pop', by: 'letter', frames: 12, stagger: 1.2, order: 'middle' },
+  scatter: { kind: 'scatter', by: 'letter', frames: 18, stagger: 0.7, order: 'random' },
+  flicker: { kind: 'flicker', by: 'letter', frames: 16, stagger: 1, order: 'random' },
+  swing: { kind: 'swing', by: 'word', frames: 24, stagger: 4 },
+  spin: { kind: 'spin', by: 'letter', frames: 14, stagger: 1.2, order: 'middle' },
+  drop: { kind: 'drop', by: 'letter', frames: 18, stagger: 1.4 },
+  marker: { kind: 'marker', by: 'line', frames: 14, stagger: 5 },
+}
+
 /** Large words, line after line, around the height `middle`. */
 export function layOutWords(content: string, name: string, style: EditStyle, canvas: Canvas, from: number, to: number, middle: number): Layer[] {
   const short = Math.min(canvas.width, canvas.height)
   const width = canvas.width * 0.86
-  const lines = splitLines(content)
+  const written = style.capitals ? content.toUpperCase() : content
+  const echoed = style.title === 'echo' && written.length <= ECHOED
+  const lines = echoed ? [written] : style.stacked && canvas.width <= canvas.height ? stack(written) : splitLines(written)
+  const align = style.align ?? 'center'
+  const spacing = style.spacing ?? 0
   const longest = Math.max(...lines.map((line) => line.length))
   // Wide letters take about 0.68 of their size, and a line must not be broken in two.
-  const fontSize = Math.round(Math.min(short * 0.16, width / (longest * 0.68), (canvas.height * 0.4) / (lines.length * 1.15)))
+  const fontSize = Math.round(Math.min(short * (style.stacked ? 0.25 : 0.16), width / (longest * (0.68 + spacing / 100)), width / Math.max(...lines.map((line) => roomFor(line, style))), (canvas.height * 0.4) / (lines.length * 1.15)))
   const lineHeight = Math.ceil(fontSize * 1.2)
   const step = fontSize * 1.12
   const top = middle - (step * (lines.length - 1) + lineHeight) / 2
@@ -393,10 +372,17 @@ export function layOutWords(content: string, name: string, style: EditStyle, can
     layers.push(animate(plateLayer, { x: [[from, -canvas.width, GLIDE], [from + enter, 0], [to - 1 - exit, 0, 'easeIn'], [to - 1, canvas.width]] }))
   }
 
+  if (style.rule && enter > 3) {
+    // A short line of colour above the words.
+    const long = short * 0.16
+    const x = align === 'left' ? (canvas.width - width) / 2 : (canvas.width - long) / 2
+    layers.push(animate(inFrames(plate(`${name} line`, { x, y: top - fontSize * 0.42, width: long, height: Math.max(3, short * 0.008) }, { fill: style.accent }), from, to), { width: [[from, 1, GLIDE], [from + enter + 6, long]], ...(align === 'left' ? {} : { x: [[from, long / 2, GLIDE], [from + enter + 6, 0]] }), opacity: [[to - 1 - exit, 1, 'easeIn'], [to - 1, 0]] }))
+  }
+
   lines.forEach((text, index) => {
     const base = createLayer('text', { name: index === 0 ? name : `${name} ${index + 1}`, x: (canvas.width - width) / 2, y: top + index * step, width, height: lineHeight, fill: style.textColor }) as TextLayer
     const layer: TextLayer = {
-      ...base, text, fontSize, fontFamily: style.font, fontStyle: style.fontStyle, align: 'center', inFrame: from, outFrame: to, gradient: style.textGradient ?? null,
+      ...base, text, fontSize, fontFamily: style.font, fontStyle: style.fontStyle, align, ...(spacing ? { letterSpacing: spacing } : {}), inFrame: from, outFrame: to, gradient: style.textGradient ?? null,
       rotation: style.stage === 'prints' ? -2 : 0,
       shadow: card ? null : { color: '#000000', blur: fontSize * 0.22, offsetX: 0, offsetY: fontSize * 0.05 },
     }
@@ -404,7 +390,26 @@ export function layOutWords(content: string, name: string, style: EditStyle, can
     const wait = from + Math.min(index * 6, Math.floor((to - from) / 5)) + (card ? 5 : 0)
     const there = wait + enter
     const gone: Key[] = [[to - 1 - exit, 1, 'easeIn'], [to - 1, 0]]
-    if (style.title === 'stamp') layers.push(animate(layer, { scale: [[wait, 2.6, 'easeIn'], [wait + 6, 0.94, 'easeOut'], [wait + 10, 1], [to - 1, 1.05]], opacity: [[wait, 0], [wait + 4, 1], ...gone] }))
+    const motion = MOTIONS[style.title]
+    if (motion) {
+      const marked = style.title === 'marker'
+      layers.push({ ...layer, ...(marked ? { shadow: null } : {}), inFrame: Math.min(wait, to - 1), motion: { ...motion, color: style.accent, leave: !marked } })
+      return
+    }
+    if (style.title === 'slab') {
+      const side = index % 2 === 0 ? -1 : 1
+      const slab = { ...layer, shadow: null, box: { color: style.accent, opacity: 1, padding: 24, radius: 0, fit: 'lines' as const }, motionBlur: 30 }
+      layers.push(animate(slab, { x: [[wait, side * canvas.width * 1.1, GLIDE], [there, 0], [to - 1 - exit, 0, 'easeIn'], [to - 1, -side * canvas.width * 1.1]] }))
+      return
+    }
+    if (echoed) {
+      // Outlined copies slide out from behind the words.
+      for (const row of [-2, -1, 1, 2]) {
+        if (Math.abs(row) > 1 && step * 5 > canvas.height * 0.7) continue
+        layers.push(animate({ ...layer, id: createId(), name: `${name} (outline)`, fill: '#ffffff00', gradient: null, shadow: null, strokeColor: style.textColor, strokeWidth: Math.max(1, fontSize * 0.012) }, { y: [[wait + 4, 0, GLIDE], [wait + 4 + enter + Math.abs(row) * 3, row * step], [to - 1 - exit, row * step, 'easeIn'], [to - 1, 0]], opacity: [[wait + 3, 0, 'hold'], [wait + 4, 0.7 / Math.abs(row)], [to - 1 - exit, 0.7 / Math.abs(row)], [to - 1, 0]] }))
+      }
+    }
+    if (style.title === 'stamp' || style.title === 'echo') layers.push(animate(layer, { scale: [[wait, 2.6, 'easeIn'], [wait + 6, 0.94, 'easeOut'], [wait + 10, 1], [to - 1, 1.05]], opacity: [[wait, 0], [wait + 4, 1], ...gone] }))
     else if (style.title === 'slide') {
       const side = index % 2 === 0 ? -1 : 1
       layers.push(animate(layer, { x: [[wait, side * canvas.width * 0.5, GLIDE], [there, 0], [to - 1 - exit, 0, 'easeIn'], [to - 1, canvas.width]], opacity: [[wait, 0], [wait + 6, 1], ...gone] }))

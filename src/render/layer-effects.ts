@@ -6,6 +6,7 @@ import { maskPath } from '../engine/masks'
 import type { Layer, LayerMask, PictureAdjust } from '../engine/types'
 import { baseAttrs, geometryAttrs } from './layer-shapes'
 import { gradePicture } from './picture-grade'
+import { drawRepeatedly } from './picture-paint'
 
 /**
  * Masks, motion blur and adjustment layers. They need more than setting
@@ -23,6 +24,8 @@ export interface LayerEffects {
 
 /** Strength 50 leaves the shutter open for one whole frame. */
 const OPEN_AT = 50
+/** Pixels in a frame. Less than this, as when a picture slowly grows, is not seen as a blur. */
+const LEAST_TRAVEL = 2
 /** Powers of two, as pictures are mixed in pairs. */
 const MOST_MOMENTS = 32
 
@@ -52,7 +55,7 @@ export function momentsAt(layer: Layer, frame: number, durationFrames: number, o
   const at = (time: number) => layerOnCanvas(layer, time, durationFrames)
   const ends = [at(first), at(frame), at(last)].map(corners)
   const travel = Math.max(...[1, 2].flatMap((index) => ends[index].map((value, corner) => Math.abs(value - ends[index - 1][corner]))))
-  if (!(travel > 0.6)) return []
+  if (!(travel > LEAST_TRAVEL)) return []
   let count = 4
   while (count < most && count * 3 < travel) count *= 2
   return Array.from({ length: count }, (_, index) => at(first + ((last - first) * (index + 0.5)) / count))
@@ -171,7 +174,8 @@ function drawWith(node: Konva.Shape, effects: LayerEffects, target: SceneCanvas)
         ghost.drawScene(canvas)
         if (effects.mask) cutOut(ghost, effects.mask, onto(scratch('mask', target)), canvas, seen, base)
       }
-      picture = mixed(Math.max(1, poses.length), 0, draw, seen, target)
+      picture = scratch('mix-0', target)
+      drawRepeatedly(() => mixed(Math.max(1, poses.length), 0, draw, seen, target))
     }
     copy(paint, bitmapOf(picture), area, node.getAbsoluteOpacity(), (attrs.globalCompositeOperation as GlobalCompositeOperation) ?? 'source-over')
   } finally {

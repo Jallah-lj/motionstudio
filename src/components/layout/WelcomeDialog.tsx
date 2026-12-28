@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
+import { EDIT_STYLES, editStyle } from '../../engine/edit-styles'
+import type { EditStyleId } from '../../engine/edit-styles'
 import { BLANK_SIZES, TEMPLATES } from '../../engine/templates'
 import type { ProjectTemplate } from '../../engine/templates'
 import type { SummaryWithLocation } from '../../services/persistence/synced-repository'
 import { createProject } from '../../engine/project-factory'
 import type { Project } from '../../engine/types'
 import { listProjects, openProject, startNewProject } from '../../services/project-session'
+import { useAutoEditStore } from '../../stores/auto-edit-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { isPhone } from '../../utils/download'
@@ -14,6 +17,8 @@ import { ThemeMenu } from '../ui/ThemeSwitch'
 import { AccountMenu } from './AccountMenu'
 import { usePhoneLayout } from '../../hooks/usePhoneLayout'
 import { InstallOffer } from './InstallDialog'
+import { usePreviewPictures } from './preview-pictures'
+import { StylePreview } from './StylePreview'
 import { TemplatePreview } from './TemplatePreview'
 import { canInstallDesktopApp, WINDOWS_INSTALLER } from '../../services/desktop'
 import styles from './WelcomeDialog.module.css'
@@ -28,6 +33,8 @@ const front = FAN[FAN.length - 1]
 /** Posters for occasions come first, and what is left follows. */
 const OCCASIONS = ['christmas', 'new-year', 'wedding', 'birthday', 'graduation'].map(template)
 const OTHERS = TEMPLATES.filter((item) => !OCCASIONS.includes(item))
+/** One of each kind, to show how different they are. */
+const PRO_EDITS: readonly EditStyleId[] = ['blockbuster', 'love-story', 'pop-art', 'velocity', 'gallery']
 const SHORT_NAMES: Record<string, string> = { Landscape: 'Wide', Square: 'Square', Portrait: 'Tall' }
 
 const isHolidaySeason = () => [10, 11, 0].includes(new Date().getMonth())
@@ -53,6 +60,7 @@ function Welcome() {
   const [playingId, setPlayingId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const phone = usePhoneLayout()
+  const samples = usePreviewPictures()
   const offer = (
     <div className={styles.offer}>
       <InstallOffer />
@@ -125,6 +133,10 @@ function Welcome() {
       <small>{item.description}</small>
     </button>
   )
+  const edit = (style: EditStyleId) => {
+    useAutoEditStore.getState().change({ style })
+    setProjectDialog('auto-edit')
+  }
   const goTo = (section: string) => pageRef.current?.querySelector(`[data-section="${section}"]`)?.scrollIntoView({ behavior: 'smooth' })
 
   return (
@@ -151,6 +163,9 @@ function Welcome() {
               Projects
             </button>
           )}
+          <button type="button" onClick={() => goTo('pro-edits')}>
+            Pro edits
+          </button>
           <button type="button" onClick={() => goTo('templates')}>
             Templates
           </button>
@@ -238,6 +253,25 @@ function Welcome() {
       )}
 
       {!phone && offer}
+
+      <section className={styles.section} data-section="pro-edits">
+        <header>
+          <h2>Pro edits</h2>
+          <p>Pick one, add your photos and clips, and it cuts them to the beat</p>
+          <button type="button" className={styles.seeAll} disabled={busy} onClick={() => setProjectDialog('auto-edit')} data-testid="pro-edits-all">
+            See all {EDIT_STYLES.length}
+          </button>
+        </header>
+        <div className={styles.posters}>
+          {PRO_EDITS.map((id) => (
+            <button key={id} type="button" className={styles.template} disabled={busy} onClick={() => edit(id)} {...play(`edit-${id}`)} data-testid={`pro-edit-${id}`}>
+              <StylePreview style={id} pictures={samples} width={1080} height={1920} playing={playingId === `edit-${id}`} />
+              <strong>{editStyle(id).name}</strong>
+              <small>{editStyle(id).hint}</small>
+            </button>
+          ))}
+        </div>
+      </section>
 
       <section className={styles.section} data-section="templates">
         <header>

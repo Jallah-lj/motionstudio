@@ -18,6 +18,8 @@ export interface SceneRendererOptions {
   images: ReadonlyMap<string, CanvasImageSource>
   /** Current picture of each video layer, by layer id. The caller keeps it up to date. */
   videos?: ReadonlyMap<string, CanvasImageSource>
+  /** Most pictures mixed into one for motion blur. Fewer are quicker, for small previews. */
+  mostMoments?: number
 }
 
 export class SceneRenderer {
@@ -32,6 +34,7 @@ export class SceneRenderer {
   private readonly images: ReadonlyMap<string, CanvasImageSource>
   private readonly videos: ReadonlyMap<string, CanvasImageSource>
   private readonly detachedContainer: HTMLDivElement | null
+  private readonly mostMoments: number | undefined
 
   constructor(project: Project, scene: Scene, options: SceneRendererOptions) {
     const scale = options.scale ?? 1
@@ -40,6 +43,7 @@ export class SceneRenderer {
     this.height = Math.max(2, Math.round((project.height * scale) / 2) * 2)
     this.images = options.images
     this.videos = options.videos ?? new Map()
+    this.mostMoments = options.mostMoments
     this.detachedContainer = options.container ? null : document.createElement('div')
     this.stage = new Konva.Stage({
       container: options.container ?? this.detachedContainer!,
@@ -87,7 +91,7 @@ export class SceneRenderer {
       const imageReady = resolved.type === 'video' || (resolved.type === 'image' && this.images.has(resolved.assetId))
       if (resolved.type === 'video') (node as Konva.Image).image(this.pictureOf(resolved))
       node.setAttrs({ ...baseAttrs(resolved), ...geometryAttrs(resolved, imageReady) })
-      setEffects(node, effectsAt(layer, resolved, frame, this.durationFrames))
+      setEffects(node, effectsAt(layer, resolved, frame, this.durationFrames, this.mostMoments))
     }
     this.layer.draw()
     return this.layer.getNativeCanvasElement()

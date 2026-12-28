@@ -113,6 +113,33 @@ test('tries another style with the same pictures, and keeps the first video', as
   await expect(page.getByRole('menuitem', { name: 'Our big day', exact: true })).toBeVisible()
 })
 
+test('opens a pro edit from Home, finds others by kind and by keyboard, and makes the video', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('pro-edit-velocity').click()
+  const velocity = page.getByTestId('auto-edit-style-velocity')
+  await expect(velocity).toHaveAttribute('aria-checked', 'true')
+  await expect(velocity).toBeInViewport()
+  // Only what can be seen is drawn.
+  await expect(velocity.locator('canvas').first()).toBeVisible()
+  await expect(page.getByTestId('auto-edit-style-faith').locator('canvas')).toHaveCount(0)
+
+  await page.getByTestId('auto-edit-group-action').click()
+  await expect(velocity).toBeVisible()
+  await expect(page.getByTestId('auto-edit-style-luxury')).toHaveCount(0)
+  await velocity.press('ArrowRight')
+  await expect(page.getByTestId('auto-edit-style-glitch')).toBeFocused()
+  await expect(page.getByTestId('auto-edit-style-glitch')).toHaveAttribute('aria-checked', 'true')
+
+  await page.getByTestId('auto-edit-files').setInputFiles([await photo(page, 'one.png', '#2040a0', 720, 1280), await photo(page, 'two.png', '#20a040', 720, 1280), { name: 'clip.mp4', mimeType: 'video/mp4', buffer: await recordClip(page) }])
+  await expect(page.getByTestId('auto-edit-item')).toHaveCount(3, { timeout: 20_000 })
+  await page.getByTestId('auto-edit-title').fill('Launch')
+  await page.getByTestId('auto-edit-make').click()
+  await expect(page.getByTestId('auto-edit-dialog')).toHaveCount(0, { timeout: 15_000 })
+  const names = (await stored(page)).scenes[0].layers.map((layer) => layer.name)
+  expect(names).toContain('Glitch')
+  expect(names).toContain('Colour split')
+})
+
 test('makes copies in other sizes and leaves the original alone', async ({ page }) => {
   await openEditor(page)
   await page.getByTestId('image-input').setInputFiles(await photo(page, 'photo.png', '#2040a0'))
