@@ -58,10 +58,16 @@ export function connectTikTok(): boolean {
   return window.open('/api/tiktok/login', 'motionstudio-tiktok', 'popup,width=560,height=760') !== null
 }
 
-/** Calls `changed` when the TikTok window may have finished. */
-export function watchTikTok(changed: (connected?: boolean) => void): () => void {
+function connectProblem(reason: string): string {
+  if (reason === 'access_denied') return 'TikTok was not connected. Allow both permissions on TikTok’s page, then try again.'
+  if (reason === 'expired') return 'That TikTok sign-in took too long. Connect again.'
+  return `TikTok could not finish connecting. Try again in a minute. If it keeps happening, tell us this code: ${reason}`
+}
+
+/** Calls `changed` when the TikTok window may have finished, with what went wrong if it said so. */
+export function watchTikTok(changed: (problem?: string) => void): () => void {
   const channel = new BroadcastChannel(CHANNEL)
-  channel.onmessage = ({ data }) => changed(data === true)
+  channel.onmessage = ({ data }) => changed(data === true ? undefined : connectProblem(String(data)))
   // Some phones finish in another tab without a message.
   const back = () => changed()
   window.addEventListener('focus', back)

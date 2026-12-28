@@ -39,10 +39,12 @@ describe('TikTok server', () => {
     const { ask, asked } = tiktok({ 'oauth/token': () => json({ access_token: 'secret-access', refresh_token: 'secret-refresh', expires_in: 7200, scope: 'user.info.basic,video.upload' }), 'user/info': () => json({ data: { user: { display_name: 'Ama <b>' } } }) })
     const back = (state: string) => new Request(`${SITE}/api/tiktok/callback?code=c&state=${state}`, { headers: { Cookie: 'tiktok_state=right' } })
     const wrong = await handleTikTok(back('wrong'), env, ask)
-    expect(await wrong.text()).toContain('was not connected')
+    expect(await wrong.text()).toContain('postMessage("expired")')
     expect(asked).toHaveLength(0)
 
     const right = await handleTikTok(back('right'), env, ask)
+    // TikTok refuses the form when a charset is named.
+    expect(new Request(asked[0].url, asked[0].init).headers.get('Content-Type')).toBe('application/x-www-form-urlencoded')
     const set = right.headers.getSetCookie().find((value) => value.startsWith('tiktok_session='))!
     expect(set).toContain('HttpOnly; Secure; SameSite=Lax')
     expect(set).not.toContain('secret')
@@ -55,6 +57,16 @@ describe('TikTok server', () => {
     const { ask } = tiktok({ 'oauth/token': () => json({ access_token: 'a', refresh_token: 'b', expires_in: 7200, scope: 'user.info.basic' }) })
     const response = await handleTikTok(new Request(`${SITE}/api/tiktok/callback?code=c&state=s`, { headers: { Cookie: 'tiktok_state=s' } }), env, ask)
     expect(response.headers.getSetCookie().some((value) => value.startsWith('tiktok_session='))).toBe(false)
+    expect(await response.text()).toContain('postMessage("access_denied")')
+  })
+
+  it('says why TikTok refused to connect, without passing on anything unsafe', async () => {
+    const page = async (error: string) => {
+      const { ask } = tiktok({ 'oauth/token': () => json({ error }) })
+      return (await handleTikTok(new Request(`${SITE}/api/tiktok/callback?code=c&state=s`, { headers: { Cookie: 'tiktok_state=s' } }), env, ask)).text()
+    }
+    expect(await page('invalid_client')).toContain('postMessage("invalid_client")')
+    expect(await page('</script><b>')).toContain('postMessage("unknown")')
   })
 
   it('refuses other sites, strangers and altered cookies', async () => {

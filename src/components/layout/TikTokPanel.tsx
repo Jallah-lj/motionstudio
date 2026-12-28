@@ -14,8 +14,8 @@ export function TikTokPanel({ file, name: known, onBusy, onSave, onClose }: { fi
 
   useEffect(
     () =>
-      watchTikTok((connected) => {
-        if (connected === false) setProblem('TikTok was not connected. Allow both permissions on TikTok’s page, then try again.')
+      watchTikTok((failed) => {
+        if (failed) setProblem(failed)
         void tiktokAccount().then((account) => {
           if (!account?.name) return
           setName(account.name)

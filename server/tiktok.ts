@@ -60,13 +60,18 @@ async function open(sealed: string | undefined, secret: string): Promise<Session
   }
 }
 
-/** The page the TikTok window ends on. It tells the editor and closes itself. */
-function closingPage(connected: boolean): Response {
+/** TikTok calls the form malformed when its type also names a charset, which fetch adds by itself. */
+const form = (fields: Record<string, string>): RequestInit => ({ method: 'POST', body: new URLSearchParams(fields).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } })
+
+/** The page the TikTok window ends on. It tells the editor how it went and closes itself. */
+function closingPage(problem: string | null): Response {
+  const connected = problem === null
+  const result = connected || (/^[a-z_]{1,40}$/.test(problem) ? problem : 'unknown')
   const nonce = encode(crypto.getRandomValues(new Uint8Array(16)))
   const words = connected ? 'TikTok is connected. You can close this page and go back to MotionStudio.' : 'TikTok was not connected. Close this page and try again in MotionStudio.'
   const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>MotionStudio</title>
 <style>:root{color-scheme:dark light}body{display:grid;place-content:center;min-height:90vh;margin:0;padding:24px;font:17px/1.5 system-ui,sans-serif;text-align:center}</style>
-<p>${words}</p><script nonce="${nonce}">new BroadcastChannel('motionstudio-tiktok').postMessage(${connected});close()</script></html>`
+<p>${words}</p><script nonce="${nonce}">new BroadcastChannel('motionstudio-tiktok').postMessage(${JSON.stringify(result)});close()</script></html>`
   const headers = new Headers({
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store',
@@ -84,12 +89,12 @@ export async function handleTikTok(request: Request, env: TikTokEnvironment, ask
   if (!key || !secret) return answer(action === 'GET status' ? 200 : 503, { available: false })
   const redirect = `${url.origin}${PATH}/callback`
 
-  const token = async (fields: Record<string, string>, name = ''): Promise<Session | null> => {
-    const response = await ask(`${API}/oauth/token/`, { method: 'POST', body: new URLSearchParams({ client_key: key, client_secret: secret, ...fields }) })
-    const data = (await response.json().catch(() => null)) as { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string } | null
-    if (!response.ok || !data?.access_token || !data.refresh_token) return null
+  const token = async (fields: Record<string, string>, name = ''): Promise<Session | string> => {
+    const response = await ask(`${API}/oauth/token/`, form({ client_key: key, client_secret: secret, ...fields }))
+    const data = (await response.json().catch(() => null)) as { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string; error?: string } | null
+    if (!response.ok || !data?.access_token || !data.refresh_token) return data?.error || 'unknown'
     // People can untick a permission on TikTok's page. Without this one nothing can be sent.
-    if (data.scope && !data.scope.split(',').includes('video.upload')) return null
+    if (data.scope && !data.scope.split(',').includes('video.upload')) return 'access_denied'
     return { access: data.access_token, refresh: data.refresh_token, until: Date.now() + (data.expires_in ?? 0) * 1000, name }
   }
   const keep = async (session: Session) => cookie(SESSION, await seal(session, secret), 180 * 86400)
@@ -104,17 +109,17 @@ export async function handleTikTok(request: Request, env: TikTokEnvironment, ask
     const code = url.searchParams.get('code')
     const state = readCookie(request, STATE)
     // The same browser must have started this, or a stranger's account could be slipped in.
-    if (!code || !state || url.searchParams.get('state') !== state) return closingPage(false)
+    if (!code || !state || url.searchParams.get('state') !== state) return closingPage(url.searchParams.get('error') ?? 'expired')
     try {
       const session = await token({ grant_type: 'authorization_code', code, redirect_uri: redirect })
-      if (!session) return closingPage(false)
+      if (typeof session === 'string') return closingPage(session)
       const info = await ask(`${API}/user/info/?fields=open_id,display_name`, { headers: { Authorization: `Bearer ${session.access}` } })
       const profile = (await info.json().catch(() => null)) as { data?: { user?: { display_name?: string } } } | null
-      const page = closingPage(true)
+      const page = closingPage(null)
       page.headers.append('Set-Cookie', await keep({ ...session, name: (profile?.data?.user?.display_name ?? '').slice(0, 80) }))
       return page
     } catch {
-      return closingPage(false)
+      return closingPage('network')
     }
   }
 
@@ -127,7 +132,7 @@ export async function handleTikTok(request: Request, env: TikTokEnvironment, ask
 
   try {
     if (action === 'POST disconnect') {
-      await ask(`${API}/oauth/revoke/`, { method: 'POST', body: new URLSearchParams({ client_key: key, client_secret: secret, token: session.access }) }).catch(() => undefined)
+      await ask(`${API}/oauth/revoke/`, form({ client_key: key, client_secret: secret, token: session.access })).catch(() => undefined)
       return answer(200, {}, [cookie(SESSION, '', 0)])
     }
 
@@ -143,8 +148,9 @@ export async function handleTikTok(request: Request, env: TikTokEnvironment, ask
 
     const cookies: string[] = []
     if (session.until < Date.now() + 60_000) {
-      session = await token({ grant_type: 'refresh_token', refresh_token: session.refresh }, session.name)
-      if (!session) return answer(401, { reason: 'connect' }, [cookie(SESSION, '', 0)])
+      const renewed = await token({ grant_type: 'refresh_token', refresh_token: session.refresh }, session.name)
+      if (typeof renewed === 'string') return answer(401, { reason: 'connect' }, [cookie(SESSION, '', 0)])
+      session = renewed
       cookies.push(await keep(session))
     }
     const call = async (path: string, body: object) => {

@@ -4,15 +4,15 @@ import type { BrowserContext, Page } from '@playwright/test'
 test.use({ serviceWorkers: 'block' })
 
 /** Stands in for the website's server and TikTok. */
-async function fakeServer(context: BrowserContext, { testing = true, refusal = '' } = {}) {
+async function fakeServer(context: BrowserContext, { testing = true, refusal = '', signIn = '' } = {}) {
   const seen = { name: null as string | null, bytes: 0, size: 0, checks: 0 }
   await context.route('**/api/tiktok/*', async (route) => {
     const request = route.request()
     const action = new URL(request.url()).pathname.split('/').pop()
     if (action === 'status') return route.fulfill({ json: { available: true, testing, name: seen.name } })
     if (action === 'login') {
-      seen.name = 'Ama Studio'
-      return route.fulfill({ contentType: 'text/html', body: "<script>new BroadcastChannel('motionstudio-tiktok').postMessage(true);close()</script>" })
+      if (!signIn) seen.name = 'Ama Studio'
+      return route.fulfill({ contentType: 'text/html', body: `<script>new BroadcastChannel('motionstudio-tiktok').postMessage(${signIn ? JSON.stringify(signIn) : 'true'});close()</script>` })
     }
     if (action === 'start') {
       seen.size = (request.postDataJSON() as { size: number }).size
@@ -49,6 +49,14 @@ test('connects TikTok and sends the finished video as a draft', async ({ page, c
   expect(seen.bytes).toBeGreaterThan(5000)
   await page.getByTestId('tiktok-done').click()
   await expect(page.getByTestId('export-dialog')).toHaveCount(0)
+})
+
+test('does not blame the permissions when connecting fails for another reason', async ({ page, context }) => {
+  await fakeServer(context, { signIn: 'invalid_client' })
+  await exportForTikTok(page)
+  await page.getByTestId('tiktok-connect').click()
+  await expect(page.getByTestId('tiktok-problem')).toContainText('invalid_client')
+  await expect(page.getByTestId('tiktok-connect')).toBeVisible()
 })
 
 test('says why TikTok refused and keeps the video', async ({ page, context }) => {
