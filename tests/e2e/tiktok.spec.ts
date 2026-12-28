@@ -89,3 +89,18 @@ test('is not offered to others while TikTok has not approved it', async ({ page,
   await expect(page.getByTestId('export-start')).toBeEnabled()
   await expect(page.getByTestId('export-tiktok')).toHaveCount(0)
 })
+
+// TikTok only approves websites that show these without opening a menu.
+for (const [name, size] of [['a computer', { width: 1366, height: 768 }], ['a phone', { width: 390, height: 844 }]] as const) {
+  test(`the first screen shows the privacy policy and terms on ${name}`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await page.goto('/')
+    const legal = page.getByTestId('home-legal')
+    for (const [label, path] of [['Privacy policy', '/privacy.html'], ['Terms of service', '/terms.html']]) {
+      const link = legal.getByRole('link', { name: label })
+      await expect(link).toBeInViewport({ ratio: 1 })
+      expect(new URL((await link.getAttribute('href'))!).pathname).toBe(path)
+      expect((await page.request.get(path)).ok()).toBe(true)
+    }
+  })
+}

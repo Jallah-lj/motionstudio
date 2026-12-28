@@ -171,6 +171,27 @@
   border-radius: 3px;
 }
 
+.legal {
+  display: flex;
+  gap: 20px;
+  margin-top: 10px;
+}
+
+.legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.legal a:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .fan {
   position: relative;
   height: 424px;
@@ -556,6 +577,14 @@
   }
   .blanks i {
     border-color: #d9b95b;
+  }
+  .legal {
+    justify-content: center;
+    margin: 6px 0 -12px;
+  }
+  .legal a,
+  .legal a:hover {
+    color: rgba(246, 241, 230, 0.78);
   }
   .section {
     padding: 22px 16px 6px;

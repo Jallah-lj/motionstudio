@@ -21,7 +21,7 @@ import { InstallOffer } from './InstallDialog'
 import { usePreviewPictures } from './preview-pictures'
 import { StylePreview } from './StylePreview'
 import { TemplatePoster } from './TemplatePoster'
-import { canInstallDesktopApp, WINDOWS_INSTALLER } from '../../services/desktop'
+import { canInstallDesktopApp, getPublicOrigin, WINDOWS_INSTALLER } from '../../services/desktop'
 import styles from './WelcomeDialog.module.css'
 
 /** More are behind a button, so the templates stay close. */
@@ -226,6 +226,10 @@ function Welcome() {
                 {SHORT_NAMES[size.name] ?? size.name}
               </button>
             ))}
+          </div>
+          <div className={styles.legal} data-testid="home-legal">
+            <a href={`${getPublicOrigin()}/privacy.html`} target="_blank" rel="noreferrer">Privacy policy</a>
+            <a href={`${getPublicOrigin()}/terms.html`} target="_blank" rel="noreferrer">Terms of service</a>
           </div>
         </div>
       </section>
