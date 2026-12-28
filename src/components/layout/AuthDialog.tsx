@@ -3,7 +3,7 @@ import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from '
 import { isGoogleSignInAvailable, sendPasswordReset, signIn, signInWithGoogle, signUp } from '../../services/cloud/cloud-session'
 import { useAuthStore } from '../../stores/auth-store'
 import { useEditorStore } from '../../stores/editor-store'
-import { getDesktop } from '../../services/desktop'
+import { getDesktop, getPublicOrigin } from '../../services/desktop'
 import { Icons } from '../icons'
 import { MIN_PASSWORD, passwordStrength } from './password-strength'
 import { Logo } from '../ui/Logo'
@@ -346,6 +346,9 @@ function AuthDialogContent() {
             </button>
             {getDesktop() && <p className={styles.note}>Signed up with Google? Use “Forgot password?” to set a password for this app.</p>}
             <p className={styles.note}>Without an account, projects are saved on this device only.</p>
+            <p className={styles.note}>
+              <a href={`${getPublicOrigin()}/privacy.html`} target="_blank" rel="noreferrer">Privacy policy</a> · <a href={`${getPublicOrigin()}/terms.html`} target="_blank" rel="noreferrer">Terms of service</a>
+            </p>
           </footer>
         </section>
       </div>

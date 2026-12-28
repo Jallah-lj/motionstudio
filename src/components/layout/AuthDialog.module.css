@@ -716,6 +716,15 @@
   text-align: center;
 }
 
+.note a {
+  color: var(--color-text-muted);
+  text-underline-offset: 2px;
+}
+
+.note a:hover {
+  color: var(--color-text);
+}
+
 /* ---------- Responsive & reduced motion ---------- */
 
 @media (max-width: 760px) {
