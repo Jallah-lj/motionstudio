@@ -1,0 +1,57 @@
+.hint {
+  margin: 0 0 10px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 8px;
+}
+
+.grid button {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 0 0 8px;
+  overflow: hidden;
+  background: var(--color-input);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.25;
+  transition: background-color 120ms ease, color 120ms ease, scale 120ms ease-out;
+}
+
+.grid button:hover:not(:disabled) {
+  background: var(--color-hover-strong);
+  color: var(--color-text);
+}
+
+.grid button:active:not(:disabled) {
+  scale: 0.97;
+}
+
+.grid button:disabled {
+  opacity: 0.4;
+}
+
+.stage {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 96 / 60;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+
+.stage > div {
+  width: 100%;
+  border-radius: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grid button {
+    transition: none;
+  }
+}

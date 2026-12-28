@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { layerOnCanvas } from '../../engine/layer-transitions'
 import type { Layer } from '../../engine/types'
+import { playWhilePointedAt } from './play-while-pointed-at'
 import styles from './MotionPreview.module.css'
 
 interface MotionPreviewProps {
@@ -27,14 +28,24 @@ function pictureStyle(url?: string) {
   return url ? { backgroundImage: 'url("' + url + '")', backgroundSize: 'cover', backgroundPosition: 'center' } : undefined
 }
 
+function maskPath({ mask }: Layer): string {
+  if (!mask) return 'none'
+  const share = (value: number) => `${value * 100}%`
+  const [left, top] = [mask.x - mask.width / 2, mask.y - mask.height / 2]
+  return mask.shape === 'ellipse'
+    ? `ellipse(${share(mask.width / 2)} ${share(mask.height / 2)} at ${share(mask.x)} ${share(mask.y)})`
+    : `inset(${share(top)} ${share(1 - left - mask.width)} ${share(1 - top - mask.height)} ${share(left)})`
+}
+
 function styleAt(layer: Layer, frame: number, durationFrames: number): Keyframe {
   const at = layerOnCanvas(layer, frame, durationFrames)
   return {
     width: `${at.width}px`,
     height: `${at.height}px`,
     opacity: at.visible ? at.opacity : 0,
-    transform: `translate(${at.x}px, ${at.y}px) rotate(${at.rotation}deg) scale(${at.scale})`,
-    clipPath: at.reveal < 1 ? `inset(0 ${(1 - at.reveal) * 100}% 0 0)` : 'none',
+    // The engine turns the lower edge away for a positive level tilt; CSS turns it closer.
+    transform: `translate(${at.x}px, ${at.y}px) perspective(${Math.max(at.width, at.height) * 2.2}px) rotateX(${-(at.tiltX ?? 0)}deg) rotateY(${at.tiltY ?? 0}deg) rotate(${at.rotation}deg) scale(${at.scale})`,
+    clipPath: at.reveal < 1 ? `inset(0 ${(1 - at.reveal) * 100}% 0 0)` : maskPath(at),
   }
 }
 
@@ -78,16 +89,10 @@ export function MotionPreview({ layers, width, height, fps, durationFrames, stil
       })
       if (after && typeof after.animate === 'function') running.push(after.animate(change, timing))
     }
-    trigger.addEventListener('pointerenter', play)
-    trigger.addEventListener('focus', play)
-    trigger.addEventListener('pointerleave', stop)
-    trigger.addEventListener('blur', stop)
+    const forget = playWhilePointedAt(trigger, play, stop)
     return () => {
+      forget()
       stop()
-      trigger.removeEventListener('pointerenter', play)
-      trigger.removeEventListener('focus', play)
-      trigger.removeEventListener('pointerleave', stop)
-      trigger.removeEventListener('blur', stop)
     }
   }, [layers, fps, durationFrames, changesAt])
 

@@ -15,6 +15,7 @@ import { TEMPLATES } from '../../src/engine/templates'
 import { createTransition } from '../../src/engine/transitions'
 import type { TextLayer, AudioAsset, ImageAsset, Layer, Project, VideoAsset } from '../../src/engine/types'
 import { shiftLayerInTime } from '../../src/engine/video-operations'
+import { withEmbedded } from './helpers'
 
 const PIXEL = 'data:image/png;base64,iVBORw0KGgo='
 const photo = (id: string, width: number, height: number): ImageAsset => ({ id, name: id, mimeType: 'image/png', width, height, dataUrl: PIXEL })
@@ -145,7 +146,7 @@ describe('other sizes', () => {
   })
 
   it.each(TEMPLATES.map((template) => [template.id, template] as const))('fits the %s template into every size', (_, template) => {
-    const project = template.create()
+    const project = withEmbedded(template.create())
     for (const target of OUTPUT_SIZES) {
       const resized = resizeProject(project, target, 'fill')
       expectValid(resized)
@@ -221,7 +222,7 @@ describe('auto edit', () => {
 
   it.each(EDIT_STYLES.map(({ id }) => id))('makes a complete, valid %s video', (style) => {
     const project = autoEdit({ items, style, width: 1080, height: 1920, seconds: 15, music: { asset: song(4), offset: 0, beats: beats.filter((beat) => beat < 4) }, title: 'Our big day', ending: 'Thank you', keepSound: false })
-    expectValid(project)
+    expectValid(withEmbedded(project))
     const [scene] = project.scenes
     expect(scene.durationFrames / project.fps).toBeGreaterThan(12)
     expect(scene.durationFrames / project.fps).toBeLessThan(18)
@@ -252,7 +253,7 @@ describe('auto edit', () => {
   })
 
   it.each([['wide', 1920, 1080], ['square', 1080, 1080]] as const)('makes valid videos of every style on a %s canvas', (_, width, height) => {
-    for (const { id } of EDIT_STYLES) expectValid(autoEdit({ items, style: id, width, height, seconds: 30, music: null, title: 'A title with quite a few words in it', ending: 'Bye', keepSound: true }))
+    for (const { id } of EDIT_STYLES) expectValid(withEmbedded(autoEdit({ items, style: id, width, height, seconds: 30, music: null, title: 'A title with quite a few words in it', ending: 'Bye', keepSound: true })))
   })
 
   it('works with one photo, no music and a long title', () => {

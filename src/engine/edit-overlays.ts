@@ -261,7 +261,14 @@ const sparkles: Overlay = ({ shots, canvas: { width, height, fps } }) => {
 
 const snow: Overlay = ({ shots, canvas }) => createEffect('snow', { frame: 0, fps: canvas.fps, durationFrames: endOf(shots), width: canvas.width, height: canvas.height })
 
+/** Fire along the bottom edge. */
+const flames: Overlay = ({ shots, canvas: { width, height } }) => {
+  const thick = height * 0.02
+  return [inFrames({ ...plate('Flames', { x: -width * 0.02, y: height - thick * 0.6, width: width * 1.04, height: thick }, { fill: '#ff6a14' }), fire: { height: Math.round(height * 0.3), heat: 66, color: '#ff6a14', only: true } } as Layer, 0, endOf(shots))]
+}
+
 export const OVERLAYS = {
+  flames,
   shapes, dots, corners, recording, tape, wash, ticker, counter, flare, burn, line, sparkles, snow,
   embers: floating({ shape: 'circle', colors: ['#ffb347', '#ff7a1a', '#ffe08a'], up: true, size: [0.004, 0.013], turn: 0, glow: 2.4 }),
   hearts: floating({ shape: 'heart', colors: ['#ff5d7d', '#ff9db0', '#ffffff'], up: true, size: [0.022, 0.075], turn: 24, glow: 0 }),

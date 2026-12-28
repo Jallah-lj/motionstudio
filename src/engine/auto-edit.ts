@@ -9,6 +9,7 @@ import type { Moment } from './picture-insight'
 import { editStyle } from './edit-styles'
 import type { EditStyleId } from './edit-styles'
 import { LOOKS, sanitizeSpeed } from './layer-looks'
+import { propAssetsOf } from './props'
 import { createImageLayer, createLayer, createProject, createVideoLayer } from './project-factory'
 import type { AudioAsset, AudioClip, ImageAsset, Layer, PictureAdjust, Project, VideoAsset } from './types'
 
@@ -159,7 +160,7 @@ export function autoEdit(options: EditOptions): Project {
   const unique = <T extends { id: string }>(assets: T[]) => [...new Map(assets.map((asset) => [asset.id, asset])).values()]
   return {
     ...project,
-    assets: unique(items.flatMap((item) => (item.kind === 'photo' ? [item.asset] : []))),
+    assets: unique([...items.flatMap((item) => (item.kind === 'photo' ? [item.asset] : [])), ...propAssetsOf(layers)]),
     videoAssets: unique(items.flatMap((item) => (item.kind === 'video' ? [item.asset] : []))),
     audioAssets: music ? [music.asset] : [],
     scenes: [

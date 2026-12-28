@@ -330,6 +330,8 @@ export function projectToLottie(project: Project, sceneIndex = 0, speed = 1): Lo
     }
   })
   if (scene.layers.some((layer) => layer.mask)) warnings.push('Masks are not included in Lottie files; the whole layer shows.')
+  if (scene.layers.some((layer) => layer.fire)) warnings.push('Fire is not included in Lottie files.')
+  if (scene.layers.some((layer) => layer.tiltX || layer.tiltY || layer.animation.tracks.tiltX || layer.animation.tracks.tiltY)) warnings.push('3D tilt is not included in Lottie files.')
   if (scene.layers.some((layer) => layer.motionBlur)) warnings.push('Motion blur is not included in Lottie files.')
   if (scene.layers.some((layer) => layer.shadow)) warnings.push('Shadows and glows are not included in Lottie files.')
   if (scene.layers.some((layer) => layer.type === 'image' && layer.strokeWidth > 0)) warnings.push('Image outlines are not included in Lottie files.')

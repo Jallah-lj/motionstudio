@@ -19,7 +19,7 @@ export function ProjectMedia({ onAdded }: { onAdded: () => void }) {
   const ids = useSelectionStore((state) => state.selectedIds)
   const layers = useProjectStore(selectLayers)
   const selected = layers.find((layer) => ids.length === 1 && layer.id === ids[0])
-  const target = selected?.type === 'image' && !selected.locked ? selected : photoSlots(layers).find((layer) => !layer.locked && layer.visible)
+  const target = (selected?.type === 'image' || selected?.type === 'video') && !selected.locked ? selected : photoSlots(layers).find((layer) => !layer.locked && layer.visible)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
@@ -66,13 +66,13 @@ export function ProjectMedia({ onAdded }: { onAdded: () => void }) {
     try {
       if (!('width' in item)) {
         if (!placeSound(item)) return
+      } else if (replace && target) {
+        store.replacePictures(new Map([[target.id, item]]))
+        selection.setSelection([target.id])
       } else if ('durationSeconds' in item) {
         const layer = store.addVideoLayer(item, startFrame)
         end = layer.outFrame ?? undefined
         selection.setSelection([layer.id])
-      } else if (replace && target) {
-        store.replacePictures(new Map([[target.id, item]]))
-        selection.setSelection([target.id])
       } else if (!placeImage(item)) return
       useEditorStore.getState().setTool('select')
       onAdded()
@@ -103,7 +103,7 @@ export function ProjectMedia({ onAdded }: { onAdded: () => void }) {
               <small>{missing ? 'Video unavailable' : 'durationSeconds' in item ? item.durationSeconds.toFixed(1) + ' s' : item.width + ' × ' + item.height}</small>
               <div className={styles.actions}>
                 <button type="button" disabled={missing} onClick={() => add(item)}>Add</button>
-                {target && 'width' in item && 'dataUrl' in item && target.assetId !== item.id && <button type="button" title={'Replace ' + target.name} onClick={() => add(item, true)}>{target.assetId === PHOTO_SLOT_ID ? 'Fill slot' : 'Replace'}</button>}
+                {target && 'width' in item && target.assetId !== item.id && <button type="button" disabled={missing} title={'Replace ' + target.name} onClick={() => add(item, true)}>{target.assetId === PHOTO_SLOT_ID ? 'Fill slot' : 'Replace'}</button>}
                 <button type="button" aria-pressed={!!pinned} title={pinned ? 'Remove from saved media. Files in use stay in the project.' : 'Keep even if all clips are removed'} onClick={() => {
                   const store = useProjectStore.getState()
                   if (pinned) store.unpinMedia(item.id)

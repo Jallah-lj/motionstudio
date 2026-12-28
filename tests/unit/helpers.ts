@@ -3,6 +3,7 @@ import { useEditorStore } from '../../src/stores/editor-store'
 import { useProjectStore } from '../../src/stores/project-store'
 import { useSelectionStore } from '../../src/stores/selection-store'
 import { createProject } from '../../src/engine/project-factory'
+import type { Project } from '../../src/engine/types'
 
 const initial = {
   project: useProjectStore.getState(),
@@ -44,3 +45,6 @@ export class MemoryStorage implements Storage {
     this.data.set(key, String(value))
   }
 }
+
+/** Pictures that come with the app are files here; a started project holds them itself. */
+export const withEmbedded = (project: Project): Project => ({ ...project, assets: project.assets.map((asset) => ({ ...asset, dataUrl: asset.dataUrl.startsWith('data:') ? asset.dataUrl : 'data:image/webp;base64,AAAA' })) })

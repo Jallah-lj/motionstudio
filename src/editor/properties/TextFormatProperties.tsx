@@ -9,6 +9,7 @@ import type { KineticStyle } from '../../engine/kinetic-text'
 import { layerOnCanvas } from '../../engine/layer-transitions'
 import { applyKinetic, measureWith } from '../../services/kinetic-text'
 import { TEXT_CASES, TEXT_ORDERS, TEXT_UNITS } from '../../engine/types'
+import { playWhilePointedAt } from '../../components/ui/play-while-pointed-at'
 import type { LayerPatch, TextBox, TextCase, TextLayer, TextLook, TextMotion, TextMotionKind, TextOrder } from '../../engine/types'
 import { arrivalFrames } from '../../render/text-layout'
 import { layoutOf, richTextScene } from '../../render/rich-text'
@@ -341,7 +342,7 @@ function KineticSample({ style }: { style: KineticStyle }) {
 const SAMPLE = { width: 84, height: 40, fps: 60, frames: 100 }
 
 /** The animation itself on a few letters, drawn by the same code as the canvas. Plays while pointed at. */
-function MotionSample({ kind }: { kind: TextMotionKind }) {
+export function MotionSample({ kind, by = kind === 'marker' ? 'word' : 'letter', order }: { kind: TextMotionKind; by?: TextMotion['by']; order?: TextOrder }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const theme = useThemeStore((state) => state.theme)
   useEffect(() => {
@@ -355,8 +356,8 @@ function MotionSample({ kind }: { kind: TextMotionKind }) {
     const motion = createTextMotion(kind, SAMPLE.fps)
     const draw = (since: number) => {
       const layer = {
-        type: 'text', text: kind === 'marker' ? 'Abc de' : 'Abcde', width: SAMPLE.width, height: 24, fontSize: 20, fontFamily: 'Inter, "Segoe UI", system-ui, sans-serif', fontStyle: 'bold', align: 'center', fill: getComputedStyle(canvas).color,
-        strokeWidth: 0, reveal: 1, gradient: null, motion: { ...motion, by: kind === 'marker' ? 'word' : 'letter', stagger: kind === 'marker' ? 16 : 5 }, played: { since, left: null },
+        type: 'text', text: by === 'letter' ? 'Abcde' : 'Abc de', width: SAMPLE.width, height: 24, fontSize: 20, fontFamily: 'Inter, "Segoe UI", system-ui, sans-serif', fontStyle: 'bold', align: 'center', fill: getComputedStyle(canvas).color,
+        strokeWidth: 0, reveal: 1, gradient: null, motion: { ...motion, by, order, stagger: by === 'letter' ? 5 : 16 }, played: { since, left: null },
       } as unknown as TextLayer
       context.setTransform(density, 0, 0, density, 0, 0)
       context.clearRect(0, 0, SAMPLE.width, SAMPLE.height)
@@ -382,12 +383,11 @@ function MotionSample({ kind }: { kind: TextMotionKind }) {
       }
       running = requestAnimationFrame(step)
     }
-    const events = [['pointerenter', play], ['focus', play], ['pointerleave', stop], ['blur', stop]] as const
-    for (const [name, handler] of events) trigger.addEventListener(name, handler)
+    const forget = playWhilePointedAt(trigger, play, stop)
     return () => {
       cancelAnimationFrame(running)
-      for (const [name, handler] of events) trigger.removeEventListener(name, handler)
+      forget()
     }
-  }, [kind, theme])
+  }, [kind, by, order, theme])
   return <canvas ref={ref} className={styles.sample} aria-hidden="true" />
 }

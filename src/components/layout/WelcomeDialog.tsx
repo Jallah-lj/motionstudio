@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { EDIT_STYLES, editStyle } from '../../engine/edit-styles'
 import type { EditStyleId } from '../../engine/edit-styles'
-import { BLANK_SIZES, TEMPLATES } from '../../engine/templates'
-import type { ProjectTemplate } from '../../engine/templates'
+import { BLANK_SIZES, TEMPLATE_CATEGORIES, TEMPLATES } from '../../engine/templates'
+import type { ProjectTemplate, TemplateCategory } from '../../engine/templates'
 import type { SummaryWithLocation } from '../../services/persistence/synced-repository'
 import { createProject } from '../../engine/project-factory'
 import type { Project } from '../../engine/types'
 import { listProjects, openProject, startNewProject } from '../../services/project-session'
+import { fitWords } from '../../services/fit-words'
 import { useAutoEditStore } from '../../stores/auto-edit-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
@@ -19,7 +20,7 @@ import { usePhoneLayout } from '../../hooks/usePhoneLayout'
 import { InstallOffer } from './InstallDialog'
 import { usePreviewPictures } from './preview-pictures'
 import { StylePreview } from './StylePreview'
-import { TemplatePreview } from './TemplatePreview'
+import { TemplatePoster } from './TemplatePoster'
 import { canInstallDesktopApp, WINDOWS_INSTALLER } from '../../services/desktop'
 import styles from './WelcomeDialog.module.css'
 
@@ -28,13 +29,16 @@ const RECENT_LIMIT = 4
 
 const template = (id: string) => TEMPLATES.find((item) => item.id === id)!
 /** The three posters at the top; the last one lies in front. */
-const FAN = ['wedding', 'new-year', 'christmas'].map(template)
+const FAN = ['newspaper', 'phone-3d', 'fire-portrait'].map(template)
 const front = FAN[FAN.length - 1]
-/** Posters for occasions come first, and what is left follows. */
-const OCCASIONS = ['christmas', 'new-year', 'wedding', 'birthday', 'graduation'].map(template)
-const OTHERS = TEMPLATES.filter((item) => !OCCASIONS.includes(item))
+/** Shown until a category is chosen: something of every kind, and what fits the time of the year first. */
+const SEASON = ['christmas', 'new-year']
+const PICKS = ['retro-tv', 'newspaper', 'fire-portrait', 'phone-3d', 'magazine-cover', 'neon-sign', 'shop-promo', 'burning-title', 'wedding', 'birthday', 'kinetic-sale', 'gold-award']
+const popular = () => (isHolidaySeason() ? [...SEASON, ...PICKS] : [...PICKS, ...SEASON]).map(template)
+type Shelf = TemplateCategory | 'popular' | 'all'
+const shelfOf = (shelf: Shelf) => (shelf === 'popular' ? popular() : shelf === 'all' ? TEMPLATES : TEMPLATES.filter(({ category }) => category === shelf))
 /** One of each kind, to show how different they are. */
-const PRO_EDITS: readonly EditStyleId[] = ['blockbuster', 'love-story', 'pop-art', 'velocity', 'gallery']
+const PRO_EDITS: readonly EditStyleId[] = ['up-in-flames', 'retro-tv', 'front-page', 'deep-space', 'blockbuster']
 const SHORT_NAMES: Record<string, string> = { Landscape: 'Wide', Square: 'Square', Portrait: 'Tall' }
 
 const isHolidaySeason = () => [10, 11, 0].includes(new Date().getMonth())
@@ -59,6 +63,7 @@ function Welcome() {
   const [intro, setIntro] = useState(true)
   const [playingId, setPlayingId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [shelf, setShelf] = useState<Shelf>('popular')
   const phone = usePhoneLayout()
   const samples = usePreviewPictures()
   const offer = (
@@ -107,7 +112,7 @@ function Welcome() {
   }
   const start = (project: Project, frame = 0) =>
     void run(async () => {
-      await startNewProject(project)
+      await startNewProject(await fitWords(project))
       // Templates animate in from nothing, so open them where they are fully visible.
       useEditorStore.getState().setFrame(frame, project.scenes[0].durationFrames)
     })
@@ -128,7 +133,7 @@ function Welcome() {
       {...play(item.id)}
       data-testid={`template-${item.id}`}
     >
-      <TemplatePreview template={item} playing={playingId === item.id} />
+      <TemplatePoster template={item} playing={playingId === item.id} />
       <strong>{item.name}</strong>
       <small>{item.description}</small>
     </button>
@@ -195,7 +200,7 @@ function Welcome() {
         <div className={styles.fan}>
           {FAN.map((item) => (
             <button key={item.id} type="button" disabled={busy} aria-label={`Use the ${item.name} template`} onClick={() => start(item.create(), item.posterFrame)} {...play(`fan-${item.id}`)}>
-              <TemplatePreview template={item} playing={playingId === `fan-${item.id}` || (intro && item === front && 'intro')} />
+              <TemplatePoster template={item} size={800} playing={playingId === `fan-${item.id}` || (intro && item === front && 'intro')} />
             </button>
           ))}
         </div>
@@ -275,17 +280,22 @@ function Welcome() {
 
       <section className={styles.section} data-section="templates">
         <header>
-          <h2>{isHolidaySeason() ? 'For the season' : 'For the big days'}</h2>
-          <p>Put in your own photos and words</p>
+          <h2>Templates</h2>
+          <p>Put in your own photos, videos and words</p>
         </header>
-        <div className={styles.posters}>{OCCASIONS.map(card)}</div>
-      </section>
-      <section className={styles.section} data-section="work">
-        <header>
-          <h2>For work and every day</h2>
-          <p>Adverts, events, titles and loops</p>
-        </header>
-        <div className={styles.strip}>{OTHERS.map(card)}</div>
+        <div className={styles.shelves} role="group" aria-label="Kinds of template">
+          {[{ id: 'popular' as const, label: 'Popular' }, ...TEMPLATE_CATEGORIES, { id: 'all' as const, label: `All ${TEMPLATES.length}` }].map(({ id, label }) => (
+            <button key={id} type="button" aria-pressed={shelf === id} onClick={() => setShelf(id)} data-testid={`templates-${id}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className={styles.strip}>{shelfOf(shelf).map(card)}</div>
+        {shelf === 'popular' && (
+          <button type="button" className={styles.showAll} onClick={() => setShelf('all')} data-testid="templates-show-all">
+            Show all {TEMPLATES.length} templates
+          </button>
+        )}
       </section>
 
       {canInstallDesktopApp() && (

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { IMAGE_ACCEPT_ATTRIBUTE } from '../../services/image-import'
+import { MEDIA_ACCEPT_ATTRIBUTE } from '../../services/media-import'
 
 interface PhotoButtonProps {
   className: string
@@ -10,7 +10,7 @@ interface PhotoButtonProps {
   children: ReactNode
 }
 
-/** A button that lets the user choose photos. */
+/** A button that lets the user choose photos and videos. */
 export function PhotoButton({ className, multiple, onFiles, testId, children }: PhotoButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -24,7 +24,7 @@ export function PhotoButton({ className, multiple, onFiles, testId, children }: 
         type="file"
         hidden
         multiple={multiple}
-        accept={IMAGE_ACCEPT_ATTRIBUTE}
+        accept={MEDIA_ACCEPT_ATTRIBUTE}
         data-testid={`${testId}-files`}
         onChange={(event) => {
           const files = [...(event.target.files ?? [])]

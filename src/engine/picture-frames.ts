@@ -1,5 +1,6 @@
 import { cropBox, cropToAspect } from './layer-looks'
-import type { ImageAsset, ImageLayer, Layer, Project } from './types'
+import { layerEnd } from './layer-transitions'
+import type { ImageAsset, ImageLayer, Layer, Project, VideoAsset, VideoLayer } from './types'
 
 /** Templates show this picture wherever the user's own photo belongs. */
 export const PHOTO_SLOT_ID = 'photo-slot'
@@ -12,7 +13,7 @@ export function photoSlots(layers: readonly Layer[]): ImageLayer[] {
 }
 
 /** Shows another picture in the same frame: same place, size, corners and animation, with the overhang cropped. */
-export function replacePicture(layer: ImageLayer, asset: ImageAsset): ImageLayer {
+export function replacePicture<T extends ImageLayer | VideoLayer>(layer: T, asset: Pick<ImageAsset, 'id' | 'name' | 'width' | 'height'>): T {
   const frame = cropBox(layer.crop, layer.width, layer.height)
   const cover = Math.max(frame.width / asset.width, frame.height / asset.height)
   const width = asset.width * cover
@@ -38,12 +39,29 @@ export function replacePicture(layer: ImageLayer, asset: ImageAsset): ImageLayer
   }
 }
 
-export function replacePictures(project: Project, sceneId: string, pictures: ReadonlyMap<string, ImageAsset>): Project {
-  const known = new Set(project.assets.map((asset) => asset.id))
+/** A video that is shorter than its frame is on screen is slowed down to at most this, then holds its last picture. */
+const SLOWEST = 0.5
+
+/** What belongs to the clip that was there, not to its frame. */
+const ABOUT_THE_CLIP = new Set(['type', 'startFrame', 'speed', 'smooth', 'from', 'reversed', 'still', 'ramp', 'enhance'])
+
+/** Shows a photo or a video where a photo or a video was. A video starts when the frame appears. */
+export function replaceMedia(layer: ImageLayer | VideoLayer, asset: ImageAsset | VideoAsset, scene: { durationFrames: number; fps: number }): ImageLayer | VideoLayer {
+  const framed = replacePicture<ImageLayer | VideoLayer>(layer, asset)
+  const { volume, muted, ...rest } = { volume: 1, muted: false, ...framed } as VideoLayer
+  const frame = Object.fromEntries(Object.entries(rest).filter(([key]) => !ABOUT_THE_CLIP.has(key))) as Omit<ImageLayer, 'type'>
+  if (!('durationSeconds' in asset)) return { ...frame, type: 'image' }
+  const speed = Math.min(1, Math.max(SLOWEST, (asset.durationSeconds * scene.fps) / Math.max(1, layerEnd(layer, scene.durationFrames) - layer.inFrame)))
+  return { ...frame, type: 'video', startFrame: layer.inFrame, speed, smooth: true, volume, muted: muted || speed < 1 }
+}
+
+export function replacePictures(project: Project, sceneId: string, pictures: ReadonlyMap<string, ImageAsset | VideoAsset>): Project {
+  const known = new Set([...project.assets, ...project.videoAssets].map((asset) => asset.id))
   const added = [...new Set(pictures.values())].filter((asset) => !known.has(asset.id))
   return {
     ...project,
-    assets: [...project.assets, ...added],
+    assets: [...project.assets, ...added.filter((asset) => 'dataUrl' in asset)],
+    videoAssets: [...project.videoAssets, ...added.filter((asset) => 'durationSeconds' in asset)],
     scenes: project.scenes.map((scene) =>
       scene.id !== sceneId
         ? scene
@@ -51,7 +69,7 @@ export function replacePictures(project: Project, sceneId: string, pictures: Rea
             ...scene,
             layers: scene.layers.map((layer) => {
               const asset = pictures.get(layer.id)
-              return asset && layer.type === 'image' ? replacePicture(layer, asset) : layer
+              return asset && (layer.type === 'image' || layer.type === 'video') ? replaceMedia(layer, asset, { durationFrames: scene.durationFrames, fps: project.fps }) : layer
             }),
           },
     ),

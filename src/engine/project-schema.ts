@@ -133,6 +133,10 @@ const baseLayerShape = {
   mask: maskSchema.optional(),
   motionBlur: z.number().min(1).max(100).optional(),
   followPath: z.boolean().optional(),
+  tiltX: z.number().min(-36_000).max(36_000).optional(),
+  tiltY: z.number().min(-36_000).max(36_000).optional(),
+  tiltAround: z.object({ x: coordinate, y: coordinate }).optional(),
+  fire: z.object({ height: z.number().min(1).max(LIMITS.maxFireHeight), heat: z.number().min(1).max(100), color: colour, only: z.boolean().optional(), down: z.boolean().optional() }).optional(),
 }
 
 const enhanceSchema = z.object({

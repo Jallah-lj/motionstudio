@@ -10,12 +10,12 @@ export type GraphProperty = Exclude<AnimatableProperty, 'fill'>
 
 export const GRAPH_COLORS: Record<GraphProperty, string> = {
   x: '#f0716a', y: '#57b56b', width: '#e08a3c', height: '#4aa3df', rotation: '#a985ee', opacity: '#d9b13b', scale: '#e36fb0', reveal: '#35b3a6',
-  maskX: '#f29a8e', maskY: '#8fcf83', maskWidth: '#e6ac73', maskHeight: '#7fc0ea', maskRotation: '#c5abf5', maskFeather: '#b9b9c6',
+  maskX: '#f29a8e', maskY: '#8fcf83', maskWidth: '#e6ac73', maskHeight: '#7fc0ea', maskRotation: '#c5abf5', maskFeather: '#b9b9c6', tiltX: '#ff9f6e', tiltY: '#6ed0ff',
 }
 
 /** How values are shown: shares as percent, the rest as they are. */
 export function graphUnit(property: GraphProperty): { factor: number; unit: string; decimals: number } {
-  if (property === 'rotation' || property === 'maskRotation') return { factor: 1, unit: '°', decimals: 1 }
+  if (property === 'rotation' || property === 'maskRotation' || property === 'tiltX' || property === 'tiltY') return { factor: 1, unit: '°', decimals: 1 }
   if (property === 'maskFeather') return { factor: 1, unit: '%', decimals: 0 }
   if (property === 'x' || property === 'y' || property === 'width' || property === 'height') return { factor: 1, unit: '', decimals: 0 }
   return { factor: 100, unit: '%', decimals: 0 }

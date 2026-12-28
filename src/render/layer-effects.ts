@@ -3,13 +3,15 @@ import { SceneCanvas } from 'konva/lib/Canvas'
 import { isOnScreen } from '../engine/animation'
 import { layerEnd, layerOnCanvas } from '../engine/layer-transitions'
 import { maskPath } from '../engine/masks'
-import type { Layer, LayerMask, PictureAdjust } from '../engine/types'
+import type { Layer, LayerFire, LayerMask, PictureAdjust } from '../engine/types'
+import { flames, tilted, turned } from './fire-and-depth'
+import type { Turn } from './fire-and-depth'
 import { baseAttrs, geometryAttrs } from './layer-shapes'
 import { gradePicture } from './picture-grade'
 import { drawRepeatedly } from './picture-paint'
 
 /**
- * Masks, motion blur and adjustment layers. They need more than setting
+ * Masks, motion blur, fire, depth and adjustment layers. They need more than setting
  * attributes, so they take over the drawing of a layer's node. The editor
  * canvas and the export both call `setEffects`, so they cannot differ.
  */
@@ -20,7 +22,15 @@ export interface LayerEffects {
   adjust: PictureAdjust | null
   /** The layer at moments around the frame, all mixed into one picture. Empty means sharp. */
   moments: Layer[]
+  fire: LayerFire | null
+  /** Moves the flames. */
+  seconds: number
+  /** Degrees, and the point it turns around, from the layer's middle in canvas pixels. */
+  tilt: { x: number; y: number; around: { x: number; y: number } } | null
 }
+
+/** Flames move alike in every project, whatever its frame rate. */
+const FRAMES_PER_SECOND = 30
 
 /** Strength 50 leaves the shutter open for one whole frame. */
 const OPEN_AT = 50
@@ -32,9 +42,11 @@ const MOST_MOMENTS = 32
 /** What a layer needs at a frame; null for the ordinary case. `most` keeps the live preview quick. */
 export function effectsAt(source: Layer, resolved: Layer, frame: number, durationFrames: number, most = MOST_MOMENTS): LayerEffects | null {
   if (!resolved.visible) return null
-  if (resolved.type === 'rectangle' && resolved.adjustment) return { adjustment: true, mask: resolved.mask ?? null, adjust: resolved.adjust, moments: [] }
+  if (resolved.type === 'rectangle' && resolved.adjustment) return { adjustment: true, mask: resolved.mask ?? null, adjust: resolved.adjust, moments: [], fire: null, seconds: 0, tilt: null }
   const moments = source.motionBlur ? momentsAt(source, frame, durationFrames, source.motionBlur / OPEN_AT, most) : []
-  return resolved.mask || moments.length > 0 ? { adjustment: false, mask: resolved.mask ?? null, adjust: null, moments } : null
+  const tilt = resolved.tiltX || resolved.tiltY ? { x: resolved.tiltX ?? 0, y: resolved.tiltY ?? 0, around: resolved.tiltAround ?? { x: 0, y: 0 } } : null
+  const fire = resolved.fire ?? null
+  return resolved.mask || moments.length > 0 || fire || tilt ? { adjustment: false, mask: resolved.mask ?? null, adjust: null, moments, fire, seconds: frame / FRAMES_PER_SECOND, tilt } : null
 }
 
 /** Places of the corners of a layer's box, enough to see how far anything in it moves. */
@@ -177,12 +189,78 @@ function drawWith(node: Konva.Shape, effects: LayerEffects, target: SceneCanvas)
       picture = scratch('mix-0', target)
       drawRepeatedly(() => mixed(Math.max(1, poses.length), 0, draw, seen, target))
     }
-    copy(paint, bitmapOf(picture), area, node.getAbsoluteOpacity(), (attrs.globalCompositeOperation as GlobalCompositeOperation) ?? 'source-over')
+    const mode = (attrs.globalCompositeOperation as GlobalCompositeOperation) ?? 'source-over'
+    if (effects.fire) area = burn(picture, area, effects.fire, effects.seconds, Math.hypot(base.a, base.b) * ghost.getAbsoluteScale().y / (ghost.scaleY() || 1))
+    if (!effects.tilt || !drawTilted(node, effects.tilt, picture, area, paint, base, mode)) copy(paint, bitmapOf(picture), area, node.getAbsoluteOpacity(), mode)
   } finally {
     ghost.parent = null
     ghost.destroy()
     Konva.autoDrawEnabled = before
   }
+}
+
+/** Longest side at which flames are worked out. They are soft, so they can be enlarged. */
+const MOST_FIRE = 720
+
+/** Adds flames to the picture and returns how much of the canvas it takes up now. */
+function burn(picture: SceneCanvas, area: Area, fire: LayerFire, seconds: number, zoom: number): Area {
+  const reach = fire.height * zoom
+  const x = Math.max(0, Math.floor(area.x - reach * 0.4))
+  const y = Math.max(0, Math.floor(fire.down ? area.y : area.y - reach * 1.7))
+  const end = Math.min(picture.height, Math.ceil(area.y + area.height + (fire.down ? reach * 1.7 : 0)))
+  const seen = { x, y, width: Math.min(picture.width, Math.ceil(area.x + area.width + reach * 0.4)) - x, height: end - y }
+  const scale = Math.min(1, MOST_FIRE / Math.max(seen.width, seen.height))
+  const part = document.createElement('canvas')
+  part.width = Math.max(1, Math.round(seen.width * scale))
+  part.height = Math.max(1, Math.round(seen.height * scale))
+  // Only what the layer itself drew; around it may still be something from before.
+  const only = part.getContext('2d')
+  if (fire.down) only?.setTransform(1, 0, 0, -1, 0, part.height)
+  only?.drawImage(bitmapOf(picture), area.x, area.y, area.width, area.height, (area.x - x) * scale, (area.y - y) * scale, area.width * scale, area.height * scale)
+  const result = flames(part, fire, Math.max(1, reach * scale), seconds)
+  if (!result) return area
+  const paint = paintOf(picture)
+  paint.save()
+  paint.setTransform(1, 0, 0, 1, 0, 0)
+  paint.globalCompositeOperation = 'destination-out'
+  paint.beginPath()
+  paint.rect(seen.x, seen.y, seen.width, seen.height)
+  if (!fire.only) paint.rect(area.x, area.y, area.width, area.height)
+  paint.fill('evenodd')
+  paint.globalCompositeOperation = 'source-over'
+  paint.imageSmoothingQuality = 'high'
+  if (fire.down) paint.setTransform(1, 0, 0, -1, 0, 2 * seen.y + seen.height)
+  paint.drawImage(result, seen.x, seen.y, seen.width, seen.height)
+  paint.restore()
+  return seen
+}
+
+/** Draws the flat picture turned in depth. */
+function drawTilted(node: Konva.Shape, tilt: NonNullable<LayerEffects['tilt']>, picture: SceneCanvas, area: Area, paint: Paint, base: DOMMatrix, mode: GlobalCompositeOperation): boolean {
+  const place = localToCanvas(node, base)
+  // Ellipses are drawn from their middle, everything else from the corner.
+  const middle = node.getClassName() === 'Ellipse' ? { x: 0, y: 0 } : { x: node.width() / 2, y: node.height() / 2 }
+  const zoom = Math.hypot(place.a, place.b) / (Math.abs(node.scaleX()) || 1)
+  const around = { x: middle.x + tilt.around.x, y: middle.y + tilt.around.y }
+  const at = { x: place.a * around.x + place.c * around.y + place.e, y: place.b * around.x + place.d * around.y + place.f }
+  const turn: Turn = { x: tilt.x, y: tilt.y, at, zoom }
+  const corners = [[area.x, area.y], [area.x + area.width, area.y], [area.x, area.y + area.height], [area.x + area.width, area.y + area.height]].map(([x, y]) => turned(x, y, turn))
+  const box = { x: Math.min(...corners.map(({ x }) => x)), y: Math.min(...corners.map(({ y }) => y)) }
+  const seen = areaOf([{ ...box, width: Math.max(...corners.map(({ x }) => x)) - box.x, height: Math.max(...corners.map(({ y }) => y)) - box.y }], picture)
+  if (!seen) return true
+  const part = document.createElement('canvas')
+  part.width = area.width
+  part.height = area.height
+  part.getContext('2d')?.drawImage(bitmapOf(picture), area.x, area.y, area.width, area.height, 0, 0, area.width, area.height)
+  const result = tilted(part, area, seen, turn)
+  if (!result) return false
+  paint.save()
+  paint.setTransform(1, 0, 0, 1, 0, 0)
+  paint.globalAlpha = node.getAbsoluteOpacity()
+  paint.globalCompositeOperation = mode
+  paint.drawImage(result, seen.x, seen.y)
+  paint.restore()
+  return true
 }
 
 /** The node is where the project says it is, not in the middle of being moved. */

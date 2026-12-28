@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { deserializeProject, serializeProject } from '../../src/engine/project-serializer'
 import { BLANK_SIZES, TEMPLATES } from '../../src/engine/templates'
+import { withEmbedded } from './helpers'
 
 describe('templates', () => {
   it.each(TEMPLATES.map((template) => [template.id, template] as const))('%s is a valid, animated project', (_id, template) => {
-    const project = template.create()
+    const project = withEmbedded(template.create())
     const result = deserializeProject(serializeProject(project))
     expect(result.ok).toBe(true)
     const scene = project.scenes[0]

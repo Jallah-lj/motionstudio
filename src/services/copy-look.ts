@@ -151,7 +151,7 @@ export function withLook(target: Layer, source: Layer, parts: ReadonlySet<LookPa
   const masks = (tracks: KeyframeTracks, wanted: boolean) => Object.fromEntries(Object.entries(tracks).filter(([property]) => isMaskProperty(property) === wanted)) as KeyframeTracks
   if (parts.has('animation')) {
     const tracks = hasAnimation(source) ? masks(animationFor(source, next), false) : {}
-    next = { ...next, motionBlur: source.motionBlur, followPath: source.followPath, animation: { tracks: { ...masks(next.animation.tracks, true), ...tracks } } }
+    next = { ...next, motionBlur: source.motionBlur, followPath: source.followPath, tiltX: source.tiltX, tiltY: source.tiltY, animation: { tracks: { ...masks(next.animation.tracks, true), ...tracks } } }
   }
   if (parts.has('mask')) next = { ...next, mask: source.mask, animation: { tracks: { ...withoutMaskTracks(next.animation).tracks, ...(source.mask ? masks(animationFor(source, next), true) : {}) } } }
   if (parts.has('transitions')) {

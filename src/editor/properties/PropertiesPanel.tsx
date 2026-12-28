@@ -15,23 +15,25 @@ import { layerTypeLabel } from '../../engine/layer-operations'
 import { FONTS, TEXT_STYLES } from '../../engine/text-styles'
 import { LIMITS } from '../../engine/types'
 import { AudioProperties } from './AudioProperties'
-import type { AnimatableProperty, Layer, LayerPatch, TextLayer } from '../../engine/types'
+import type { AnimatableProperty, Layer, LayerFire, LayerPatch, TextLayer } from '../../engine/types'
 import { duplicateSelection } from '../../services/clipboard'
 import { groupSelection, ungroupSelection } from '../../services/grouping'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, selectLayers, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import { PhotoButton } from '../../components/ui/PhotoButton'
-import { photoSlots } from '../../engine/picture-frames'
+import { isPhotoSlot, photoSlots } from '../../engine/picture-frames'
 import { layerBounds, outsideCanvas } from '../../engine/geometry'
 import { copyLook, openPasteLook } from '../../services/copy-look'
 import { showSection } from '../../services/show-section'
+import { ProAnimations } from './ProAnimations'
 import { fillPhotoSlots, replacePhotos } from '../../services/replace-photos'
 import { BackgroundProperties } from './BackgroundProperties'
 import { BlendProperties } from './BlendProperties'
 import { SectionTabs } from './SectionTabs'
 import { TransitionProperties } from './TransitionProperties'
 import { CaptionList, AdjustmentProperties, CaptionStyleProperties, GradientProperties, PictureProperties } from './LookProperties'
+import { SliderRow } from './rows'
 import { MaskProperties, PathProperties } from './MotionProperties'
 import { SpeedProperties } from './SpeedProperties'
 import { KineticProperties, SpacingProperties, TextMotionProperties, TextShapeProperties, WordFormatBar } from './TextFormatProperties'
@@ -103,9 +105,9 @@ function LayerProperties({ layer }: { layer: Layer }) {
 
       {!layer.locked && (
         <div className={styles.quickActions}>
-          {layer.type === 'image' && (
+          {(layer.type === 'image' || layer.type === 'video') && (
             <PhotoButton className={styles.actionButton} onFiles={(files) => replacePhotos([layer.id], files)} testId="replace-photo">
-              Replace photo
+              {isPhotoSlot(layer) ? 'Add photo or video' : 'Replace'}
             </PhotoButton>
           )}
           {(layer.type === 'image' || layer.type === 'video') && (
@@ -175,6 +177,12 @@ function LayerProperties({ layer }: { layer: Layer }) {
           />
           <span />
         </Row>
+        {!adjustment && (
+          <Row label="3D tilt">
+            <NumberField label="↕" value={shown.tiltX ?? 0} suffix="°" min={-36000} max={36000} onCommit={(tiltX) => update({ tiltX })} testId="prop-tilt-x" keyframe={keyframe('tiltX')} />
+            <NumberField label="↔" value={shown.tiltY ?? 0} suffix="°" min={-36000} max={36000} onCommit={(tiltY) => update({ tiltY })} testId="prop-tilt-y" keyframe={keyframe('tiltY')} />
+          </Row>
+        )}
         <Row label="Rotates">
           <div className={styles.segmented} role="radiogroup" aria-label="Rotation point">
             {(['center', 'topLeft'] as const).map((pivot) => (
@@ -278,12 +286,14 @@ function LayerProperties({ layer }: { layer: Layer }) {
       {(layer.type === 'video' || layer.type === 'image') && <PictureProperties layer={layer} onUpdate={update} />}
       {(layer.type === 'video' || layer.type === 'image') && <BlendProperties layer={layer} onUpdate={update} />}
       {!adjustment && <EffectProperties layer={layer} onUpdate={update} />}
+      {!adjustment && <FireProperties layer={layer} onUpdate={update} />}
       <MaskProperties layer={layer} onUpdate={update} />
       {(layer.type === 'video' || layer.type === 'image') && <BackgroundProperties key={layer.assetId} layer={layer} onUpdate={update} />}
 
       <TransitionProperties key={layer.id} layers={[layer]} />
       <PathProperties layer={layer} onUpdate={update} />
 
+      <ProAnimations layers={[layer]} />
       <PresetPicker layers={[layer]} />
 
       <div className={styles.group}>
@@ -334,7 +344,7 @@ function PresetPicker({ layers }: { layers: Layer[] }) {
   const applyPreset = useProjectStore((state) => state.applyPreset)
   const frame = useEditorStore((state) => state.currentFrame)
   return (
-    <Section id="animate" title="More animation, from the playhead">
+    <Section id="animate" title="Simple moves, from the playhead">
       {PRESET_GROUPS.map((group) => (
       <div key={group.id} className={styles.presetGroup}>
       <span className={styles.rowLabel}>{group.label}</span>
@@ -355,6 +365,42 @@ function PresetPicker({ layers }: { layers: Layer[] }) {
       </div>
       </div>
       ))}
+    </Section>
+  )
+}
+
+const FIRE: LayerFire = { height: 200, heat: 60, color: '#ff7a1a' }
+
+/** Flames that rise from the layer. */
+function FireProperties({ layer, onUpdate }: { layer: Layer; onUpdate: (patch: LayerPatch, coalesceKey?: string) => void }) {
+  const { fire } = layer
+  const set = (change: Partial<LayerFire>, key?: string) => onUpdate({ fire: { ...FIRE, ...fire, ...change } }, key && `fire-${key}-${layer.id}`)
+  return (
+    <Section id="fire" title="Fire" defaultOpen={!!fire}>
+      <label className={styles.check}>
+        <input type="checkbox" checked={!!fire} onChange={(event) => (event.target.checked ? set({}) : onUpdate({ fire: undefined }))} data-testid="prop-fire" />
+        <span>
+          Set it on fire
+          <small>Flames follow its shape and keep burning</small>
+        </span>
+      </label>
+      {fire && (
+        <>
+          <SliderRow label="Height" unit="px" min={20} max={900} value={fire.height} onChange={(height) => set({ height }, 'height')} testId="fire-height" />
+          <SliderRow label="Heat" unit="%" min={1} max={100} value={fire.heat} onChange={(heat) => set({ heat }, 'heat')} testId="fire-heat" />
+          <Row label="Flames">
+            <ColorField label="Colour of the flames" value={fire.color} onCommit={(color) => set({ color }, 'color')} testId="fire-color" />
+          </Row>
+          <label className={styles.check}>
+            <input type="checkbox" checked={fire.only ?? false} onChange={(event) => set({ only: event.target.checked || undefined })} data-testid="fire-only" />
+            <span>Only show the flames</span>
+          </label>
+          <label className={styles.check}>
+            <input type="checkbox" checked={fire.down ?? false} onChange={(event) => set({ down: event.target.checked || undefined })} data-testid="fire-down" />
+            <span>Burn downwards</span>
+          </label>
+        </>
+      )}
     </Section>
   )
 }
@@ -548,6 +594,7 @@ function MultiSelection({ layers }: { layers: Layer[] }) {
       <LookButtons />
     </div>
     <TransitionProperties layers={layers} />
+    <ProAnimations layers={layers} />
     <PresetPicker layers={layers} />
     </>
   )
@@ -566,7 +613,7 @@ function ProjectSettings() {
       {slots > 0 ? (
         <div className={styles.group}>
           <PhotoButton className={styles.actionButton} multiple onFiles={fillPhotoSlots} testId="fill-photos">
-            <Icons.Image /> Add your {slots === 1 ? 'photo' : `${slots} photos`}
+            <Icons.Image /> {slots === 1 ? 'Add your photo or video' : `Add your ${slots} photos or videos`}
           </PhotoButton>
           <p className={styles.note}>Then select any text to change its words.</p>
         </div>

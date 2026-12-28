@@ -1,19 +1,19 @@
 import { photoSlots } from '../engine/picture-frames'
-import type { ImageAsset } from '../engine/types'
+import type { ImageAsset, VideoAsset } from '../engine/types'
 import type { Point } from '../utils/viewport'
 import { useSelectionStore } from '../stores/selection-store'
 import { useEditorStore } from '../stores/editor-store'
 import { selectLayers, useProjectStore } from '../stores/project-store'
 import { importImageFile } from './image-import'
-import { importAndPlaceMedia } from './media-import'
+import { importAndPlaceMedia, importVideoFile } from './media-import'
 
-/** Puts photos into image layers, in order. Extra photos and layers are left alone. */
+/** Puts photos and videos into the frames of others, in order. Extra files and layers are left alone. */
 export async function replacePhotos(layerIds: readonly string[], files: readonly File[]): Promise<void> {
   const { notify } = useEditorStore.getState()
-  const pictures = new Map<string, ImageAsset>()
+  const pictures = new Map<string, ImageAsset | VideoAsset>()
   for (const file of files) {
     if (pictures.size === layerIds.length) break
-    const result = await importImageFile(file)
+    const result = await (file.type.startsWith('image/') ? importImageFile(file) : importVideoFile(file))
     if (result.ok) pictures.set(layerIds[pictures.size], result.asset)
     else notify('error', `${file.name}: ${result.error}`)
   }
@@ -21,15 +21,15 @@ export async function replacePhotos(layerIds: readonly string[], files: readonly
   try {
     useProjectStore.getState().replacePictures(pictures)
   } catch (error) {
-    return void notify('error', error instanceof Error ? error.message : 'The photo could not be added.')
+    return void notify('error', error instanceof Error ? error.message : 'The file could not be added.')
   }
-  if (files.length > layerIds.length) notify('info', `Used the first ${layerIds.length} photo${layerIds.length === 1 ? '' : 's'}.`)
+  if (files.length > layerIds.length) notify('info', layerIds.length === 1 ? 'Used the first file.' : `Used the first ${layerIds.length} files.`)
 }
 
-/** Photos go where the template waits for them; videos and photos left over are placed on the canvas. */
+/** Photos and videos go where the template waits for them; what is left over is placed on the canvas. */
 export async function addToProject(files: readonly File[], center?: Point, targetId?: string): Promise<void> {
   const slots = availableSlots(targetId)
-  const photos = files.filter((file) => file.type.startsWith('image/')).slice(0, slots.length)
+  const photos = files.slice(0, slots.length)
   if (photos.length > 0) await replacePhotos(slots.map(({ id }) => id), photos)
   await importAndPlaceMedia(files.filter((file) => !photos.includes(file)), center)
 }

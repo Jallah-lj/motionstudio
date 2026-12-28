@@ -115,8 +115,10 @@ test('tries another style with the same pictures, and keeps the first video', as
 
 test('opens a pro edit from Home, finds others by kind and by keyboard, and makes the video', async ({ page }) => {
   await page.goto('/')
-  await page.getByTestId('pro-edit-velocity').click()
+  await page.getByTestId('pro-edit-up-in-flames').click()
+  await expect(page.getByTestId('auto-edit-style-up-in-flames')).toHaveAttribute('aria-checked', 'true')
   const velocity = page.getByTestId('auto-edit-style-velocity')
+  await velocity.click()
   await expect(velocity).toHaveAttribute('aria-checked', 'true')
   await expect(velocity).toBeInViewport()
   // Only what can be seen is drawn.

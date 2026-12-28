@@ -6,6 +6,8 @@ import { withPivot } from '../engine/geometry'
 import { groupLayers as groupLayersOp, ungroupLayers as ungroupLayersOp } from '../engine/group-operations'
 import { applyPreset as applyPresetOp } from '../engine/presets'
 import type { PresetId } from '../engine/presets'
+import { applyProAnimation as applyProAnimationOp } from '../engine/pro-animations'
+import type { ProAnimation } from '../engine/pro-animations'
 import { replacePictures as replacePicturesOp } from '../engine/picture-frames'
 import { closeBrokenJoins, coversCanvas, setLayerTransition, transitionOn } from '../engine/layer-transitions'
 import type { TransitionSide } from '../engine/layer-transitions'
@@ -118,7 +120,7 @@ export interface ProjectStoreState {
   /** Adds a video that fills the canvas from `startFrame`, making the scene longer if it doesn't fit. */
   addVideoLayer: (asset: VideoAsset, startFrame: number) => VideoLayer
   /** Shows other photos in existing image layers, by layer id, keeping their frames and animation. */
-  replacePictures: (pictures: ReadonlyMap<string, ImageAsset>) => void
+  replacePictures: (pictures: ReadonlyMap<string, ImageAsset | VideoAsset>) => void
   /** Shows a copy without its background. `offset`: seconds of the video skipped at the start of the copy. */
   setCutout: (id: string, asset: ImageAsset | VideoAsset, offset: number) => void
   restoreBackground: (id: string) => void
@@ -155,6 +157,8 @@ export interface ProjectStoreState {
   /** Adds a ready-made animation starting at `frame`. */
   acceptDraft: (original: Scene, draft: Scene, revision: number) => boolean
   applyPreset: (layerIds: readonly string[], preset: PresetId, frame: number) => void
+  /** Puts a finished move where it belongs: at the start, at the end, over the whole time or at `frame`. */
+  applyProAnimation: (layerIds: readonly string[], animation: ProAnimation, frame: number) => void
 
   /**
    * Sets how layers arrive or leave. `change` gets the transition there is now and whether
@@ -438,9 +442,12 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
     replacePictures: (pictures) => {
       const { id } = selectActiveScene(get())
       const assets = get().project.assets
-      const added = new Set([...pictures.values()].map(({ id }) => id))
+      const added = new Set([...pictures.values()].filter((asset) => 'dataUrl' in asset).map(({ id }) => id))
       for (const asset of assets) added.delete(asset.id)
       if (assets.length + added.size > LIMITS.assetsPerProject) throw new Error(`A project can contain at most ${LIMITS.assetsPerProject} images.`)
+      const videos = get().project.videoAssets
+      const newVideos = new Set([...pictures.values()].filter((asset) => 'durationSeconds' in asset && !videos.some(({ id }) => id === asset.id)))
+      if (videos.length + newVideos.size > LIMITS.videoAssetsPerProject) throw new Error(`A project can contain at most ${LIMITS.videoAssetsPerProject} videos.`)
       commit((project) => pruneAssets(replacePicturesOp(project, id, pictures)))
     },
 
@@ -616,6 +623,13 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
       const { fps, width, height } = get().project
       commitPerLayer(layerIds, (layer, scene) =>
         applyPresetOp(layer, preset, { frame, fps, durationFrames: scene.durationFrames, canvasWidth: width, canvasHeight: height }),
+      )
+    },
+
+    applyProAnimation: (layerIds, animation, frame) => {
+      const { fps, width, height } = get().project
+      commitPerLayer(layerIds, (layer, scene) =>
+        applyProAnimationOp(layer, animation, { frame, fps, durationFrames: scene.durationFrames, canvasWidth: width, canvasHeight: height }),
       )
     },
 

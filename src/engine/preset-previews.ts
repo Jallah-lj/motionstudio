@@ -7,6 +7,8 @@ import type { TransitionSide } from './layer-transitions'
 import { createLayer } from './project-factory'
 import { createTransition } from './transitions'
 import type { TransitionId } from './transitions'
+import { applyProAnimation } from './pro-animations'
+import type { ProAnimation } from './pro-animations'
 import type { Layer, TransitionKind } from './types'
 
 export const PREVIEW_FPS = 30
@@ -55,4 +57,22 @@ export function effectPreviewLayers(id: EffectId): Layer[] {
   const { width, height, durationFrames } = EFFECT_STAGE
   // Pieces larger than they would really be on such a small stage, or nothing could be seen.
   return createEffect(id, { frame: 0, fps: PREVIEW_FPS, durationFrames, width, height, unit: 0.17 })
+}
+
+export const ANIMATION_STAGE = { width: 96, height: 60 }
+
+/** A pro animation on a small card, with the moment at which it can best be told from a still. */
+export function animationPreview(animation: ProAnimation): { layer: Layer; durationFrames: number; stillFrame: number } {
+  const { width, height } = ANIMATION_STAGE
+  const { place, seconds } = animation
+  const length = Math.round(seconds * PREVIEW_FPS)
+  const rounds = place !== 'whole' || animation.category === 'camera' ? 1 : Math.max(1, Math.round(2 / seconds))
+  const [before, after] = place === 'whole' ? [0, 0] : place === 'start' ? [4, 22] : place === 'end' ? [20, 10] : [8, 14]
+  const durationFrames = before + length * rounds + after + 1
+  // A camera moves over a picture that fills the frame; everything else happens to a card in the middle.
+  const size = animation.category === 'camera' ? { width, height } : { width: 42, height: 30 }
+  const card = { ...createLayer('rectangle', { name: 'Preview', x: (width - size.width) / 2, y: (height - size.height) / 2, ...size }), cornerRadius: animation.category === 'camera' ? 0 : 4, inFrame: place === 'start' ? before : 0, outFrame: place === 'end' ? before + length + 1 : null } as Layer
+  const layer = applyProAnimation(card, animation, { frame: before, fps: PREVIEW_FPS, durationFrames, canvasWidth: width, canvasHeight: height })
+  const share = place === 'start' ? 0.22 : place === 'end' ? 0.62 : animation.category === 'camera' ? 0.98 : 0.24
+  return { layer, durationFrames, stillFrame: Math.round(before + length * share) }
 }

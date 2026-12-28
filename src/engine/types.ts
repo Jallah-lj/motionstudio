@@ -19,7 +19,7 @@ export type ShapeLayerType = Exclude<LayerType, 'shape' | 'image' | 'video'>
 /** Layer properties that the animation engine can interpolate. `fill` keys hold colours as numbers (utils/color.ts). */
 export const ANIMATABLE_PROPERTIES = [
   'x', 'y', 'width', 'height', 'rotation', 'opacity', 'fill', 'scale', 'reveal',
-  'maskX', 'maskY', 'maskWidth', 'maskHeight', 'maskRotation', 'maskFeather',
+  'maskX', 'maskY', 'maskWidth', 'maskHeight', 'maskRotation', 'maskFeather', 'tiltX', 'tiltY',
 ] as const
 export type AnimatableProperty = (typeof ANIMATABLE_PROPERTIES)[number]
 export type MaskProperty = Extract<AnimatableProperty, `mask${string}`>
@@ -217,6 +217,20 @@ export interface LayerMask {
   points?: [number, number][]
 }
 
+/** Flames that rise from whatever the layer shows. */
+export interface LayerFire {
+  /** How far they reach, in canvas pixels. */
+  height: number
+  /** How dense and bright they are, 1..100. */
+  heat: number
+  /** Middle of the flames, #RRGGBB; their core is lighter and their tips are darker. */
+  color: string
+  /** Shows the flames without the layer they come from. */
+  only?: boolean
+  /** Burns downwards, as under a rocket. */
+  down?: boolean
+}
+
 export interface LayerAnimation {
   tracks: KeyframeTracks
 }
@@ -273,6 +287,12 @@ export interface BaseLayer {
   motionBlur?: number
   /** Turns to face the direction it moves in. */
   followPath?: boolean
+  /** Turned in depth, in degrees: over its level axis and around its upright one. */
+  tiltX?: number
+  tiltY?: number
+  /** What it turns around in depth, in canvas pixels from its middle, so that several layers can turn as one object. */
+  tiltAround?: { x: number; y: number }
+  fire?: LayerFire
 }
 
 export interface RectangleLayer extends BaseLayer {
@@ -654,6 +674,7 @@ export const LIMITS = {
   maxEqGain: 12,
   maxPitch: 12,
   maxLevelGain: 24,
+  maxFireHeight: 2000,
   /** Most a text motion or its stagger can take, in frames. */
   maxTextMotionFrames: 600,
   maskPoints: 200,

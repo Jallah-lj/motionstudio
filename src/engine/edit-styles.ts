@@ -1,5 +1,6 @@
 import type { OverlayId } from './edit-overlays'
 import type { StageId } from './edit-stages'
+import type { FrameId, PropId } from './props'
 import type { LOOKS } from './layer-looks'
 import type { Gradient, TextLayer } from './types'
 
@@ -81,7 +82,9 @@ export interface EditStyle {
   /** Sheets of colour of the poster stage, taken in turn. */
   blocks?: readonly string[]
   /** Corners 0..1 and edge as a share of the canvas; tilt in degrees. */
-  card?: { radius?: number; edge?: number; edgeColor?: string; tilt?: number }
+  card?: { radius?: number; edge?: number; edgeColor?: string; tilt?: number; /** Light around it instead of a shadow. */ glow?: string }
+  /** What the pictures are shown on, and the materials of the room. */
+  scene?: { id: FrameId; wall?: PropId; floor?: PropId }
 }
 
 // The two fonts that come with the app first, then what computers and phones have.
@@ -380,6 +383,66 @@ export const EDIT_STYLES = [
     id: 'faith', group: 'moments', name: 'Faith', hint: 'Rays of light and calm words', look: 'gold', pace: 3.0, stage: 'full',
     cuts: ['fade', 'doors'], arrive: 22, moves: ['in', 'out'], flashEvery: 0, extras: ['flare', 'embers'],
     title: 'words', titleBack: 'shade', font: DIDONE, fontStyle: 'bold', textColor: '#fff6df', accent: '#ffd98a', place: 'middle',
+  },
+  {
+    id: 'retro-tv', group: 'retro', name: 'Old television', hint: 'Zap through channels on a wooden TV', look: 'film', pace: 1.7, stage: 'device',
+    cuts: ['hard'], arrive: 2, moves: ['in'], flashEvery: 0, extras: [], scene: { id: 'tv', wall: 'brick', floor: 'wood' },
+    title: 'type', titleBack: 'shade', font: MONO, fontStyle: 'bold', textColor: '#ffe9b0', accent: '#ffb347',
+  },
+  {
+    id: 'in-your-hand', group: 'social', name: 'In your hand', hint: 'Swiped on a phone that turns in 3D', look: 'none', pace: 1.7, stage: 'device',
+    cuts: ['pushUp'], arrive: 11, moves: ['in'], flashEvery: 0, extras: [], scene: { id: 'phone' }, ground: ['#6a5cff', '#130b3a'],
+    title: 'pop', titleBack: 'shade', font: SANS, fontStyle: 'bold', textColor: '#ffffff', accent: '#9f93ff',
+  },
+  {
+    id: 'on-screen', group: 'business', name: 'Laptop launch', hint: 'Your work on a laptop that turns', look: 'none', pace: 2.2, stage: 'device',
+    cuts: ['pushLeft'], arrive: 13, moves: ['in'], flashEvery: 0, extras: [], scene: { id: 'laptop' }, ground: ['#f7f4ee', '#c9c2b4'],
+    title: 'rise', titleBack: 'card', font: SANS, fontStyle: 'bold', textColor: '#17150f', accent: '#ffffff',
+  },
+  {
+    id: 'billboard', group: 'business', name: 'Billboard', hint: 'As large as a poster over the city', look: 'vivid', pace: 2.0, stage: 'device',
+    cuts: ['pushLeft'], arrive: 13, moves: ['in'], flashEvery: 0, extras: [], scene: { id: 'billboard' }, ground: ['#f08a4b', '#23274f'],
+    title: 'stamp', titleBack: 'shade', font: TIGHT, fontStyle: 'normal', textColor: '#ffffff', accent: '#ffb347', capitals: true, spacing: 3,
+  },
+  {
+    id: 'museum', group: 'elegant', name: 'Museum', hint: 'One golden frame, one picture after another', look: 'portrait', pace: 2.8, stage: 'device',
+    cuts: ['fade'], arrive: 18, moves: ['in'], flashEvery: 0, extras: ['flare'], scene: { id: 'frame' }, ground: ['#5b1f24', '#17070a'],
+    title: 'words', titleBack: 'shade', font: DIDONE, fontStyle: 'normal', textColor: '#f3dfae', accent: '#d9b95b',
+  },
+  {
+    id: 'front-page', group: 'retro', name: 'Front page', hint: 'Newspapers spin in with your pictures', look: 'bw', pace: 2.2, stage: 'press',
+    cuts: ['spin'], arrive: 18, moves: ['in'], flashEvery: 0, extras: [],
+    title: 'type', titleBack: 'card', font: MONO, fontStyle: 'bold', textColor: '#1d1a16', accent: '#f4ecd8',
+  },
+  {
+    id: 'up-in-flames', group: 'action', name: 'Up in flames', hint: 'Each picture burns away to the next', look: 'moody', pace: 1.9, stage: 'burning',
+    cuts: ['pushUp'], arrive: 22, moves: ['in'], flashEvery: 0, extras: ['embers'],
+    title: 'stamp', titleBack: 'shade', font: TIGHT, fontStyle: 'normal', textColor: '#ffd27a', accent: '#ff6a14', capitals: true, spacing: 3,
+  },
+  {
+    id: 'too-hot', group: 'action', name: 'Too hot', hint: 'Living flames under fast pictures', look: 'moody', pace: 1.1, stage: 'full',
+    cuts: ['zoom', 'whipLeft', 'warp', 'whipUp'], arrive: 8, moves: ['punch', 'in', 'shake'], flashEvery: 5, extras: ['flames', 'embers'],
+    title: 'scatter', titleBack: 'none', font: TIGHT, fontStyle: 'normal', textColor: '#ffffff', accent: '#ff6a14', capitals: true, spacing: 2, place: 'middle',
+  },
+  {
+    id: 'deep-space', group: 'social', name: '3D cards', hint: 'Cards that turn in real depth', look: 'none', pace: 1.6, stage: 'space',
+    cuts: ['pushLeft'], arrive: 13, moves: ['in'], flashEvery: 0, extras: [],
+    title: 'pop', titleBack: 'shade', font: SANS, fontStyle: 'bold', textColor: '#ffffff', accent: '#ffffff', card: { radius: 0.07, edge: 0.004 },
+  },
+  {
+    id: 'neon-club', group: 'action', name: 'Neon club', hint: 'Glowing cards in front of dark brick', look: 'night', pace: 1.3, stage: 'float',
+    cuts: ['flip', 'pushLeft', 'pop', 'pushUp'], arrive: 11, moves: ['punch'], flashEvery: 0, extras: ['ticker'], scene: { id: 'frame', wall: 'brick' },
+    title: 'flicker', titleBack: 'shade', font: SCRIPT, fontStyle: 'bold', textColor: '#ff7ae0', accent: '#ff2fc8', card: { radius: 0.05, edge: 0.009, edgeColor: '#ff5cd6', glow: '#ff2fc8' },
+  },
+  {
+    id: 'pin-board', group: 'moments', name: 'Pin board', hint: 'Prints on cork, one after another', look: 'airy', pace: 1.9, stage: 'table',
+    cuts: ['pushLeft'], arrive: 17, moves: ['in'], flashEvery: 0, extras: [], scene: { id: 'frame', wall: 'cork' },
+    title: 'marker', titleBack: 'card', font: 'Segoe Print, Bradley Hand, Comic Sans MS, cursive', fontStyle: 'bold', textColor: '#2d2016', accent: '#ffe27a',
+  },
+  {
+    id: 'marble', group: 'elegant', name: 'Marble', hint: 'Gold-edged cards on white marble', look: 'portrait', pace: 2.6, stage: 'float',
+    cuts: ['pushUp', 'flip', 'pushLeft'], arrive: 17, moves: ['in'], flashEvery: 0, extras: [], scene: { id: 'frame', wall: 'marble' },
+    title: 'letters', titleBack: 'card', font: DIDONE, fontStyle: 'normal', textColor: '#3a2f18', accent: '#ffffff', spacing: 3, card: { radius: 0.02, edge: 0.007, edgeColor: '#c9a24c', tilt: 0 },
   },
 ] as const satisfies readonly EditStyle[]
 export type EditStyleId = (typeof EDIT_STYLES)[number]['id']

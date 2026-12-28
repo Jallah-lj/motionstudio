@@ -4,15 +4,15 @@ import { openEditor } from './helpers'
 test.describe('start screen', () => {
   test('opens a template on the first visit and does not return after a reload', async ({ page }) => {
     await page.goto('/')
-    await page.getByTestId('template-title-reveal').click()
+    await page.getByTestId('template-burning-title').click()
     await expect(page.getByTestId('welcome-dialog')).toHaveCount(0)
-    await expect(page.getByTestId('project-name')).toHaveValue('Title reveal')
-    await expect(page.getByTestId('layer-count')).toHaveText('3')
+    await expect(page.getByTestId('project-name')).toHaveValue('Burning title')
+    await expect(page.getByTestId('layer-count')).toHaveText('39')
     // Opens where the title is visible, not on the empty first frame.
-    await expect(page.getByTestId('timeline-ruler')).toHaveAttribute('aria-valuenow', '60')
+    await expect(page.getByTestId('timeline-ruler')).toHaveAttribute('aria-valuenow', '90')
     await expect(page.getByTestId('save-status')).toHaveText('Saved')
     await page.reload()
-    await expect(page.getByTestId('project-name')).toHaveValue('Title reveal')
+    await expect(page.getByTestId('project-name')).toHaveValue('Burning title')
     await expect(page.getByTestId('welcome-dialog')).toHaveCount(0)
   })
 

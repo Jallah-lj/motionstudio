@@ -4,6 +4,7 @@ import { resolveLayerAtFrame, sampleTrack } from './animation'
 import { captionBoxHeight, cropBox, NEUTRAL_ADJUST } from './layer-looks'
 import { sortByZIndex } from './layer-operations'
 import { resizeTransitions } from './layer-transitions'
+import { LIMITS } from './types'
 import type { ImageLayer, KeyframeTracks, Layer, Project, Scene, TextLayer, VideoLayer } from './types'
 
 /**
@@ -101,6 +102,8 @@ function moveTo({ layer, box }: Placed, target: Box, from: Size, to: Size, cover
     width: Math.max(1, layer.width * k),
     height: Math.max(1, layer.height * k),
     strokeWidth: layer.strokeWidth * k,
+    ...(layer.fire ? { fire: { ...layer.fire, height: clamp(layer.fire.height * k, 1, LIMITS.maxFireHeight) } } : {}),
+    ...(layer.tiltAround ? { tiltAround: { x: layer.tiltAround.x * k, y: layer.tiltAround.y * k } } : {}),
     shadow: layer.shadow && { ...layer.shadow, blur: layer.shadow.blur * k, offsetX: layer.shadow.offsetX * k, offsetY: layer.shadow.offsetY * k },
     animation: { tracks: mapTracks(layer, { x, y, width: scale, height: scale }) },
   } as Layer

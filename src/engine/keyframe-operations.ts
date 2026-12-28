@@ -40,6 +40,8 @@ export function sanitizeAnimatedValue(property: AnimatableProperty, value: numbe
     case 'height':
       return clamp(value, LIMITS.minLayerSize, LIMITS.maxCoordinate)
     case 'rotation':
+    case 'tiltX':
+    case 'tiltY':
       return clamp(value, -36_000, 36_000)
     case 'scale':
       return clamp(value, LIMITS.minScale, LIMITS.maxScale)

@@ -10,6 +10,7 @@ import { toSafeFilename } from '../utils/format'
 import { CloudError } from './cloud/cloud-backend'
 import { restorePlaybackSpeed } from './playback-speed'
 import { needsContainer, packProject, unpackProject } from './project-container'
+import { embedPictures } from './embed-pictures'
 import { createAutosave } from './persistence/autosave'
 import type { AutosaveController } from './persistence/autosave'
 import { PersistenceError } from './persistence/project-repository'
@@ -104,7 +105,8 @@ export async function saveNow(): Promise<boolean> {
 }
 
 /** Opens `project` (default: an empty one) as a new project. */
-export async function startNewProject(project: Project = createProject()): Promise<void> {
+export async function startNewProject(fresh: Project = createProject()): Promise<void> {
+  const project = await embedPictures(fresh)
   // Persist the current project first so nothing is lost.
   await autosave?.flush()
   const current = useProjectStore.getState().project

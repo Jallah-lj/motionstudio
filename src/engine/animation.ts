@@ -76,7 +76,7 @@ function mixNumbers(from: number, to: number, t: number): number {
 /** A property's current value in keyframe form (colours become numbers). */
 export function keyframeValueOf(layer: Layer, property: AnimatableProperty): number {
   if (isMaskProperty(property)) return layer.mask?.[maskFieldOf(property)] ?? 0
-  return property === 'fill' ? colorToNumber(layer.fill) : layer[property]
+  return property === 'fill' ? colorToNumber(layer.fill) : (layer[property] ?? 0)
 }
 
 /** The layer with one property set to a value in keyframe form. */

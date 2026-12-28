@@ -2,7 +2,9 @@ import { createId } from '../utils/id'
 import { clamp } from '../utils/math'
 import { animate, boxAround, cover, GLIDE, grown, inFrames, moveBetween, plate, PUSH, scatter, shifted, strip, WHIP } from './edit-parts'
 import type { Box, BoxKey, Canvas, Ease, Key, Picture, Shot, Times } from './edit-parts'
+import { PROP_STAGES } from './edit-props'
 import type { Cut, EditStyle } from './edit-styles'
+import { material } from './pro/parts'
 import { createShapeLayer } from './project-factory'
 import { backdropOf } from './resize'
 import { build } from './template-parts'
@@ -25,6 +27,7 @@ const TRAVEL: Ease = [0.66, 0, 0.14, 1]
 const whole = ({ width, height }: Canvas): Box => ({ x: 0, y: 0, width, height })
 
 export function ground(style: EditStyle, canvas: Canvas, end: number): Layer {
+  if (style.scene?.wall) return inFrames(material(style.scene.wall, 0, 0, canvas.width, canvas.height), 0, end)
   const [middle, edge] = style.ground ?? ['#1b1b20', '#050506']
   return inFrames(plate('Backdrop', whole(canvas), { fill: middle, gradient: { type: 'radial', angle: 0, color: edge, startOpacity: 1, endOpacity: 1 } }), 0, end)
 }
@@ -32,14 +35,14 @@ export function ground(style: EditStyle, canvas: Canvas, end: number): Layer {
 /** A picture as a card: rounded, with an edge and a shadow. */
 function asCard(picture: Picture, box: Box, style: EditStyle, canvas: Canvas): Picture {
   const short = Math.min(canvas.width, canvas.height)
-  const { radius = 0.06, edge = 0, edgeColor = '#ffffff' } = style.card ?? {}
+  const { radius = 0.06, edge = 0, edgeColor = '#ffffff', glow } = style.card ?? {}
   const placed = cover(picture, box, 0.4)
   return {
     ...placed,
     crop: { ...(placed.crop ?? { left: 0, right: 0, top: 0, bottom: 0 }), radius },
     strokeColor: edgeColor,
     strokeWidth: short * edge,
-    shadow: { color: '#000000', blur: short * 0.07, offsetX: 0, offsetY: short * 0.03 },
+    shadow: { color: glow ?? '#000000', blur: short * (glow ? 0.09 : 0.07), offsetX: 0, offsetY: glow ? 0 : short * 0.03 },
   }
 }
 
@@ -59,7 +62,7 @@ function float({ shots, times, cuts, style, canvas }: StageContext): Layer[] {
   shots.forEach((shot, index) => {
     const { from, land, leave, to } = times[index]
     const picture = shot.picture(from, to)
-    if (picture.type === 'image' && !style.ground) {
+    if (picture.type === 'image' && !style.ground && !style.scene?.wall) {
       const side = index % 2 === 0 ? 1 : -1
       layers.push(animate(cover(backdropOf(picture), whole(canvas)), { opacity: [[from, index === 0 ? 1 : 0], [land, 1]], scale: [[from, 1.25], [to, 1.12]], x: [[from, side * width * 0.05], [to, -side * width * 0.05]] }))
     }
@@ -407,6 +410,6 @@ function table(context: StageContext): Layer[] {
   }, 0.66)
 }
 
-export const STAGES = { float, poster, carousel, deck, split, panels, film, wall, table } as const
+export const STAGES = { float, poster, carousel, deck, split, panels, film, wall, table, ...PROP_STAGES } as const
 export type StageId = keyof typeof STAGES
 export const isStage = (stage: string): stage is StageId => stage in STAGES

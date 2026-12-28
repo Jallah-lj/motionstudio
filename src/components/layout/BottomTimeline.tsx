@@ -47,6 +47,8 @@ const PROPERTY_LABELS: Record<AnimatableProperty, string> = {
   maskHeight: 'Mask height',
   maskRotation: 'Mask rotation',
   maskFeather: 'Mask softness',
+  tiltX: 'Tilt up and down',
+  tiltY: 'Turn left and right',
 }
 
 const EASING_LABELS: Record<EasingName, string> = {

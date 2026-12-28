@@ -24,10 +24,12 @@ export function TemplatePreview({ template, playing, images: given, size = PREVI
       renderer.renderFrame(template.posterFrame)
       rendererRef.current = renderer
     }
-    if (given || project.assets.length === 0) draw(given ?? new Map())
+    // What is not there yet, such as the objects that come with the app, is loaded first.
+    const missing = project.assets.filter(({ id }) => !given?.has(id))
+    if (missing.length === 0) draw(given ?? new Map())
     else
-      Promise.all(project.assets.map(async (asset) => [asset.id, await loadPicture(asset)] as const))
-        .then((images) => draw(new Map(images)))
+      Promise.all(missing.map(async (asset) => [asset.id, await loadPicture(asset)] as const))
+        .then((images) => draw(new Map([...(given ?? []), ...images])))
         .catch((error: unknown) => console.warn('Template preview failed', error))
     return () => {
       closed = true

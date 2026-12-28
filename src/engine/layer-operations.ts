@@ -7,7 +7,7 @@ import { sanitizeEnhance } from './sound-settings'
 import { sanitizeMask, withoutMaskTracks } from './masks'
 import { moveSpans, sanitizeBox, sanitizeSpans, sanitizeTextMotion } from './text-format'
 import { LIMITS } from './types'
-import type { KeyframeTracks, Layer, LayerPatch, LayerShadow, LayerType } from './types'
+import type { KeyframeTracks, Layer, LayerFire, LayerPatch, LayerShadow, LayerType } from './types'
 
 /**
  * Pure, immutable operations on a scene's layer list. Every function returns a
@@ -103,6 +103,10 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
   }
   if (patch.motionBlur !== undefined) next.motionBlur = Math.round(clamp(finite(patch.motionBlur, 0), 0, 100)) || undefined
   if (patch.followPath !== undefined) next.followPath = patch.followPath || undefined
+  if (patch.tiltX !== undefined) next.tiltX = clamp(finite(patch.tiltX, 0), -36_000, 36_000) || undefined
+  if (patch.tiltY !== undefined) next.tiltY = clamp(finite(patch.tiltY, 0), -36_000, 36_000) || undefined
+  if ('tiltAround' in patch) next.tiltAround = patch.tiltAround
+  if ('fire' in patch) next.fire = patch.fire && sanitizeFire(patch.fire)
   if (patch.zIndex !== undefined) next.zIndex = Math.max(0, Math.round(finite(patch.zIndex, layer.zIndex)))
 
   if (layer.type === 'text') {
@@ -157,6 +161,16 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
   const keys = Object.keys(next) as (keyof T)[]
   const changed = keys.some((key) => next[key as string] !== layer[key])
   return changed ? (next as T) : layer
+}
+
+function sanitizeFire({ height, heat, color, only, down }: LayerFire): LayerFire {
+  return {
+    height: Math.round(clamp(finite(height, 200), 1, LIMITS.maxFireHeight)),
+    heat: Math.round(clamp(finite(heat, 60), 1, 100)),
+    color: /^#[0-9a-fA-F]{6}$/.test(color) ? color.toLowerCase() : '#ff7a1a',
+    ...(only ? { only } : {}),
+    ...(down ? { down } : {}),
+  }
 }
 
 function sanitizeShadow(shadow: LayerShadow): LayerShadow {
