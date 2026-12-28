@@ -25,6 +25,9 @@ import { MusicCredits } from '../ui/MusicCredits'
 import styles from './Dialogs.module.css'
 import look from './ExportDialog.module.css'
 import { ExportPreview } from './ExportPreview'
+import { TikTokPanel } from './TikTokPanel'
+import { tiktokAccount } from '../../services/tiktok'
+import type { TikTokAccount } from '../../services/tiktok'
 
 type Format = VideoFormat | 'lottie'
 
@@ -44,7 +47,7 @@ const sameShape = (a: { width: number; height: number }, b: { width: number; hei
 /** The shape in a small box, its longer side always as long. */
 const outlineOf = ({ width, height }: { width: number; height: number }) => ({ width: (30 * width) / Math.max(width, height), height: (30 * height) / Math.max(width, height), marginInline: (30 - (30 * width) / Math.max(width, height)) / 2 })
 
-type Status = { kind: 'idle' } | { kind: 'running'; done: number; total: number } | { kind: 'ready'; file: File } | { kind: 'error'; message: string }
+type Status = { kind: 'idle' } | { kind: 'running'; done: number; total: number } | { kind: 'ready'; file: File } | { kind: 'tiktok'; file: File } | { kind: 'error'; message: string }
 
 export function ExportDialog({ onClose }: { onClose: () => void }) {
   const original = useProjectStore((state) => state.project)
@@ -74,7 +77,16 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [warnings, setWarnings] = useState<string[]>([])
   const abortRef = useRef<AbortController | null>(null)
   const statusRef = useRef<HTMLDivElement>(null)
-  const running = status.kind === 'running'
+  const [tiktok, setTikTok] = useState<TikTokAccount | null>(null)
+  const [sending, setSending] = useState(false)
+  const running = status.kind === 'running' || sending
+  useEffect(() => {
+    let active = true
+    void tiktokAccount().then((account) => active && setTikTok(account))
+    return () => {
+      active = false
+    }
+  }, [])
 
   const fps = format === 'gif' ? gifFps : project.fps
   const outScale = format === 'lottie' ? 1 : effectiveScale(project, { format, fps, scale })
@@ -114,7 +126,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   }
   const credits = musicCredits({ ...project, scenes: [scene] })
 
-  const start = async () => {
+  const start = async (forTikTok = false) => {
     setWarnings([])
     if (format === 'lottie') {
       const { json, warnings: notes } = projectToLottie(project, sceneIndex, speed)
@@ -133,6 +145,11 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       const { blob, warnings: notes } = await exportVideo(project, sceneIndex, { format, fps, scale, speed }, (progress) => setStatus({ kind: 'running', ...progress }), controller.signal)
       count('exports')
       const file = new File([blob], toSafeFilename(project.name, format), { type: blob.type })
+      if (forTikTok) {
+        setWarnings(notes)
+        setStatus({ kind: 'tiktok', file })
+        return
+      }
       if (savesByShareSheet(file)) {
         // The phone's save screen only opens from a tap, so this waits for one.
         setWarnings(notes)
@@ -166,7 +183,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const hasPictures = original.scenes.some(({ layers }) => layers.some(({ type }) => type === 'image' || type === 'video'))
   const length = `${Number(seconds.toFixed(1))} second${seconds === 1 ? '' : 's'}`
   const title =
-    status.kind === 'running' ? `Making your ${FORMAT_NAMES[format]}` : status.kind === 'ready' ? 'Now save it.' : status.kind === 'error' ? 'That did not work.' : format === 'mp4' ? 'Export your video' : `Save as a ${FORMAT_NAMES[format]}.`
+    status.kind === 'running' ? `Making your ${FORMAT_NAMES[format]}` : status.kind === 'ready' ? 'Now save it.' : status.kind === 'tiktok' ? 'Send it to TikTok' : status.kind === 'error' ? 'That did not work.' : format === 'mp4' ? 'Export your video' : `Save as a ${FORMAT_NAMES[format]}.`
 
   return (
     <Modal title="Export" onClose={onClose} testId="export-dialog" locked={running} size="stage" bare>
@@ -174,7 +191,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       <ExportPreview key={project.id} project={project} scene={scene} startFrame={startFrame} speed={speed} disabled={running} />
       <div className={look.settings}>
       <h2 className={look.title}>{title}</h2>
-      {!running && status.kind !== 'ready' && review.notes.length > 0 && (
+      {!running && status.kind !== 'ready' && status.kind !== 'tiktok' && review.notes.length > 0 && (
         <div className={review.blocked ? styles.error : styles.warning} role="status" data-testid="export-check">
           <strong>{review.blocked ? 'Resolve before exporting' : 'Check before exporting'}</strong>
           <ul>{review.notes.map((note) => <li key={note}>{note}</li>)}</ul>
@@ -386,6 +403,9 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         </div>
       )}
 
+      {status.kind === 'tiktok' ? (
+        <TikTokPanel file={status.file} name={tiktok?.name ?? null} onBusy={setSending} onSave={() => void saveFile(status.file)} onClose={onClose} />
+      ) : (
       <div className={look.actions}>
         {running ? (
           <button type="button" className={look.secondary} onClick={() => abortRef.current?.abort()} data-testid="export-cancel">
@@ -400,8 +420,14 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             Export {FORMAT_NAMES[format]}
           </button>
         )}
+        {status.kind !== 'ready' && !running && format === 'mp4' && tiktok && (
+          <button type="button" className={look.secondary} onClick={() => void start(true)} disabled={review.blocked || !codec} data-testid="export-tiktok">
+            Send to TikTok
+          </button>
+        )}
       </div>
-      {!running && (
+      )}
+      {!running && status.kind !== 'tiktok' && (
         <p className={look.formats}>
           Or save as{' '}
           {(['mp4', 'gif', 'lottie'] as const)

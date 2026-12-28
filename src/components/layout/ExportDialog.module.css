@@ -271,6 +271,27 @@ h3.label:first-of-type {
   background: var(--color-hover);
 }
 
+.actions button + button {
+  margin-top: 10px;
+}
+
+.message {
+  margin: 18px 0 16px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.inline {
+  min-height: 24px;
+  color: var(--color-text-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.inline:hover {
+  color: var(--color-text);
+}
+
 .formats {
   margin: 14px 0 0;
   color: var(--color-text-muted);

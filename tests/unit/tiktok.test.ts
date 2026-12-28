@@ -1,0 +1,99 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from 'vitest'
+import { handleTikTok, seal } from '../../server/tiktok'
+import { piecesOf } from '../../src/services/tiktok'
+
+const SITE = 'https://studio.example'
+const env = { TIKTOK_CLIENT_KEY: 'test-key', TIKTOK_CLIENT_SECRET: 'test-secret' }
+const session = { access: 'access-1', refresh: 'refresh-1', until: Date.now() + 3_600_000, name: 'Ama' }
+const cookieFor = async (patch: Partial<typeof session> = {}) => `tiktok_session=${await seal({ ...session, ...patch }, env.TIKTOK_CLIENT_SECRET)}`
+const json = (body: object, status = 200) => new Response(JSON.stringify(body), { status })
+
+/** Stands in for TikTok and remembers what it was asked. */
+function tiktok(replies: Record<string, () => Response>) {
+  const asked: { url: string; init?: RequestInit }[] = []
+  const ask = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    asked.push({ url, init })
+    const reply = Object.entries(replies).find(([part]) => url.includes(part))?.[1]
+    if (!reply) throw new Error(`Unexpected request: ${url}`)
+    return reply()
+  }) as unknown as typeof fetch
+  return { ask, asked }
+}
+const post = (action: string, body: object, headers: Record<string, string>) => new Request(`${SITE}/api/tiktok/${action}`, { method: 'POST', body: JSON.stringify(body), headers: { Origin: SITE, ...headers } })
+
+describe('TikTok server', () => {
+  it('is off without keys and never shows the secret', async () => {
+    const off = await handleTikTok(new Request(`${SITE}/api/tiktok/status`), {})
+    expect(await off.json()).toEqual({ available: false })
+    const login = await handleTikTok(new Request(`${SITE}/api/tiktok/login`), env)
+    const target = new URL(login.headers.get('Location')!)
+    expect(target.origin).toBe('https://www.tiktok.com')
+    expect(target.searchParams.get('scope')).toBe('user.info.basic,video.upload')
+    expect(target.searchParams.get('redirect_uri')).toBe(`${SITE}/api/tiktok/callback`)
+    expect(target.href).not.toContain(env.TIKTOK_CLIENT_SECRET)
+  })
+
+  it('connects only the browser that started it, and keeps the permission unreadable', async () => {
+    const { ask, asked } = tiktok({ 'oauth/token': () => json({ access_token: 'secret-access', refresh_token: 'secret-refresh', expires_in: 7200, scope: 'user.info.basic,video.upload' }), 'user/info': () => json({ data: { user: { display_name: 'Ama <b>' } } }) })
+    const back = (state: string) => new Request(`${SITE}/api/tiktok/callback?code=c&state=${state}`, { headers: { Cookie: 'tiktok_state=right' } })
+    const wrong = await handleTikTok(back('wrong'), env, ask)
+    expect(await wrong.text()).toContain('was not connected')
+    expect(asked).toHaveLength(0)
+
+    const right = await handleTikTok(back('right'), env, ask)
+    const set = right.headers.getSetCookie().find((value) => value.startsWith('tiktok_session='))!
+    expect(set).toContain('HttpOnly; Secure; SameSite=Lax')
+    expect(set).not.toContain('secret')
+    expect(await right.text()).not.toMatch(/secret|Ama/)
+    const status = await handleTikTok(new Request(`${SITE}/api/tiktok/status`, { headers: { Cookie: set.split(';')[0] } }), env)
+    expect(await status.json()).toEqual({ available: true, testing: true, name: 'Ama <b>' })
+  })
+
+  it('does not connect without the permission to send videos', async () => {
+    const { ask } = tiktok({ 'oauth/token': () => json({ access_token: 'a', refresh_token: 'b', expires_in: 7200, scope: 'user.info.basic' }) })
+    const response = await handleTikTok(new Request(`${SITE}/api/tiktok/callback?code=c&state=s`, { headers: { Cookie: 'tiktok_state=s' } }), env, ask)
+    expect(response.headers.getSetCookie().some((value) => value.startsWith('tiktok_session='))).toBe(false)
+  })
+
+  it('refuses other sites, strangers and altered cookies', async () => {
+    const { ask, asked } = tiktok({})
+    const Cookie = await cookieFor()
+    expect((await handleTikTok(post('start', { size: 5 }, { Cookie, Origin: 'https://bad.example' }), env, ask)).status).toBe(403)
+    expect((await handleTikTok(post('start', { size: 5 }, {}), env, ask)).status).toBe(401)
+    expect((await handleTikTok(post('start', { size: 5 }, { Cookie: `${Cookie.slice(0, -4)}AAAA` }), env, ask)).status).toBe(401)
+    expect(asked).toHaveLength(0)
+  })
+
+  it('announces a draft in pieces TikTok accepts', async () => {
+    const { ask, asked } = tiktok({ 'inbox/video/init': () => json({ data: { publish_id: 'p1', upload_url: 'https://open-upload.tiktokapis.com/x' }, error: { code: 'ok' } }) })
+    const start = async (size: number) => (await handleTikTok(post('start', { size }, { Cookie: await cookieFor() }), env, ask)).json()
+    expect(await start(50_000_123)).toEqual({ id: 'p1', to: 'https://open-upload.tiktokapis.com/x', piece: 10_000_000, pieces: 5 })
+    expect(await start(15_000_000)).toMatchObject({ piece: 15_000_000, pieces: 1 })
+    expect(JSON.parse(String(asked[0].init!.body))).toEqual({ source_info: { source: 'FILE_UPLOAD', video_size: 50_000_123, chunk_size: 10_000_000, total_chunk_count: 5 } })
+    expect((await handleTikTok(post('start', { size: -1 }, { Cookie: await cookieFor() }), env, ask)).status).toBe(400)
+  })
+
+  it('renews an old permission and passes on why TikTok refused', async () => {
+    const { ask, asked } = tiktok({ 'oauth/token': () => json({ access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 7200 }), 'inbox/video/init': () => json({ error: { code: 'spam_risk_too_many_pending_share' } }, 403) })
+    const response = await handleTikTok(post('start', { size: 5 }, { Cookie: await cookieFor({ until: 0 }) }), env, ask)
+    expect(await response.json()).toEqual({ reason: 'spam_risk_too_many_pending_share' })
+    expect((asked[1].init!.headers as Record<string, string>).Authorization).toBe('Bearer access-2')
+    expect(response.headers.getSetCookie()[0]).toContain('tiktok_session=')
+  })
+
+  it('sends pieces to TikTok only', async () => {
+    const { ask, asked } = tiktok({ 'open-upload': () => new Response(null, { status: 201 }) })
+    const piece = async (to: string) => handleTikTok(new Request(`${SITE}/api/tiktok/piece`, { method: 'PUT', body: 'video', headers: { Origin: SITE, Cookie: await cookieFor(), 'Content-Length': '5', 'X-Upload-To': to, 'Content-Range': 'bytes 0-4/5' } }), env, ask)
+    for (const to of ['https://evil.example/', 'http://open-upload.tiktokapis.com/', 'https://eviltiktokapis.com/', 'https://tiktokapis.com.evil.example/', '']) expect((await piece(to)).status).toBe(400)
+    expect(asked).toHaveLength(0)
+    expect((await piece('https://open-upload.tiktokapis.com/video?id=1')).status).toBe(200)
+    expect((asked[0].init!.headers as Record<string, string>)['Content-Range']).toBe('bytes 0-4/5')
+  })
+})
+
+it('covers a whole file with its pieces', () => {
+  expect(piecesOf(50_000_123, 10_000_000, 5).at(-1)).toEqual({ from: 40_000_000, to: 50_000_123 })
+  expect(piecesOf(7, 7, 1)).toEqual([{ from: 0, to: 7 }])
+})

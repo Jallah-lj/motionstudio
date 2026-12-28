@@ -1,0 +1,128 @@
+import { getDesktop } from './desktop'
+
+/** Sends finished videos to TikTok through the website's own server (server/tiktok.ts). */
+export interface TikTokAccount {
+  /** The connected person's name on TikTok, or null when nobody is connected. */
+  name: string | null
+}
+
+export class TikTokError extends Error {
+  readonly reconnect: boolean
+  constructor(message: string, reconnect = false) {
+    super(message)
+    this.reconnect = reconnect
+  }
+}
+
+const TEST_KEY = 'motionstudio:tiktok-test'
+const CHANNEL = 'motionstudio-tiktok'
+
+const REASONS: Record<string, string> = {
+  spam_risk_too_many_pending_share: 'Five drafts are already waiting in your TikTok. Post or delete one there, then try again.',
+  spam_risk_too_many_posts: 'TikTok allows no more posts from this account today. Try again tomorrow.',
+  spam_risk_user_banned_from_posting: 'TikTok does not let this account post right now.',
+  rate_limit_exceeded: 'That was too fast for TikTok. Wait a minute, then try again.',
+  duration_check_failed: 'TikTok does not accept a video of this length.',
+  file_format_check_failed: 'TikTok could not read this video. Export it again with High quality.',
+  frame_rate_check_failed: 'TikTok does not accept this frame rate. Use 24 to 60 frames per second.',
+  picture_size_check_failed: 'TikTok does not accept this picture size. Choose Reel or Status with High quality.',
+  size: 'This video is too large for TikTok. Export it with High quality instead of a larger size.',
+}
+
+/** Until TikTok approves the app only its testers can connect, so others are not offered a button that fails. */
+function isTester(): boolean {
+  try {
+    if (new URLSearchParams(location.search).get('tiktok') === 'test') localStorage.setItem(TEST_KEY, '1')
+    return localStorage.getItem(TEST_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+const tester = isTester()
+
+/** Null when videos cannot be sent from here. */
+export async function tiktokAccount(): Promise<TikTokAccount | null> {
+  if (getDesktop()) return null
+  try {
+    const response = await fetch('/api/tiktok/status')
+    if (!response.ok || !response.headers.get('Content-Type')?.includes('json')) return null
+    const status = (await response.json()) as { available: boolean; testing?: boolean; name?: string | null }
+    return status.available && (!status.testing || tester) ? { name: status.name ?? null } : null
+  } catch {
+    return null
+  }
+}
+
+/** Opens TikTok's own page. Must be called directly from a tap, or the browser blocks the window. */
+export function connectTikTok(): boolean {
+  return window.open('/api/tiktok/login', 'motionstudio-tiktok', 'popup,width=560,height=760') !== null
+}
+
+/** Calls `changed` when the TikTok window may have finished. */
+export function watchTikTok(changed: (connected?: boolean) => void): () => void {
+  const channel = new BroadcastChannel(CHANNEL)
+  channel.onmessage = ({ data }) => changed(data === true)
+  // Some phones finish in another tab without a message.
+  const back = () => changed()
+  window.addEventListener('focus', back)
+  return () => {
+    channel.close()
+    window.removeEventListener('focus', back)
+  }
+}
+
+async function call<Result>(action: string, body: object, signal?: AbortSignal): Promise<Result> {
+  const response = await fetch(`/api/tiktok/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal })
+  const result = (await response.json().catch(() => ({}))) as Result & { reason?: string }
+  if (response.ok) return result
+  if (response.status === 401) throw new TikTokError('TikTok needs you to connect again.', true)
+  throw new TikTokError(REASONS[result.reason ?? ''] ?? 'TikTok could not be reached. Check your internet, then try again.')
+}
+
+export const disconnectTikTok = () => call('disconnect', {})
+
+const wait = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(timer)
+      reject(signal.reason as Error)
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', stop)
+      resolve()
+    }, ms)
+    signal.addEventListener('abort', stop, { once: true })
+  })
+
+/** Where each piece of a file starts and ends. The last piece takes what is left over. */
+export function piecesOf(size: number, piece: number, pieces: number): { from: number; to: number }[] {
+  return Array.from({ length: pieces }, (_, index) => ({ from: index * piece, to: index === pieces - 1 ? size : (index + 1) * piece }))
+}
+
+/** Resolves true once the draft is in the TikTok inbox, or false when TikTok is still busy with it. */
+export async function sendToTikTok(file: File, onProgress: (share: number) => void, signal: AbortSignal): Promise<boolean> {
+  const { id, to, piece, pieces } = await call<{ id: string; to: string; piece: number; pieces: number }>('start', { size: file.size }, signal)
+  for (const { from, to: end } of piecesOf(file.size, piece, pieces)) {
+    for (let attempt = 1; ; attempt++) {
+      const response = await fetch('/api/tiktok/piece', {
+        method: 'PUT', body: file.slice(from, end), signal,
+        headers: { 'Content-Type': 'video/mp4', 'X-Upload-To': to, 'Content-Range': `bytes ${from}-${end - 1}/${file.size}` },
+      }).catch((error: unknown) => {
+        if (signal.aborted) throw error
+        return null
+      })
+      if (response?.ok) break
+      if (response?.status === 401) throw new TikTokError('TikTok needs you to connect again.', true)
+      if (attempt === 3) throw new TikTokError('The video did not get through. Check your internet, then try again.')
+      await wait(attempt * 1500, signal)
+    }
+    onProgress(end / file.size)
+  }
+  for (let round = 0; round < 20; round++) {
+    const { status, reason } = await call<{ status: string; reason?: string }>('check', { id }, signal)
+    if (status === 'SEND_TO_USER_INBOX' || status === 'PUBLISH_COMPLETE') return true
+    if (status === 'FAILED') throw new TikTokError(REASONS[reason ?? ''] ?? 'TikTok could not use this video. Try again.')
+    await wait(3000, signal)
+  }
+  return false
+}

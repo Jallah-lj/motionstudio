@@ -53,10 +53,14 @@ async function asset(request) {
   return response
 }
 
+/** Pages of their own, which the kept editor must never stand in for. */
+const OTHER_PAGES = /^\/(api\/|privacy|terms)/
+
 self.addEventListener('fetch', (event) => {
   const { request } = event
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
+  if (OTHER_PAGES.test(url.pathname)) return
   if (request.mode === 'navigate') event.respondWith(page(request))
   else if (url.pathname.startsWith('/assets/') || ESSENTIAL.includes(url.pathname)) event.respondWith(asset(request))
 })
