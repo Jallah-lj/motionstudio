@@ -1,0 +1,144 @@
+.form {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.account,
+.hint,
+.consent,
+.missing {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.account span,
+.hint,
+.consent,
+.missing {
+  color: var(--color-text-muted);
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+}
+
+.field > span,
+.field legend {
+  display: flex;
+  justify-content: space-between;
+  padding: 0;
+  color: var(--color-text-muted);
+}
+
+.field legend {
+  margin-bottom: 4px;
+}
+
+.field small,
+.check small {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.field textarea,
+.field select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 11px 12px;
+  background: var(--color-input);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--color-text);
+  /* Smaller letters make iPhones zoom in. */
+  font: inherit;
+  font-size: 16px;
+}
+
+.field textarea {
+  min-height: 84px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.field select {
+  height: 48px;
+}
+
+.field textarea:focus-visible,
+.field select:focus-visible {
+  border-color: var(--color-accent);
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.field option {
+  background: var(--color-panel-raised);
+  color: var(--color-text);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.check:has(:disabled) {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.check small {
+  display: block;
+}
+
+.brands {
+  display: grid;
+  gap: 8px;
+  margin-top: -8px;
+  padding: 12px 14px;
+  background: var(--color-input);
+  border-radius: 12px;
+}
+
+.consent {
+  margin-bottom: 10px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.consent a {
+  color: var(--color-text);
+  text-underline-offset: 3px;
+}
+
+.missing {
+  margin-bottom: 4px;
+  color: var(--color-text);
+  text-align: center;
+}

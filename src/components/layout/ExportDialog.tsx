@@ -80,6 +80,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [tiktok, setTikTok] = useState<TikTokAccount | null>(null)
   const [sending, setSending] = useState(false)
   const running = status.kind === 'running' || sending
+  /** Once the video is made for TikTok its size and speed are settled, so they make room for the post. */
+  const choosing = status.kind !== 'tiktok'
   useEffect(() => {
     let active = true
     void tiktokAccount().then((account) => active && setTikTok(account))
@@ -183,7 +185,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const hasPictures = original.scenes.some(({ layers }) => layers.some(({ type }) => type === 'image' || type === 'video'))
   const length = `${Number(seconds.toFixed(1))} second${seconds === 1 ? '' : 's'}`
   const title =
-    status.kind === 'running' ? `Making your ${FORMAT_NAMES[format]}` : status.kind === 'ready' ? 'Now save it.' : status.kind === 'tiktok' ? 'Send it to TikTok' : status.kind === 'error' ? 'That did not work.' : format === 'mp4' ? 'Export your video' : `Save as a ${FORMAT_NAMES[format]}.`
+    status.kind === 'running' ? `Making your ${FORMAT_NAMES[format]}` : status.kind === 'ready' ? 'Now save it.' : status.kind === 'tiktok' ? (tiktok?.posting ? 'Post to TikTok' : 'Send it to TikTok') : status.kind === 'error' ? 'That did not work.' : format === 'mp4' ? 'Export your video' : `Save as a ${FORMAT_NAMES[format]}.`
 
   return (
     <Modal title="Export" onClose={onClose} testId="export-dialog" locked={running} size="stage" bare>
@@ -199,9 +201,9 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           {review.gaps > 0 && <button type="button" className={look.fix} onClick={closeAllGaps} data-testid="export-close-gaps">Close the gap{review.gaps === 1 ? '' : 's'}</button>}
         </div>
       )}
-      {format === 'mp4' && outWidth * outHeight >= 3840 * 2160 && <p className={styles.lead}>Large exports need more memory and time. Choose High for a smaller file.</p>}
+      {choosing && format === 'mp4' && outWidth * outHeight >= 3840 * 2160 && <p className={styles.lead}>Large exports need more memory and time. Choose High for a smaller file.</p>}
 
-      {format === 'mp4' && (
+      {choosing && format === 'mp4' && (
         <>
           <h3 className={look.label} id="export-place">Where is it going?</h3>
           <div className={look.places} role="radiogroup" aria-labelledby="export-place">
@@ -251,7 +253,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         </>
       )}
 
-      {format !== 'lottie' && (
+      {choosing && format !== 'lottie' && (
         <>
           <div className={look.labelRow}>
             <h3 className={look.label}>{format === 'gif' ? 'Size' : 'Quality'}</h3>
@@ -404,7 +406,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       )}
 
       {status.kind === 'tiktok' ? (
-        <TikTokPanel file={status.file} name={tiktok?.name ?? null} onBusy={setSending} onSave={() => void saveFile(status.file)} onClose={onClose} />
+        <TikTokPanel file={status.file} seconds={seconds} account={tiktok ?? { name: null }} onBusy={setSending} onBack={reset} onSave={() => void saveFile(status.file)} onClose={onClose} />
       ) : (
       <div className={look.actions}>
         {running ? (
@@ -422,7 +424,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         )}
         {status.kind !== 'ready' && !running && format === 'mp4' && tiktok && (
           <button type="button" className={look.secondary} onClick={() => void start(true)} disabled={review.blocked || !codec} data-testid="export-tiktok">
-            Send to TikTok
+            {tiktok.posting ? 'Post to TikTok' : 'Send to TikTok'}
           </button>
         )}
       </div>

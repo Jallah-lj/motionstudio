@@ -24,6 +24,7 @@ function tiktok(replies: Record<string, () => Response>) {
   return { ask, asked }
 }
 const post = (action: string, body: object, headers: Record<string, string>) => new Request(`${SITE}/api/tiktok/${action}`, { method: 'POST', body: JSON.stringify(body), headers: { Origin: SITE, ...headers } })
+const post_ = (action: string, body: object, Cookie: string) => post(action, body, { Cookie })
 
 describe('TikTok server', () => {
   it('is off without keys and never shows the secret', async () => {
@@ -52,7 +53,7 @@ describe('TikTok server', () => {
     expect(set).not.toContain('secret')
     expect(await right.text()).not.toMatch(/secret|Ama/)
     const status = await handleTikTok(new Request(`${SITE}/api/tiktok/status`, { headers: { Cookie: set.split(';')[0] } }), env)
-    expect(await status.json()).toEqual({ available: true, testing: true, name: 'Ama <b>' })
+    expect(await status.json()).toEqual({ available: true, testing: true, name: 'Ama <b>', posting: false, direct: false })
   })
 
   it('does not connect without the permission to send videos', async () => {
@@ -87,6 +88,48 @@ describe('TikTok server', () => {
     expect(await start(15_000_000)).toMatchObject({ piece: 15_000_000, pieces: 1 })
     expect(JSON.parse(String(asked[0].init!.body))).toEqual({ source_info: { source: 'FILE_UPLOAD', video_size: 50_000_123, chunk_size: 10_000_000, total_chunk_count: 5 } })
     expect((await handleTikTok(post('start', { size: -1 }, { Cookie: await cookieFor() }), env, ask)).status).toBe(400)
+  })
+
+  it('asks for posting only once TikTok has approved it, and still connects people who allow only drafts', async () => {
+    const direct = { ...env, TIKTOK_DIRECT: 'yes' }
+    const login = await handleTikTok(new Request(`${SITE}/api/tiktok/login`), direct)
+    expect(new URL(login.headers.get('Location')!).searchParams.get('scope')).toBe('user.info.basic,video.upload,video.publish')
+    for (const [scope, allowed] of [['user.info.basic,video.upload', false], ['user.info.basic,video.upload,video.publish', true]] as const) {
+      const { ask } = tiktok({ 'oauth/token': () => json({ access_token: 'a', refresh_token: 'b', expires_in: 7200, scope }), 'user/info': () => json({ data: { user: { display_name: 'Ama' } } }) })
+      const back = await handleTikTok(new Request(`${SITE}/api/tiktok/callback?code=c&state=s`, { headers: { Cookie: 'tiktok_state=s' } }), direct, ask)
+      const Cookie = back.headers.getSetCookie().find((value) => value.startsWith('tiktok_session='))!.split(';')[0]
+      expect(await (await handleTikTok(new Request(`${SITE}/api/tiktok/status`, { headers: { Cookie } }), direct)).json()).toMatchObject({ posting: true, direct: allowed })
+    }
+  })
+
+  it('posts only what the user chose, and only with their permission', async () => {
+    const direct = { ...env, TIKTOK_DIRECT: 'yes' }
+    const { ask, asked } = tiktok({ '/publish/video/init': () => json({ data: { publish_id: 'p2', upload_url: 'https://open-upload.tiktokapis.com/x' }, error: { code: 'ok' } }) })
+    const choice = { title: 'Hi', audience: 'SELF_ONLY', comment: true, duet: false, stitch: 'yes', ownBrand: false, paid: false }
+    const start = async (post: object, allowed = true, settings: typeof env = direct) => handleTikTok(post_('start', { size: 5, post }, `tiktok_session=${await seal({ ...session, direct: allowed }, env.TIKTOK_CLIENT_SECRET)}`), settings, ask)
+    expect((await start(choice, false)).status).toBe(403)
+    expect((await start(choice, true, env)).status).toBe(403)
+    for (const wrong of [{ audience: '' }, { audience: 'ALL' }, { title: 'x'.repeat(2201) }, { paid: true }]) expect((await start({ ...choice, ...wrong })).status).toBe(400)
+    expect(asked).toHaveLength(0)
+    expect(await (await start(choice)).json()).toMatchObject({ id: 'p2' })
+    expect(JSON.parse(String(asked[0].init!.body))).toEqual({
+      post_info: { title: 'Hi', privacy_level: 'SELF_ONLY', disable_comment: false, disable_duet: true, disable_stitch: true, brand_organic_toggle: false, brand_content_toggle: false },
+      source_info: { source: 'FILE_UPLOAD', video_size: 5, chunk_size: 5, total_chunk_count: 1 },
+    })
+  })
+
+  it('passes on what TikTok lets the account do', async () => {
+    const { ask } = tiktok({ 'creator_info/query': () => json({ data: { creator_nickname: 'Ama', creator_username: 'ama', privacy_level_options: ['SELF_ONLY', 'NEW_ONE'], comment_disabled: false, duet_disabled: true, stitch_disabled: true, max_video_post_duration_sec: 600 }, error: { code: 'ok' } }) })
+    const response = await handleTikTok(post_('creator', {}, `tiktok_session=${await seal({ ...session, direct: true }, env.TIKTOK_CLIENT_SECRET)}`), { ...env, TIKTOK_DIRECT: 'yes' }, ask)
+    expect(await response.json()).toEqual({ nickname: 'Ama', username: 'ama', audiences: ['SELF_ONLY'], comment: true, duet: false, stitch: false, longest: 600 })
+  })
+
+  it('keeps the permission to post when it is renewed', async () => {
+    const { ask } = tiktok({ 'oauth/token': () => json({ access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 7200 }), 'status/fetch': () => json({ data: { status: 'PUBLISH_COMPLETE' } }) })
+    const direct = { ...env, TIKTOK_DIRECT: 'yes' }
+    const renewed = await handleTikTok(post_('check', { id: 'p' }, `tiktok_session=${await seal({ ...session, until: 0, direct: true }, env.TIKTOK_CLIENT_SECRET)}`), direct, ask)
+    const Cookie = renewed.headers.getSetCookie()[0].split(';')[0]
+    expect(await (await handleTikTok(new Request(`${SITE}/api/tiktok/status`, { headers: { Cookie } }), direct)).json()).toMatchObject({ name: 'Ama', direct: true })
   })
 
   it('renews an old permission and passes on why TikTok refused', async () => {

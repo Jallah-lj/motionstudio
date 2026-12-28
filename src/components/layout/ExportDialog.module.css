@@ -5,8 +5,12 @@
 }
 
 /* The picture sits on its own dark wall in both themes, like in a cinema. */
+/* It stays in view while longer settings scroll beside it. */
 .preview {
-  position: relative;
+  position: sticky;
+  top: 0;
+  box-sizing: border-box;
+  max-height: calc(100dvh - 32px);
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 18px;
@@ -317,6 +321,7 @@ h3.label:first-of-type {
     display: block;
   }
   .preview {
+    position: relative;
     height: min(300px, 38dvh);
     gap: 10px;
     padding: 14px 14px 10px;

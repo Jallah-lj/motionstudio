@@ -4,18 +4,22 @@ import type { BrowserContext, Page } from '@playwright/test'
 test.use({ serviceWorkers: 'block' })
 
 /** Stands in for the website's server and TikTok. */
-async function fakeServer(context: BrowserContext, { testing = true, refusal = '', signIn = '', upload = '' } = {}) {
-  const seen = { name: null as string | null, bytes: 0, size: 0, checks: 0 }
+async function fakeServer(context: BrowserContext, { testing = true, refusal = '', signIn = '', upload = '', posting = false, direct = false, creator = {} as object, checkFails = false } = {}) {
+  const seen = { post: undefined as object | undefined, direct, name: null as string | null, bytes: 0, size: 0, checks: 0 }
   await context.route('**/api/tiktok/*', async (route) => {
     const request = route.request()
     const action = new URL(request.url()).pathname.split('/').pop()
-    if (action === 'status') return route.fulfill({ json: { available: true, testing, name: seen.name } })
+    if (action === 'status') return route.fulfill({ json: { available: true, testing, name: seen.name, posting, direct: seen.direct } })
+    if (action === 'creator') return route.fulfill({ json: { nickname: 'Ama Studio', username: 'ama.studio', audiences: ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'SELF_ONLY'], comment: true, duet: false, stitch: true, longest: 600, ...creator } })
     if (action === 'login') {
       if (!signIn) seen.name = 'Ama Studio'
+      if (!signIn && posting) seen.direct = true
       return route.fulfill({ contentType: 'text/html', body: `<script>new BroadcastChannel('motionstudio-tiktok').postMessage(${signIn ? JSON.stringify(signIn) : 'true'});close()</script>` })
     }
     if (action === 'start') {
-      seen.size = (request.postDataJSON() as { size: number }).size
+      const body = request.postDataJSON() as { size: number; post?: object }
+      seen.size = body.size
+      seen.post = body.post
       return refusal ? route.fulfill({ status: 502, json: { reason: refusal } }) : route.fulfill({ json: { id: 'p1', to: 'https://open-upload.tiktokapis.com/x', piece: seen.size, pieces: 1 } })
     }
     if (action === 'piece') {
@@ -24,6 +28,8 @@ async function fakeServer(context: BrowserContext, { testing = true, refusal = '
       seen.bytes += seen.size
       return route.fulfill({ json: {} })
     }
+    if (action === 'check' && checkFails) return route.fulfill({ status: 502, json: { reason: 'network' } })
+    if (action === 'check' && seen.post) return route.fulfill({ json: { status: 'PUBLISH_COMPLETE' } })
     if (action === 'check') return route.fulfill({ json: { status: ++seen.checks < 2 ? 'PROCESSING_UPLOAD' : 'SEND_TO_USER_INBOX' } })
     return route.fulfill({ json: {} })
   })
@@ -77,6 +83,103 @@ test('says why TikTok refused and keeps the video', async ({ page, context }) =>
   const download = page.waitForEvent('download')
   await page.getByTestId('tiktok-save').click()
   expect((await download).suggestedFilename()).toBe('shop-promo.mp4')
+})
+
+test('posts straight to TikTok with only what the user chose', async ({ page, context }) => {
+  const seen = await fakeServer(context, { testing: false, posting: true })
+  seen.name = 'Ama Studio'
+  await exportForTikTok(page, '/')
+  // Connected before posting was possible: a draft still works, posting needs one more yes.
+  await expect(page.getByTestId('tiktok-send')).toHaveText('Send as a draft')
+  await page.getByTestId('tiktok-allow').click()
+  await expect(page.getByTestId('tiktok-account')).toContainText('Ama Studio @ama.studio')
+
+  // TikTok's rules: nothing is chosen in advance.
+  const send = page.getByTestId('tiktok-post')
+  await expect(page.getByTestId('tiktok-audience')).toHaveValue('')
+  await expect(send).toBeDisabled()
+  for (const id of ['comment', 'duet', 'stitch', 'promotes']) await expect(page.getByTestId(`tiktok-${id}`)).not.toBeChecked()
+  await expect(page.getByTestId('tiktok-duet')).toBeDisabled()
+  await expect(page.getByTestId('tiktok-consent')).toHaveText('By posting, you agree to TikTok’s Music Usage Confirmation.')
+
+  // The size is settled by now, and can be changed by going back.
+  await expect(page.getByTestId('export-quality')).toHaveCount(0)
+  await expect(page.getByTestId('export-scale')).toHaveCount(0)
+
+  await page.getByTestId('tiktok-title').fill('My new shop #handmade')
+  await page.getByTestId('tiktok-audience').selectOption('SELF_ONLY')
+  await expect(send).toBeEnabled()
+  await page.getByTestId('tiktok-promotes').check()
+  await expect(send).toBeDisabled()
+  await expect(page.getByTestId('tiktok-paid')).toBeDisabled()
+  await page.getByTestId('tiktok-audience').selectOption('PUBLIC_TO_EVERYONE')
+  await page.getByTestId('tiktok-paid').check()
+  await expect(page.getByTestId('tiktok-label')).toContainText('Paid partnership')
+  await expect(page.getByTestId('tiktok-consent')).toContainText('Branded Content Policy and Music Usage Confirmation')
+  await expect(page.getByTestId('tiktok-audience').locator('option[value=SELF_ONLY]')).toBeDisabled()
+  await page.getByTestId('tiktok-paid').uncheck()
+  await page.getByTestId('tiktok-own-brand').check()
+  await expect(page.getByTestId('tiktok-label')).toContainText('Promotional content')
+  await page.getByTestId('tiktok-comment').check()
+  expect(seen.bytes).toBe(0)
+  await send.click()
+  await expect(page.getByTestId('tiktok-sent')).toContainText('posted on TikTok', { timeout: 15_000 })
+  expect(seen.post).toEqual({ title: 'My new shop #handmade', audience: 'PUBLIC_TO_EVERYONE', comment: true, duet: false, stitch: false, ownBrand: true, paid: false })
+})
+
+test('a video that is too long for the account cannot be posted, but can be a draft', async ({ page, context }) => {
+  const seen = await fakeServer(context, { testing: false, posting: true, direct: true, creator: { longest: 3 } })
+  seen.name = 'Ama Studio'
+  await exportForTikTok(page, '/')
+  await expect(page.getByTestId('tiktok-too-long')).toContainText('up to 3 seconds')
+  await page.getByTestId('tiktok-audience').selectOption('SELF_ONLY')
+  await expect(page.getByTestId('tiktok-post')).toBeDisabled()
+  await page.getByTestId('tiktok-send').click()
+  await expect(page.getByTestId('tiktok-sent')).toContainText('in your TikTok inbox', { timeout: 15_000 })
+  expect(seen.post).toBeUndefined()
+})
+
+test('going back from the post screen offers the video choices again', async ({ page, context }) => {
+  const seen = await fakeServer(context, { testing: false, posting: true, direct: true })
+  seen.name = 'Ama Studio'
+  await exportForTikTok(page, '/')
+  await page.getByTestId('tiktok-back').click()
+  await expect(page.getByTestId('export-scale')).toHaveValue('0.25')
+  await expect(page.getByTestId('export-tiktok')).toHaveText('Post to TikTok')
+  expect(seen.bytes).toBe(0)
+})
+
+test('does not call a post failed once TikTok has the whole video', async ({ page, context }) => {
+  test.slow()
+  const seen = await fakeServer(context, { testing: false, posting: true, direct: true, checkFails: true })
+  seen.name = 'Ama Studio'
+  await page.clock.install()
+  await exportForTikTok(page, '/')
+  await page.getByTestId('tiktok-audience').selectOption('SELF_ONLY')
+  await page.getByTestId('tiktok-post').click()
+  await expect(async () => {
+    await page.clock.runFor(3000)
+    await expect(page.getByTestId('tiktok-sent')).toContainText('Do not post it again', { timeout: 300 })
+  }).toPass({ timeout: 45_000 })
+  await expect(page.getByTestId('tiktok-problem')).toHaveCount(0)
+})
+
+test('the post screen fits a phone, with its button in reach', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const seen = await fakeServer(context, { testing: false, posting: true, direct: true })
+  seen.name = 'Ama Studio'
+  await exportForTikTok(page, '/')
+  await expect(page.getByTestId('tiktok-post')).toBeInViewport({ ratio: 1 })
+  await expect(page.getByTestId('tiktok-consent')).toBeInViewport({ ratio: 1 })
+  const uncovered = await page.getByTestId('tiktok-post').evaluate((button) => {
+    const { left, bottom, width } = button.getBoundingClientRect()
+    return document.elementFromPoint(left + width / 2, bottom - 3) === button
+  })
+  expect(uncovered).toBe(true)
+  // The button bar reaches the edges on purpose, so the whole window is measured.
+  expect(await page.getByTestId('export-dialog').evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)).toBe(true)
+  await page.getByTestId('tiktok-promotes').check()
+  await expect(page.getByTestId('tiktok-missing')).toBeInViewport({ ratio: 1 })
 })
 
 test('is not offered to others while TikTok has not approved it', async ({ page, context }) => {

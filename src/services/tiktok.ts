@@ -4,6 +4,33 @@ import { getDesktop } from './desktop'
 export interface TikTokAccount {
   /** The connected person's name on TikTok, or null when nobody is connected. */
   name: string | null
+  /** Whether videos can be posted from here at all, and whether this person has allowed it. */
+  posting?: boolean
+  direct?: boolean
+}
+
+export type Audience = 'PUBLIC_TO_EVERYONE' | 'MUTUAL_FOLLOW_FRIENDS' | 'FOLLOWER_OF_CREATOR' | 'SELF_ONLY'
+
+/** What TikTok allows this person to do right now. */
+export interface TikTokCreator {
+  nickname: string
+  username: string
+  audiences: Audience[]
+  comment: boolean
+  duet: boolean
+  stitch: boolean
+  /** The longest video in seconds. */
+  longest?: number
+}
+
+export interface TikTokPost {
+  title: string
+  audience: Audience
+  comment: boolean
+  duet: boolean
+  stitch: boolean
+  ownBrand: boolean
+  paid: boolean
 }
 
 export class TikTokError extends Error {
@@ -26,6 +53,9 @@ const REASONS: Record<string, string> = {
   file_format_check_failed: 'TikTok could not read this video. Export it again with High quality.',
   frame_rate_check_failed: 'TikTok does not accept this frame rate. Use 24 to 60 frames per second.',
   picture_size_check_failed: 'TikTok does not accept this picture size. Choose Reel or Status with High quality.',
+  reached_active_user_cap: 'Too many people posted through MotionStudio today. Try again tomorrow, or send it as a draft.',
+  unaudited_client_can_only_post_to_private_accounts: 'TikTok does not let MotionStudio post to this account yet. Send it as a draft instead.',
+  privacy_level_option_mismatch: 'Your TikTok settings have changed. Choose again who can see the video.',
   size: 'This video is too large for TikTok. Export it with High quality instead of a larger size.',
 }
 
@@ -46,8 +76,8 @@ export async function tiktokAccount(): Promise<TikTokAccount | null> {
   try {
     const response = await fetch('/api/tiktok/status')
     if (!response.ok || !response.headers.get('Content-Type')?.includes('json')) return null
-    const status = (await response.json()) as { available: boolean; testing?: boolean; name?: string | null }
-    return status.available && (!status.testing || tester) ? { name: status.name ?? null } : null
+    const status = (await response.json()) as { available: boolean; testing?: boolean; name?: string | null; posting?: boolean; direct?: boolean }
+    return status.available && (!status.testing || tester) ? { name: status.name ?? null, posting: status.posting === true, direct: status.direct === true } : null
   } catch {
     return null
   }
@@ -86,6 +116,7 @@ async function call<Result>(action: string, body: object, signal?: AbortSignal):
 }
 
 export const disconnectTikTok = () => call('disconnect', {})
+export const tiktokCreator = (signal: AbortSignal) => call<TikTokCreator>('creator', {}, signal)
 
 const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -105,9 +136,9 @@ export function piecesOf(size: number, piece: number, pieces: number): { from: n
   return Array.from({ length: pieces }, (_, index) => ({ from: index * piece, to: index === pieces - 1 ? size : (index + 1) * piece }))
 }
 
-/** Resolves true once the draft is in the TikTok inbox, or false when TikTok is still busy with it. */
-export async function sendToTikTok(file: File, onProgress: (share: number) => void, signal: AbortSignal): Promise<boolean> {
-  const { id, to, piece, pieces } = await call<{ id: string; to: string; piece: number; pieces: number }>('start', { size: file.size }, signal)
+/** Posts the video, or sends a draft when no post is given. Resolves true once it has arrived, or false when TikTok is still busy with it. */
+export async function sendToTikTok(file: File, onProgress: (share: number) => void, signal: AbortSignal, post?: TikTokPost): Promise<boolean> {
+  const { id, to, piece, pieces } = await call<{ id: string; to: string; piece: number; pieces: number }>('start', { size: file.size, post }, signal)
   for (const { from, to: end } of piecesOf(file.size, piece, pieces)) {
     for (let attempt = 1; ; attempt++) {
       const response = await fetch('/api/tiktok/piece', {
@@ -129,7 +160,11 @@ export async function sendToTikTok(file: File, onProgress: (share: number) => vo
     onProgress(end / file.size)
   }
   for (let round = 0; round < 20; round++) {
-    const { status, reason } = await call<{ status: string; reason?: string }>('check', { id }, signal)
+    const { status, reason } = await call<{ status: string; reason?: string }>('check', { id }, signal).catch((error: unknown) => {
+      // TikTok has the whole video by now. Reporting a failure here would have people post it twice.
+      if (signal.aborted || !post) throw error
+      return { status: 'UNKNOWN', reason: undefined }
+    })
     if (status === 'SEND_TO_USER_INBOX' || status === 'PUBLISH_COMPLETE') return true
     if (status === 'FAILED') throw new TikTokError(REASONS[reason ?? ''] ?? 'TikTok could not use this video. Try again.')
     await wait(3000, signal)
