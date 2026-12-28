@@ -58,6 +58,7 @@
   max-height: 80dvh;
   padding: 6px 12px calc(14px + env(safe-area-inset-bottom));
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--color-panel-raised);
   border-top: 1px solid var(--color-border);
   border-radius: 16px 16px 0 0;
@@ -78,6 +79,21 @@
   color: var(--color-accent-text);
   font-size: 15px;
   font-weight: 600;
+}
+
+.sheet:focus-visible {
+  outline: none;
+}
+
+.group + .group {
+  margin-top: 18px;
+}
+
+.group h3 {
+  margin: 0 0 8px 6px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .grid {

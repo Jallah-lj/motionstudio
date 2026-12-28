@@ -6,10 +6,13 @@ import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { canInstallDesktopApp, getDesktop, WINDOWS_INSTALLER } from '../../services/desktop'
 import { installApp, useInstallWay } from '../../services/install-app'
+import { useSlimBar } from '../../hooks/usePhoneLayout'
 import { isPhone } from '../../utils/download'
 import { Icons } from '../icons'
 import { IconButton } from '../ui/IconButton'
 import { ThemeSwitch } from '../ui/ThemeSwitch'
+import { AccountItems } from './AccountMenu'
+import { DeleteAccountDialog } from './DeleteAccountDialog'
 import { DeleteProjectDialog } from './DeleteProjectDialog'
 import styles from './TopBar.module.css'
 
@@ -29,7 +32,14 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
   const [projects, setProjects] = useState<SummaryWithLocation[]>([])
   const [deleting, setDeleting] = useState<SummaryWithLocation | null>(null)
   const currentId = useProjectStore((state) => state.project.id)
-  const canReport = useAuthStore((state) => state.status !== 'disabled')
+  const account = useAuthStore((state) => state.status)
+  const user = useAuthStore((state) => state.user)
+  const syncFailed = useAuthStore((state) => state.syncStatus === 'error')
+  const openAuthDialog = useAuthStore((state) => state.openAuthDialog)
+  const canReport = account !== 'disabled'
+  /** The top bar has no room for the account there, so this menu has it. */
+  const withAccount = useSlimBar() && canReport
+  const [deletingAccount, setDeletingAccount] = useState(false)
   const setProjectDialog = useEditorStore((state) => state.setProjectDialog)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -47,7 +57,9 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
     }
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key !== 'Escape') return
+      setOpen(false)
+      rootRef.current?.querySelector('button')?.focus()
     }
     window.addEventListener('pointerdown', handlePointerDown)
     window.addEventListener('keydown', handleKey)
@@ -74,7 +86,7 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
         data-testid="project-menu"
         title="Projects, import and export"
       >
-        <Icons.Projects />
+        {withAccount && user && syncFailed ? <Icons.Alert aria-label="Sync failed." /> : <Icons.Projects />}
         <span className={styles.buttonLabel}>Projects</span>
       </button>
       {open && (
@@ -92,6 +104,18 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
             <div className={styles.menuTheme}>
               <ThemeSwitch />
             </div>
+            {withAccount && (
+              <>
+                <div className={styles.menuSeparator} />
+                {user ? (
+                  <AccountItems user={user} onChosen={() => setOpen(false)} onDelete={() => setDeletingAccount(true)} />
+                ) : (
+                  <button type="button" role="menuitem" className={styles.menuItem} disabled={account === 'loading'} onClick={() => run(openAuthDialog)} data-testid="menu-sign-in">
+                    <Icons.User /> Sign in…
+                  </button>
+                )}
+              </>
+            )}
             <div className={styles.menuSeparator} />
           </div>
           <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(() => setProjectDialog('auto-edit'))} data-testid="menu-auto-edit">
@@ -165,6 +189,7 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
           )}
         </div>
       )}
+      {deletingAccount && user && <DeleteAccountDialog user={user} onClose={() => setDeletingAccount(false)} />}
       {deleting && <DeleteProjectDialog project={deleting} onClose={() => setDeleting(null)} />}
     </div>
   )

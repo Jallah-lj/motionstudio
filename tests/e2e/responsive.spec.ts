@@ -74,7 +74,9 @@ for (const [name, width, height] of [
       await page.getByTestId('export-open').tap()
       await check('export')
       await page.keyboard.press('Escape')
-      await page.getByTestId('sign-in').tap()
+      // Narrow phones have the account in the Projects menu.
+      if (width <= 430) await page.getByTestId('project-menu').tap()
+      await page.getByTestId(width <= 430 ? 'menu-sign-in' : 'sign-in').tap()
       await expect(page.getByTestId('auth-submit')).toBeVisible()
       await check('sign in')
       await page.getByTestId('auth-submit').scrollIntoViewIfNeeded()

@@ -1,4 +1,6 @@
 .place {
+  display: grid;
+  gap: 6px;
   position: fixed;
   top: 60px;
   left: 50%;
@@ -31,6 +33,14 @@
   flex: 1;
   padding: 3px 0;
   line-height: 1.35;
+}
+
+.message b {
+  font-weight: 650;
+}
+
+.report:disabled {
+  opacity: 0.6;
 }
 
 .close {
@@ -71,6 +81,11 @@
     width: auto;
     max-width: none;
     transform: none;
+  }
+
+  /* Below the title while it stays: Projects is where people make room. */
+  .place:has(.lasting) {
+    top: calc(60px + env(safe-area-inset-top));
   }
 
   .toast {

@@ -135,6 +135,18 @@
   flex-direction: column;
   bottom: 8px;
 }
+@media (max-width: 700px) {
+  .container[data-dock=side] .history {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+/* Phones on their side have the selection's buttons in this corner. */
+@media (min-width: 701px) and (pointer: coarse) and (max-height: 480px) {
+  :root:has([data-testid='selection-bar']) .history {
+    left: 72px;
+  }
+}
 .container[data-dock=side] .zoomDivider {
   width: 22px;
   height: 1px;

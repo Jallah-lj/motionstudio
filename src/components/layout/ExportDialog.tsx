@@ -73,6 +73,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [warnings, setWarnings] = useState<string[]>([])
   const abortRef = useRef<AbortController | null>(null)
+  const statusRef = useRef<HTMLDivElement>(null)
   const running = status.kind === 'running'
 
   const fps = format === 'gif' ? gifFps : project.fps
@@ -101,6 +102,10 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const seconds = scene.durationFrames / project.fps / speed
   const lottieWarnings = useMemo(() => (format === 'lottie' ? projectToLottie(project, sceneIndex).warnings : []), [format, project, sceneIndex])
 
+  // The button stays in view on phones, so exporting can start while its progress is out of sight.
+  useEffect(() => {
+    if (status.kind !== 'idle') statusRef.current?.scrollIntoView({ block: 'center' })
+  }, [status.kind])
   const review = useMemo(() => checkExport(project, scene, (id) => format === 'lottie' || !!mediaBlob(id), format === 'mp4'), [project, scene, format])
   const fillOpen = () => {
     const { project: current, updateLayers } = useProjectStore.getState()
@@ -336,6 +341,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         </div>
       )}
 
+      <div ref={statusRef}>
       {status.kind === 'running' && (
         <>
           <div className={styles.progress} role="progressbar" aria-valuemin={0} aria-valuemax={status.total} aria-valuenow={status.done} data-testid="export-progress">
@@ -370,6 +376,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           )}
         </div>
       )}
+
+      </div>
 
       {format !== 'gif' && format !== 'lottie' && credits.length > 0 && (
         <div className={styles.credits}>

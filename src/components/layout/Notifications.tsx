@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
+import { saveNow } from '../../services/project-session'
 import { rememberError } from '../../services/problem-report'
 import { useAuthStore } from '../../stores/auth-store'
 import { useEditorStore } from '../../stores/editor-store'
 import type { EditorNotification } from '../../stores/editor-store'
+import { useProjectStore } from '../../stores/project-store'
 import { Icons } from '../icons'
 import styles from './Notifications.module.css'
 
@@ -48,12 +50,31 @@ function Toast({ notification }: { notification: EditorNotification }) {
   )
 }
 
+/** Stays until the project is saved: closing the app before that would lose work. */
+function SaveWarning() {
+  const error = useProjectStore((state) => state.saveError)
+  const saving = useProjectStore((state) => state.saveStatus === 'saving')
+  if (!error) return null
+  return (
+    <div className={`${styles.toast} ${styles.lasting}`} data-kind="error" role="alert" data-testid="save-warning">
+      <Icons.Alert size={18} />
+      <span className={styles.message}>
+        <b>Your changes aren’t saved.</b> {error}
+      </span>
+      <button type="button" className={styles.report} disabled={saving} onClick={() => void saveNow()} data-testid="save-retry">
+        {saving ? 'Saving…' : 'Try again'}
+      </button>
+    </div>
+  )
+}
+
 export function Notifications() {
   const notifications = useEditorStore((state) => state.notifications)
   // One at a time, so they never pile up over the picture. Errors wait to be read, so they come first.
   const shown = notifications.findLast(({ kind }) => kind === 'error') ?? notifications.at(-1)
   return (
     <div className={styles.place} aria-live="polite">
+      <SaveWarning />
       {shown && <Toast key={shown.id} notification={shown} />}
     </div>
   )

@@ -24,6 +24,8 @@ import styles from './BottomTimeline.module.css'
 import { LayerBar } from './LayerBar'
 import { showSection } from '../../services/show-section'
 import { PlaybackSpeed } from './PlaybackSpeed'
+import { Tool, ToolSheet } from './PhoneToolbar'
+import sheet from './PhoneToolbar.module.css'
 import { AudioRow } from './AudioRow'
 import { GraphEditor } from './GraphEditor'
 import { clampScale, labelStep, snapToMarkers } from './timeline-scale'
@@ -57,6 +59,9 @@ const EASING_LABELS: Record<EasingName, string> = {
 }
 
 type TimelineKey = KeyframeRef & { frame: number; easing: EasingName; bezier?: BezierCurve }
+
+/** Keyframes closer than this can't be told apart by a fingertip. */
+const TOUCH_WIDTH = 24
 
 const refKey = (ref: KeyframeRef) => `${ref.layerId}:${ref.property}:${ref.keyframeId}`
 
@@ -265,6 +270,10 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
 
   // ---- Keyframe interaction ----
 
+  /** Keyframes under one fingertip, to choose from by their time. */
+  const [crowd, setCrowd] = useState<{ frame: number; refs: KeyframeRef[] }[] | null>(null)
+  const closeCrowd = useCallback(() => setCrowd(null), [])
+
   const handleKeyPointerDown = (event: ReactPointerEvent<HTMLButtonElement>, refs: KeyframeRef[], frame: number) => {
     if (event.button !== 0) return
     event.stopPropagation()
@@ -287,19 +296,19 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
     if (delta !== drag.delta || (!drag.moved && delta !== 0)) setDrag({ ...drag, delta, moved: drag.moved || delta !== 0 })
   }
 
-  const handleKeyPointerUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
+  const handleKeyPointerUp = (event: ReactPointerEvent<HTMLButtonElement>, near: { frame: number; refs: KeyframeRef[] }[]) => {
     if (!drag || drag.pointerId !== event.pointerId) return
     setDrag(null)
     if (drag.moved && drag.delta !== 0) {
       moveKeyframes(drag.refs, drag.delta)
       setFrame(drag.startFrame + drag.delta, duration)
-    }
+    } else if (event.pointerType === 'touch' && near.length > 1) setCrowd([...near].sort((a, b) => a.frame - b.frame))
   }
 
   const displayFrame = (key: TimelineKey) =>
     draggingKeySet.has(refKey(key)) ? Math.min(Math.max(0, key.frame + (drag?.delta ?? 0)), duration - 1) : key.frame
 
-  const renderDiamond = (refs: TimelineKey[], frame: number, property: AnimatableProperty | 'summary', layer: Layer) => {
+  const renderDiamond = (refs: TimelineKey[], frame: number, property: AnimatableProperty | 'summary', layer: Layer, row: { frame: number; refs: KeyframeRef[] }[]) => {
     const selected = refs.every((ref) => selectedKeySet.has(refKey(ref)))
     const label = property === 'summary' ? `${layer.name} keyframe at frame ${frame}` : `${PROPERTY_LABELS[property]} keyframe at frame ${frame}`
     return (
@@ -317,7 +326,7 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
         title={`${label}${refs.length === 1 ? ` · ${EASING_LABELS[refs[0].easing]}` : ''}`}
         onPointerDown={(event) => handleKeyPointerDown(event, refs, frame)}
         onPointerMove={handleKeyPointerMove}
-        onPointerUp={handleKeyPointerUp}
+        onPointerUp={(event) => handleKeyPointerUp(event, row.filter((other) => Math.abs(other.frame - frame) * scale < TOUCH_WIDTH))}
         onPointerCancel={() => setDrag(null)}
       />
     )
@@ -353,7 +362,7 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
           />
           <IconButton
             label={magnetic ? 'Magnetic timeline on: photos and videos stay joined' : 'Magnetic timeline: keep photos and videos joined'}
-            icon={<Icons.Magnet />}
+            icon={<Icons.Joined />}
             className={styles.inMore}
             active={magnetic}
             onClick={toggleMagnetic}
@@ -387,8 +396,8 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
             data-testid="graph-editor"
           />
           {selectedIds.length > 0 && (
-            <button type="button" className={`${styles.motion} ${styles.inMore}`} title="How the selection arrives and leaves" onClick={() => showSection('transitions')} data-testid="timeline-transitions">
-              <Icons.Transition /> Transitions
+            <button type="button" className={`${styles.motion} ${styles.inMore}`} aria-label="Transitions" title="How the selection arrives and leaves" onClick={() => showSection('transitions')} data-testid="timeline-transitions">
+              <Icons.Transition /> <span>Transitions</span>
             </button>
           )}
           <div className={styles.readout} data-testid="current-frame">
@@ -593,7 +602,7 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
                     </div>
                     <div className={styles.track} style={{ width: trackWidth }} onPointerDown={handleScrubStart} onPointerMove={handleScrubMove}>
                       <LayerBar layer={layer} durationFrames={duration} view={view} />
-                      {[...byFrame].map(([frame, refs]) => renderDiamond(refs, frame, 'summary', layer))}
+                      {[...byFrame].map(([frame, refs]) => renderDiamond(refs, frame, 'summary', layer, [...byFrame].map(([at, keys]) => ({ frame: at, refs: keys }))))}
                     </div>
                   </div>
                   {isExpanded &&
@@ -603,7 +612,7 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
                         <div className={`${styles.track} ${styles.propertyTrack}`} style={{ width: trackWidth }} onPointerDown={handleScrubStart} onPointerMove={handleScrubMove}>
                           {keys
                             .filter((key) => key.property === property)
-                            .map((key) => renderDiamond([key], displayFrame(key), property, layer))}
+                            .map((key, _, row) => renderDiamond([key], displayFrame(key), property, layer, row.map((other) => ({ frame: other.frame, refs: [other] }))))}
                         </div>
                       </div>
                     ))}
@@ -632,6 +641,27 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
           </div>
         </div>
       </div>
+      {crowd && (
+        <ToolSheet title="Which keyframe?" onClose={closeCrowd}>
+          <div className={sheet.grid}>
+            {crowd.map(({ frame, refs }) => (
+              <Tool
+                key={frame}
+                name={`${(frame / fps).toFixed(2)} s`}
+                label={`Keyframe at ${(frame / fps).toFixed(2)} seconds`}
+                icon={<Icons.Diamond />}
+                active={refs.every((ref) => selectedKeySet.has(refKey(ref)))}
+                onClick={() => {
+                  selectKeyframes(refs)
+                  setFrame(frame, duration)
+                  closeCrowd()
+                }}
+                testId="crowded-keyframe"
+              />
+            ))}
+          </div>
+        </ToolSheet>
+      )}
     </section>
   )
 }

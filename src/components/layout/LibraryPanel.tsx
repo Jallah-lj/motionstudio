@@ -9,6 +9,8 @@ import { createAdjustmentLayer } from '../../engine/project-factory'
 import { EFFECT_STAGE, effectPreviewLayers, PREVIEW_FPS, TRANSITION_STAGE, transitionPreviewLayers } from '../../engine/preset-previews'
 import { TRANSITIONS } from '../../engine/transitions'
 import type { Layer } from '../../engine/types'
+import { usePhoneLayout } from '../../hooks/usePhoneLayout'
+import { useSheetFocus } from '../../hooks/useSheetFocus'
 import { AUDIO_ACCEPT_ATTRIBUTE, importAndPlaceSound, placeSound } from '../../services/audio-import'
 import { showSection } from '../../services/show-section'
 import { useEditorStore } from '../../stores/editor-store'
@@ -61,6 +63,9 @@ function Library() {
     if (window.innerWidth <= 900) close()
   }
   useEffect(() => stopSoundPreview, [])
+  const sheetRef = useRef<HTMLElement>(null)
+  const phone = usePhoneLayout()
+  useSheetFocus(sheetRef, phone, { trap: true, opener: '[data-testid="tool-library"]' })
 
   /** Runs an action that adds something, reporting anything that goes wrong. */
   const add = (action: () => string[]) => {
@@ -80,6 +85,8 @@ function Library() {
 
   return (
     <aside
+      ref={sheetRef}
+      tabIndex={-1}
       className={styles.library}
       aria-label="Library"
       data-testid="library-panel"

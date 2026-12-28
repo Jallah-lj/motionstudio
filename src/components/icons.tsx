@@ -3,7 +3,7 @@ import {
   AudioWaveform, Brush, Eraser, Mic, Palette, Pencil,
   Bookmark,
   Captions,
-  ArrowLeft, ArrowRight, AudioLines, Blend, Braces, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleAlert, Cloud, CloudUpload, Copy, Diamond, Download, Eye, EyeOff, FilePlus,
+  ArrowLeft, ArrowRight, AudioLines, Blend, Braces, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleAlert, Cloud, CloudUpload, Columns3, Copy, Diamond, Download, Eye, EyeOff, FilePlus,
   FileDown, Film, FolderOpen, Group, Image, ImagePlay, Layers2, LibraryBig, Link, Lock, LockOpen, LogOut, Magnet, Mail, Maximize, Minus, Monitor, MonitorDown, Moon, MousePointer2, Music, PanelRight,
   ChevronsLeftRight, ChevronsRightLeft, Ellipsis, Shapes, SlidersHorizontal,
   MessageSquareWarning, Pause, Play, Plus, Snowflake, Proportions, Redo2, RefreshCw, Save, Scissors, Search, SkipBack, Spline, Square, Share, Smartphone, Sticker, Sun, Trash2, Type, Undo2, Upload, User, Volume2, VolumeX, WandSparkles, X,
@@ -89,6 +89,8 @@ export const Icons = {
   Widen: icon(ChevronsLeftRight),
   Narrow: icon(ChevronsRightLeft),
   Magnet: icon(Magnet),
+  /** Clips that stay side by side. */
+  Joined: icon(Columns3),
   RippleDelete: icon(FoldHorizontal),
   Freeze: icon(CirclePause),
   Reverse: icon(Rewind),

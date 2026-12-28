@@ -235,6 +235,11 @@ h3.label:first-of-type {
   font-variant-numeric: tabular-nums;
 }
 
+/* Clear of the letters that hang below the line. */
+.title + [role='status'] {
+  margin-top: 12px;
+}
+
 .primary,
 .secondary {
   width: 100%;
@@ -304,6 +309,19 @@ h3.label:first-of-type {
   }
   .title {
     margin-right: 0;
+  }
+  /* Always in reach, however long the choices above it are. */
+  .actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin: 0 -18px;
+    padding: 10px 18px;
+    background: var(--color-panel);
+    border-top: 1px solid var(--color-border-subtle);
+  }
+  .formats {
+    margin-top: 6px;
   }
   h3.label:first-of-type {
     margin-top: 18px;

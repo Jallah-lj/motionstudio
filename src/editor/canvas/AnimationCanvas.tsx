@@ -22,7 +22,7 @@ import { addToProject } from '../../services/replace-photos'
 import { clamp, roundTo } from '../../utils/math'
 import { computeSnap } from '../../utils/snapping'
 import type { Box, SnapGuide } from '../../utils/snapping'
-import { computeCanvasOrigin, screenToLogical } from '../../utils/viewport'
+import { computeCanvasOrigin, screenToLogical, isLow } from '../../utils/viewport'
 import type { Point } from '../../utils/viewport'
 import { TOOLS_BY_ID } from '../tools'
 import { CanvasObject } from './CanvasObject'
@@ -432,7 +432,7 @@ export function AnimationCanvas() {
       className={styles.container}
       data-testid="canvas-container"
       data-tool={activeTool}
-      data-dock={fitMode && !phone && viewport.height >= 310 && viewport.width - project.width * scale >= 150 && viewport.width - project.width * scale < 510 ? 'side' : undefined}
+      data-dock={fitMode && (phone ? isLow(viewport) : viewport.height >= 310) && viewport.width - project.width * scale >= 150 && viewport.width - project.width * scale < 510 ? 'side' : undefined}
       data-scale={scale.toFixed(4)}
       data-origin-x={origin.x.toFixed(2)}
       data-origin-y={origin.y.toFixed(2)}

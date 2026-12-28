@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { hasSafeZones, SAFE_ZONES } from '../../engine/safe-zones'
 import { gapsBetweenClips } from '../../engine/ripple-operations'
 import { closeAllGaps, rippleDeleteSelection } from '../../services/clip-editing'
+import { useSheetFocus } from '../../hooks/useSheetFocus'
 import { useSelectionStore } from '../../stores/selection-store'
 import { useTimelineStore } from '../../stores/timeline-store'
 import { ZOOM_STEP } from '../../editor/canvas/zoom-step'
@@ -40,12 +41,14 @@ export function PhoneToolbar({ onAddMedia }: { onAddMedia: () => void }) {
       <Tool name="Text" icon={<Icons.Text />} active={activeTool === 'text'} disabled={isPreviewing} onClick={() => choose('text')} testId="tool-text" />
       <Tool name="Library" icon={<Icons.Library />} disabled={isPreviewing} onClick={() => setLibraryOpen(true)} testId="tool-library" />
       <Tool name="Shapes" icon={<Icons.Shapes />} active={shapeActive} disabled={isPreviewing} onClick={() => (shapeActive ? setTool('select') : setSheet('shapes'))} testId="tool-shapes" />
-      <Tool name="Adjust" icon={<Icons.Adjust />} disabled={isPreviewing} onClick={togglePanel} testId="tool-adjust" />
+      <Tool name="Adjust" icon={<Icons.Adjust />} disabled={isPreviewing} onClick={togglePanel} opens="adjust" testId="tool-adjust" />
       <Tool name="More" icon={<Icons.More />} disabled={isPreviewing} onClick={() => setSheet('more')} testId="tool-more" />
       {sheet === 'shapes' && (
         <ToolSheet title="Shapes" onClose={close} below={<ShapeGrid onAdded={close} />}>
+          <div className={styles.grid}>
           <Tool name="Draw rectangle" icon={<Icons.Rectangle />} onClick={() => choose('rectangle')} testId="tool-rectangle" />
           <Tool name="Draw circle" icon={<Icons.Circle />} onClick={() => choose('circle')} testId="tool-circle" />
+          </div>
         </ToolSheet>
       )}
       {sheet === 'more' && <MoreSheet onClose={close} />}
@@ -74,6 +77,7 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <ToolSheet title="More" onClose={onClose}>
+      <ToolGroup title="Create">
       <Tool
         name="Auto edit"
         icon={<Icons.AutoEdit />}
@@ -92,25 +96,34 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
         }}
         testId="more-preview"
       />
+      </ToolGroup>
+      <ToolGroup title="Timeline">
       <Tool name="Go to start" icon={<Icons.SkipBack />} onClick={() => setFrame(0, duration)} testId="more-start" />
       <Tool name={marked ? 'Remove marker' : 'Add marker'} icon={<Icons.Marker />} active={marked} onClick={() => toggleMarker(currentFrame)} testId="more-marker" />
       {scene.markers.length > 0 && <Tool name="Clear markers" icon={<Icons.Trash />} onClick={() => updateScene({ markers: [] })} testId="more-clear-markers" />}
+      <Tool name="Keep clips joined" icon={<Icons.Joined />} toggled={magnetic} onClick={toggleMagnetic} testId="more-magnetic" />
+      {hasSelection && <Tool name="Delete and close up" icon={<Icons.RippleDelete />} onClick={rippleDeleteSelection} testId="more-ripple-delete" />}
+      {gapsBetweenClips(scene, size).length > 0 && <Tool name="Close gaps" icon={<Icons.RippleDelete />} onClick={closeAllGaps} testId="more-close-gaps" />}
+      <Tool name="Zoom in timeline" icon={<Icons.Widen />} onClick={() => zoomTimeline(1.6)} testId="more-timeline-in" />
+      <Tool name="Zoom out timeline" icon={<Icons.Narrow />} onClick={() => zoomTimeline(1 / 1.6)} testId="more-timeline-out" />
+      </ToolGroup>
+      <ToolGroup title="View">
       <Tool name="Snapping" icon={<Icons.Magnet />} toggled={canvas.snapEnabled} onClick={canvas.toggleSnap} testId="more-snapping" />
       <Tool name="Ghost frames" icon={<Icons.Onion />} toggled={canvas.onionSkin} onClick={canvas.toggleOnionSkin} testId="more-ghost" />
       <Tool name="Thirds" icon={<Icons.Thirds />} toggled={canvas.thirds} onClick={canvas.toggleThirds} testId="more-thirds" />
       <Tool name="Rulers" icon={<Icons.Ruler />} toggled={canvas.rulers} onClick={canvas.toggleRulers} testId="more-rulers" />
-      {hasSafeZones(size) &&
-        SAFE_ZONES.map(({ id, label }) => (
-          <Tool key={id} name={label} label={`Safe zone for ${label}`} icon={<Icons.SafeZone />} toggled={canvas.safeZone === id} onClick={() => canvas.setSafeZone(canvas.safeZone === id ? null : id)} testId={`more-safe-${id}`} />
-        ))}
-      <Tool name="Keep clips joined" icon={<Icons.Magnet />} toggled={magnetic} onClick={toggleMagnetic} testId="more-magnetic" />
-      {hasSelection && <Tool name="Delete and close up" icon={<Icons.RippleDelete />} onClick={rippleDeleteSelection} testId="more-ripple-delete" />}
-      {gapsBetweenClips(scene, size).length > 0 && <Tool name="Close gaps" icon={<Icons.RippleDelete />} onClick={closeAllGaps} testId="more-close-gaps" />}
       <Tool name="Zoom in picture" icon={<Icons.Plus />} onClick={() => canvas.zoomBy(ZOOM_STEP, size)} testId="more-zoom-in" />
       <Tool name="Zoom out picture" icon={<Icons.Minus />} onClick={() => canvas.zoomBy(1 / ZOOM_STEP, size)} testId="more-zoom-out" />
-      <Tool name="Zoom in timeline" icon={<Icons.Widen />} onClick={() => zoomTimeline(1.6)} testId="more-timeline-in" />
-      <Tool name="Zoom out timeline" icon={<Icons.Narrow />} onClick={() => zoomTimeline(1 / 1.6)} testId="more-timeline-out" />
+      </ToolGroup>
+      {hasSafeZones(size) && (
+        <ToolGroup title="Safe zones">
+          {SAFE_ZONES.map(({ id, label }) => (
+          <Tool key={id} name={label} label={`Safe zone for ${label}`} icon={<Icons.SafeZone />} toggled={canvas.safeZone === id} onClick={() => canvas.setSafeZone(canvas.safeZone === id ? null : id)} testId={`more-safe-${id}`} />
+        ))}
+        </ToolGroup>
+      )}
       {canReport && (
+        <ToolGroup title="Help">
         <Tool
           name="Report a problem"
           icon={<Icons.Report />}
@@ -120,12 +133,25 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
           }}
           testId="more-report"
         />
+        </ToolGroup>
       )}
     </ToolSheet>
   )
 }
 
-function ToolSheet({ title, onClose, children, below }: { title: string; onClose: () => void; children: ReactNode; below?: ReactNode }) {
+/** Tools that belong together, under their own heading. */
+function ToolGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className={styles.group} aria-label={title}>
+      <h3>{title}</h3>
+      <div className={styles.grid}>{children}</div>
+    </section>
+  )
+}
+
+export function ToolSheet({ title, onClose, children, below }: { title: string; onClose: () => void; children: ReactNode; below?: ReactNode }) {
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useSheetFocus(sheetRef, true, { trap: true })
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
@@ -136,14 +162,14 @@ function ToolSheet({ title, onClose, children, below }: { title: string; onClose
   return (
     <>
       <div className={styles.backdrop} onClick={onClose} />
-      <div className={styles.sheet} role="dialog" aria-label={title} data-testid="tool-sheet">
+      <div ref={sheetRef} tabIndex={-1} className={styles.sheet} role="dialog" aria-modal="true" aria-label={title} data-testid="tool-sheet">
         <header>
           <strong>{title}</strong>
           <button type="button" onClick={onClose} data-testid="tool-sheet-done">
             Done
           </button>
         </header>
-        <div className={styles.grid}>{children}</div>
+        {children}
         {below && <div className={styles.below}>{below}</div>}
       </div>
     </>
@@ -159,13 +185,15 @@ interface ToolProps {
   /** For settings: shows On or Off under the name. */
   toggled?: boolean
   disabled?: boolean
+  /** The panel it opens, so focus can come back here. */
+  opens?: string
   onClick: () => void
   testId: string
 }
 
-function Tool({ name, icon, label, active, toggled, disabled, onClick, testId }: ToolProps) {
+export function Tool({ name, icon, label, active, toggled, disabled, opens, onClick, testId }: ToolProps) {
   return (
-    <button type="button" className={styles.tool} aria-label={label} aria-pressed={toggled ?? active} data-active={active || toggled || undefined} disabled={disabled} onClick={onClick} data-testid={testId}>
+    <button type="button" className={styles.tool} aria-label={label} aria-pressed={toggled ?? active} data-active={active || toggled || undefined} disabled={disabled} onClick={onClick} data-opens={opens} data-testid={testId}>
       {icon}
       <span>{name}</span>
       {toggled !== undefined && <small>{toggled ? 'On' : 'Off'}</small>}

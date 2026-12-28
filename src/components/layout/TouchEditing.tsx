@@ -53,14 +53,14 @@ export function SelectionBar() {
         </button>
       )}
       {!panelOpen && (
-        <button type="button" onClick={togglePanel} data-testid="selection-adjust">
-          <Icons.Panel />
+        <button type="button" onClick={togglePanel} data-opens="adjust" data-testid="selection-adjust">
+          <Icons.Adjust />
           Adjust
         </button>
       )}
       <button type="button" onClick={() => duplicateSelection()} data-testid="selection-duplicate">
         <Icons.Duplicate />
-        Copy
+        Duplicate
       </button>
       {joinable && (
         <button type="button" className={styles.delete} aria-label="Delete and close the gap" onClick={rippleDeleteSelection} data-testid="selection-ripple-delete">

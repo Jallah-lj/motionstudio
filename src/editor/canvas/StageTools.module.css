@@ -247,8 +247,8 @@
 }
 
 .trackerButtons button:hover { background: var(--color-hover); }
-.trackerButtons .go { background: var(--color-accent); color: var(--color-on-accent, #1b1505); }
-.trackerButtons .go:hover { background: var(--color-accent); filter: brightness(1.07); }
+.trackerButtons .go { background: var(--color-gold); color: var(--color-on-gold); }
+.trackerButtons .go:hover { background: var(--color-gold-hover); }
 
 .progress {
   height: 6px;

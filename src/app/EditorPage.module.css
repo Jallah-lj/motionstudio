@@ -150,6 +150,16 @@
   }
 }
 
+/* The picture moves up while the Adjust sheet is open, so what is being changed stays in view. */
+@media (max-width: 700px) and (min-height: 481px) {
+  .shell:not([data-motion]):has(> .right > [data-open]) {
+    grid-template-rows: auto minmax(0, 1fr) calc(58dvh - env(safe-area-inset-bottom)) 0;
+  }
+  .shell:not([data-motion]):has(> .right > [data-open]) > :is(.bottom, .left, .selection) {
+    display: none;
+  }
+}
+
 @media (max-height: 600px) and (min-width: 701px) {
   .shell {
     --timeline-default: 130px;
@@ -162,7 +172,8 @@
 /* Phones on their side: the canvas gets the height, and panels may cover the timeline. */
 @media (max-height: 480px) {
   .shell {
-    --timeline-row: 82px;
+    /* The buttons, the ruler and one whole track. */
+    --timeline-row: 118px;
   }
   .top {
     grid-template-rows: 44px;

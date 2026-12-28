@@ -561,9 +561,12 @@
   .motionButton { height: 38px; padding: 0 6px; }
   .motionButton svg { margin-right: 3px; }
   .saveStatus { display: none; }
+  .projectName { padding-inline: 4px; }
+  .topBar .menuRoot > .textButton { padding: 0 6px; gap: 5px; }
 }
 @media (max-width: 360px) {
   .motionButton svg { width: 18px; height: 18px; }
   .motionButton { padding-inline: 3px; }
-  .exportButton { padding-inline: 7px; }
+  .exportButton { padding-inline: 9px; }
+  .exportButton svg { display: none; }
 }

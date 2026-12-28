@@ -6,6 +6,7 @@ import { IconButton } from '../ui/IconButton'
 import { getDesktop } from '../../services/desktop'
 import { openProjectFile, saveProject, saveProjectAs } from '../../services/project-files'
 import { useDesktopUpdate } from '../../hooks/useDesktopUpdate'
+import { useSlimBar } from '../../hooks/usePhoneLayout'
 import { isApplePhone } from '../../utils/download'
 import { importProjectFile } from '../../services/project-session'
 import { useEditorStore } from '../../stores/editor-store'
@@ -48,6 +49,7 @@ export function TopBar() {
   const notify = useEditorStore((state) => state.notify)
   const setWelcomeOpen = useEditorStore((state) => state.setWelcomeOpen)
   const updateVersion = useDesktopUpdate()
+  const slim = useSlimBar()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [nameDraft, setNameDraft] = useState<string | null>(null)
   const [dialog, setDialog] = useState<'export' | 'share' | 'update' | null>(null)
@@ -185,7 +187,7 @@ export function TopBar() {
       <div className={styles.divider} />
 
       <ThemeMenu className={styles.wideOnly} />
-      <AccountMenu />
+      {!slim && <AccountMenu />}
 
       <IconButton
         label={motionOpen ? 'Show properties' : rightPanelOpen ? 'Hide side panel' : 'Show side panel'}

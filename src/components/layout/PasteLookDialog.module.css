@@ -66,12 +66,12 @@
 }
 
 .form footer .primary {
-  background: var(--color-accent);
-  color: var(--color-on-accent, #fff);
+  background: var(--color-gold);
+  color: var(--color-on-gold);
 }
 
 .form footer .primary:hover:not(:disabled) {
-  filter: brightness(1.06);
+  background: var(--color-gold-hover);
 }
 
 .form footer .primary:disabled {

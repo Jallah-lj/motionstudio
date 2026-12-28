@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { checkVerification, resendVerification, signOut, syncNow } from '../../services/cloud/cloud-session'
+import type { CloudUser } from '../../services/cloud/cloud-backend'
 import { useAuthStore } from '../../stores/auth-store'
 import { formatClockTime } from '../../utils/format'
 import { useEditorStore } from '../../stores/editor-store'
@@ -14,17 +15,112 @@ const SYNC_LABELS = {
   error: 'Sync failed',
 } as const
 
+interface AccountItemsProps {
+  user: CloudUser
+  /** After choosing something that leaves the menu. */
+  onChosen: () => void
+  onDelete: () => void
+}
+
+/** Who is signed in, whether their projects are in the cloud, and what can be done about it. */
+export function AccountItems({ user, onChosen, onDelete }: AccountItemsProps) {
+  const syncStatus = useAuthStore((state) => state.syncStatus)
+  const syncError = useAuthStore((state) => state.syncError)
+  const lastSyncedAt = useAuthStore((state) => state.lastSyncedAt)
+  const conflict = useAuthStore((state) => state.conflict)
+  const setConflictDialogOpen = useAuthStore((state) => state.setConflictDialogOpen)
+  const notify = useEditorStore((state) => state.notify)
+
+  const handleResend = async () => {
+    const failure = await resendVerification()
+    if (failure) notify('error', failure)
+    else notify('success', `Verification email sent to ${user.email}. It may land in spam.`)
+  }
+  const handleCheck = async () => {
+    if (await checkVerification()) notify('success', 'Email verified.')
+    else notify('info', 'Not verified yet. Open the link in the email, then check again.')
+  }
+
+  return (
+    <>
+      <div className={styles.menuSection}>Signed in as</div>
+      <div className={styles.accountEmail} data-testid="account-email">
+        {user.email ?? 'Account'}
+      </div>
+      {!user.emailVerified && (
+        <div className={styles.verify} data-testid="verify-email">
+          Verify your email so you can always recover this account.
+          <div className={styles.verifyActions}>
+            <button type="button" onClick={() => void handleResend()}>
+              Send email
+            </button>
+            <button type="button" onClick={() => void handleCheck()}>
+              I’ve verified
+            </button>
+          </div>
+        </div>
+      )}
+      <div className={styles.syncLine} data-sync={syncStatus} data-testid="sync-status">
+        <Icons.Cloud />
+        <span>
+          {SYNC_LABELS[syncStatus]}
+          {syncStatus === 'synced' && lastSyncedAt ? ` · ${formatClockTime(lastSyncedAt)}` : ''}
+        </span>
+      </div>
+      {syncStatus === 'error' && syncError && <div className={styles.syncError}>{syncError}</div>}
+      <div className={styles.menuSeparator} />
+      {conflict ? (
+        <button
+          type="button"
+          role="menuitem"
+          className={styles.menuItem}
+          onClick={() => {
+            onChosen()
+            setConflictDialogOpen(true)
+          }}
+          data-testid="resolve-conflict"
+        >
+          Choose a version…
+        </button>
+      ) : (
+        <button type="button" role="menuitem" className={styles.menuItem} onClick={() => void syncNow()}>
+          <Icons.Sync /> Sync now
+        </button>
+      )}
+      <button
+        type="button"
+        role="menuitem"
+        className={styles.menuItem}
+        onClick={() => {
+          onChosen()
+          void signOut()
+        }}
+        data-testid="sign-out"
+      >
+        <Icons.SignOut /> Sign out
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className={`${styles.menuItem} ${styles.menuItemDanger}`}
+        onClick={() => {
+          onChosen()
+          onDelete()
+        }}
+        data-testid="delete-account"
+      >
+        <Icons.Trash /> Delete account…
+      </button>
+    </>
+  )
+}
+
 /** Top-bar account control: "Sign in" when signed out, account + sync status when signed in. */
 export function AccountMenu() {
   const status = useAuthStore((state) => state.status)
   const user = useAuthStore((state) => state.user)
   const syncStatus = useAuthStore((state) => state.syncStatus)
-  const syncError = useAuthStore((state) => state.syncError)
-  const lastSyncedAt = useAuthStore((state) => state.lastSyncedAt)
   const openAuthDialog = useAuthStore((state) => state.openAuthDialog)
-  const conflict = useAuthStore((state) => state.conflict)
-  const setConflictDialogOpen = useAuthStore((state) => state.setConflictDialogOpen)
-  const notify = useEditorStore((state) => state.notify)
   const [open, setOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -35,7 +131,9 @@ export function AccountMenu() {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
     }
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key !== 'Escape') return
+      setOpen(false)
+      rootRef.current?.querySelector('button')?.focus()
     }
     window.addEventListener('pointerdown', handlePointerDown)
     window.addEventListener('keydown', handleKey)
@@ -58,16 +156,6 @@ export function AccountMenu() {
     )
   }
 
-  const handleResend = async () => {
-    const failure = await resendVerification()
-    if (failure) notify('error', failure)
-    else notify('success', `Verification email sent to ${user.email}. It may land in spam.`)
-  }
-  const handleCheck = async () => {
-    if (await checkVerification()) notify('success', 'Email verified.')
-    else notify('info', 'Not verified yet. Open the link in the email, then check again.')
-  }
-
   const label = user.email ?? 'Account'
   return (
     <div className={styles.menuRoot} ref={rootRef}>
@@ -88,74 +176,7 @@ export function AccountMenu() {
       </button>
       {open && (
         <div className={styles.menu} role="menu">
-          <div className={styles.menuSection}>Signed in as</div>
-          <div className={styles.accountEmail} data-testid="account-email">
-            {label}
-          </div>
-          {!user.emailVerified && (
-            <div className={styles.verify} data-testid="verify-email">
-              Verify your email so you can always recover this account.
-              <div className={styles.verifyActions}>
-                <button type="button" onClick={() => void handleResend()}>
-                  Send email
-                </button>
-                <button type="button" onClick={() => void handleCheck()}>
-                  I’ve verified
-                </button>
-              </div>
-            </div>
-          )}
-          <div className={styles.syncLine} data-sync={syncStatus} data-testid="sync-status">
-            <Icons.Cloud />
-            <span>
-              {SYNC_LABELS[syncStatus]}
-              {syncStatus === 'synced' && lastSyncedAt ? ` · ${formatClockTime(lastSyncedAt)}` : ''}
-            </span>
-          </div>
-          {syncStatus === 'error' && syncError && <div className={styles.syncError}>{syncError}</div>}
-          <div className={styles.menuSeparator} />
-          {conflict ? (
-            <button
-              type="button"
-              role="menuitem"
-              className={styles.menuItem}
-              onClick={() => {
-                setOpen(false)
-                setConflictDialogOpen(true)
-              }}
-              data-testid="resolve-conflict"
-            >
-              Choose a version…
-            </button>
-          ) : (
-            <button type="button" role="menuitem" className={styles.menuItem} onClick={() => void syncNow()}>
-              <Icons.Sync /> Sync now
-            </button>
-          )}
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.menuItem}
-            onClick={() => {
-              setOpen(false)
-              void signOut()
-            }}
-            data-testid="sign-out"
-          >
-            <Icons.SignOut /> Sign out
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={`${styles.menuItem} ${styles.menuItemDanger}`}
-            onClick={() => {
-              setOpen(false)
-              setDeleting(true)
-            }}
-            data-testid="delete-account"
-          >
-            <Icons.Trash /> Delete account…
-          </button>
+          <AccountItems user={user} onChosen={() => setOpen(false)} onDelete={() => setDeleting(true)} />
         </div>
       )}
       {deleting && <DeleteAccountDialog user={user} onClose={() => setDeleting(false)} />}

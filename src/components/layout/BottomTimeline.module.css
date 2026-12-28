@@ -524,6 +524,14 @@
   inset: -4px;
 }
 
+/* Upright instead of on its corner, and 24px wide. */
+@media (pointer: coarse) {
+  .keyframe::after {
+    inset: -9px -7px;
+    transform: rotate(-45deg);
+  }
+}
+
 .keyframe:hover {
   background: var(--color-accent);
 }
@@ -632,6 +640,13 @@
   }
 }
 
+/* No room beside the speed button; the ruler shows the length too. */
+@media (max-width: 350px) {
+  .total {
+    display: none;
+  }
+}
+
 @media (max-height: 520px) {
   .header {
     height: 44px;
@@ -639,6 +654,13 @@
   .play {
     width: 34px;
     height: 34px;
+  }
+}
+
+/* Phones on their side: the word would run into the time. */
+@media (max-width: 960px) and (max-height: 520px) {
+  .motion span {
+    display: none;
   }
 }
 
