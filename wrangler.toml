@@ -5,6 +5,10 @@ name = "motionstudio"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-12-01"
 
+# TikTok has approved the app, so everyone sees "Send to TikTok".
+[vars]
+TIKTOK_PUBLIC = "yes"
+
 [[d1_databases]]
 binding = "MOTION_AI_USAGE"
 database_name = "motionstudio-ai-usage"

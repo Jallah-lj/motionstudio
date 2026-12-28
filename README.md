@@ -381,6 +381,6 @@ The button stays hidden until the website has TikTok's keys. In the Cloudflare P
 
 - `TIKTOK_CLIENT_KEY`: the client key of the app (or its Sandbox) at developers.tiktok.com.
 - `TIKTOK_CLIENT_SECRET`: its client secret, stored as an encrypted secret. Never commit it or give it a `VITE_` prefix.
-- `TIKTOK_PUBLIC`: set to `yes` only after TikTok has approved the app. Before that, only people who open the site with `?tiktok=test` once see the button, and TikTok lets only the Sandbox's target users connect.
+- `TIKTOK_PUBLIC`: kept in `wrangler.toml`, not the dashboard. Set to `yes` only after TikTok has approved the app. Before that, only people who open the site with `?tiktok=test` once see the button, and TikTok lets only the Sandbox's target users connect.
 
 The app at TikTok needs Login Kit and Content Posting API, the scopes `user.info.basic` and `video.upload`, and the redirect address `https://<site>/api/tiktok/callback`. Locally the button is hidden, since the server part only runs on Cloudflare.
