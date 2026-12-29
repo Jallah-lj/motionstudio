@@ -1,3 +1,4 @@
+import { OPENING_LENGTH } from '../../src/services/share-template'
 import type { ProblemReport } from '../../src/services/problem-report'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createProject } from '../../src/engine/project-factory'
@@ -117,7 +118,7 @@ class FakeBackend implements CloudBackend {
     this.shares.set(shareId, { ...share, projectId, name, serialized })
   }
   async findShare(uid: string, projectId: string) {
-    for (const [id, share] of this.shares) if (share.ownerUid === uid && share.projectId === projectId) return { id, projectId, updatedAt: share.updatedAt, opening: share.serialized.slice(0, 40) }
+    for (const [id, share] of this.shares) if (share.ownerUid === uid && share.projectId === projectId) return { id, projectId, updatedAt: share.updatedAt, opening: share.serialized.slice(0, OPENING_LENGTH) }
     return null
   }
   async revokeShare(uid: string, shareId: string) {

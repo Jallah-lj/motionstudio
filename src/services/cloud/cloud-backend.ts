@@ -66,7 +66,7 @@ export interface ShareInfo {
   id: string
   projectId: string
   updatedAt: string
-  /** The first characters of the shared text, which say how it may be used. */
+  /** The first characters of the shared text, which say how it may be used and who made it. */
   opening: string
 }
 

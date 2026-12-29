@@ -8,7 +8,7 @@ import { propAsset } from '../../src/engine/props'
 import { backdropOf } from '../../src/engine/resize'
 import type { AudioAsset, AudioClip, ImageAsset, Project, VideoAsset } from '../../src/engine/types'
 import { availableSlots } from '../../src/services/replace-photos'
-import { markShared, projectForShare, readShareMode, templateSummary, withoutOwnMedia } from '../../src/services/share-template'
+import { markShared, OPENING_LENGTH, projectForShare, readMaker, readShareMode, templateSummary, withoutOwnMedia } from '../../src/services/share-template'
 import { tellingFrame } from '../../src/services/start-from-template'
 import { TEMPLATES } from '../../src/engine/templates'
 import { useProjectStore } from '../../src/stores/project-store'
@@ -93,6 +93,21 @@ describe('sharing an edit as a template', () => {
     const shown = tellingFrame(birthday)
     expect(shown).toBeGreaterThan(15)
     expect(shown).toBeLessThan(birthday.scenes[0].durationFrames - 15)
+  })
+
+  it('keeps the name of the maker, whatever it is made of, and only on templates', () => {
+    const text = serializeProject(createProject())
+    const read = (name: string) => readMaker(markShared(text, 'empty', name).slice(0, OPENING_LENGTH))
+    expect(read('Jallah Studio')).toBe('Jallah Studio')
+    expect(read('  "A\\B"\n Films  ')).toBe('"A\\B" Films')
+    expect(read('🎬'.repeat(60))).toBe('🎬'.repeat(40))
+    expect(read('"'.repeat(60))).toBe('"'.repeat(40))
+    expect(read('  ')).toBe('')
+    expect(readMaker(markShared(text, 'watch', 'Jallah'))).toBe('')
+    expect(readShareMode(markShared(text, 'full', 'Jallah'))).toBe('full')
+    expect(deserializeProject(markShared(text, 'full', 'Jallah')).ok).toBe(true)
+    // A link made by hand cannot put a wall of text on the page.
+    expect(readMaker(`{"template":"empty","by":"${'x'.repeat(500)}",`)).toHaveLength(40)
   })
 
   it('remembers the choice in the first characters', () => {

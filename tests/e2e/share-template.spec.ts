@@ -47,6 +47,7 @@ test('a shared edit becomes someone else’s project, without the owner’s file
   await owner.getByTestId('share-open').click()
   await owner.getByTestId('share-mode-template').click()
   await expect(owner.getByTestId('share-template-info')).toContainText('Your files stay private. People see 2 empty spaces')
+  await owner.getByTestId('share-maker').fill('Studio Star')
   await owner.getByTestId('share-create').click()
   const link = await owner.getByTestId('share-link').inputValue()
   expect(sharedText(cloud)).toContain('Birthday reel')
@@ -58,6 +59,26 @@ test('a shared edit becomes someone else’s project, without the owner’s file
   visitor.on('pageerror', (error) => failures.push(error.message))
   await visitor.goto(new URL(link).pathname)
   await expect(visitor.getByTestId('share-title')).toHaveText('Birthday reel', { timeout: 20_000 })
+  await expect(visitor.getByTestId('share-maker-name')).toHaveText('Made by Studio Star')
+  await expect(visitor.getByTestId('template-facts')).toContainText('2 to add')
+  // The edit, its controls and what is said about it never cover each other, and the button is always in view.
+  for (const [width, height] of [[1440, 900], [1024, 640], [844, 390], [568, 320], [320, 568], [390, 844]]) {
+    await visitor.setViewportSize({ width, height })
+    await expect(visitor.getByTestId('use-template')).toBeInViewport({ ratio: 1 })
+    await expect
+      .poll(() =>
+        visitor.evaluate(() => {
+          const [edit, controls, about] = [
+            document.querySelector('[data-testid=share-stage]')!,
+            document.querySelector('[data-testid=share-play]')!.parentElement!,
+            document.querySelector('[aria-labelledby=template-name]')!,
+          ].map((element) => element.getBoundingClientRect())
+          const meet = (a: DOMRect, b: DOMRect) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1
+          return meet(edit, controls) || meet(edit, about) || meet(controls, about) || document.documentElement.scrollWidth > innerWidth
+        }),
+      )
+      .toBe(false)
+  }
   await visitor.getByTestId('use-template').click()
   await expect(visitor.getByTestId('editor')).toBeVisible({ timeout: 20_000 })
   await expect(visitor.getByText('This is your own copy. Add your 2 photos or videos to finish it.')).toBeVisible()
@@ -89,12 +110,15 @@ test('the choice is remembered, can include the files, and can be taken back', a
   await ownerWithEdit(owner, cloud)
   await owner.getByTestId('share-open').click()
   await owner.getByTestId('share-mode-template').click()
+  await owner.getByTestId('share-maker').fill('Studio Star')
   await owner.getByTestId('share-create').click()
   const link = new URL(await owner.getByTestId('share-link').inputValue()).pathname
 
   await owner.reload()
   await owner.getByTestId('share-open').click()
   await expect(owner.getByTestId('share-mode-template').getByRole('radio')).toBeChecked()
+  await expect(owner.getByTestId('share-maker')).toHaveValue('Studio Star')
+  await owner.getByTestId('share-maker').fill('')
   await owner.getByTestId('share-include-media').check()
   await expect(owner.getByTestId('share-template-info')).toContainText('Everyone with the link gets a copy of these files')
   await owner.getByTestId('share-update').click()
@@ -102,6 +126,8 @@ test('the choice is remembered, can include the files, and can be taken back', a
 
   const visitor = await away.newPage()
   await visitor.goto(link)
+  await expect(visitor.getByTestId('template-facts')).toContainText('Included')
+  await expect(visitor.getByTestId('share-maker-name')).toHaveCount(0)
   await visitor.getByTestId('use-template').click()
   await expect(visitor.getByTestId('editor')).toBeVisible({ timeout: 20_000 })
   // The video belongs to the copy: it is still there after a reload, when nothing of the share page is left.

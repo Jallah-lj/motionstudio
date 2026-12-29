@@ -8,7 +8,7 @@ import type { ProjectRepository } from '../persistence/project-repository'
 import type { CloudBackend, ShareInfo } from './cloud-backend'
 import { CloudError, MAX_CLOUD_LENGTH, SHARE_ID_PATTERN } from './cloud-backend'
 import { loadPortable, serializePortable } from '../portable-project'
-import { markShared, projectForShare, readShareMode } from '../share-template'
+import { markShared, projectForShare, readMaker, readShareMode } from '../share-template'
 import type { ShareMode } from '../share-template'
 import type { Project } from '../../engine/types'
 import type { ProblemReport } from '../problem-report'
@@ -241,14 +241,14 @@ export async function findCurrentShare(): Promise<ShareResult<ShareInfo | null>>
 }
 
 /** Publishes a snapshot of the open project (or refreshes an existing link), to watch or to use as a template. */
-export async function publishCurrentShare(existingShareId?: string, mode: ShareMode = 'watch'): Promise<ShareResult<string>> {
+export async function publishCurrentShare(existingShareId?: string, mode: ShareMode = 'watch', maker = ''): Promise<ShareResult<string>> {
   const target = requireSignedIn()
   if (typeof target === 'string') return { ok: false, error: target }
   const { project } = useProjectStore.getState()
   return attempt(async () => {
     const portable = await serializePortable(projectForShare(project, mode), MAX_CLOUD_LENGTH)
     if (portable === null) throw new CloudError('This project is too large to share (9 MB limit). Export an MP4 instead.', 'too-large')
-    const serialized = markShared(portable, mode)
+    const serialized = markShared(portable, mode, maker)
     if (existingShareId) {
       await target.backend.updateShare(target.uid, existingShareId, project.id, project.name, serialized)
       return existingShareId
@@ -270,7 +270,7 @@ export async function revokeShare(shareId: string): Promise<ShareResult<void>> {
 export async function loadSharedProject(
   shareId: string,
   backendFactory: () => Promise<CloudBackend | null> = loadBackend,
-): Promise<{ ok: true; value: Project; mode: ShareMode } | { ok: false; error: string }> {
+): Promise<{ ok: true; value: Project; mode: ShareMode; maker: string } | { ok: false; error: string }> {
   if (!SHARE_ID_PATTERN.test(shareId)) return { ok: false, error: 'This share link is not valid.' }
   let viewerBackend: CloudBackend | null
   try {
@@ -284,5 +284,5 @@ export async function loadSharedProject(
   if (!result.ok) return result
   if (!result.value) return { ok: false, error: 'This share link does not exist or was revoked by its owner.' }
   const parsed = await loadPortable(result.value.serialized, false)
-  return parsed.ok ? { ok: true, value: parsed.project, mode: readShareMode(result.value.serialized) } : { ok: false, error: 'This shared animation is damaged and cannot be played.' }
+  return parsed.ok ? { ok: true, value: parsed.project, mode: readShareMode(result.value.serialized), maker: readMaker(result.value.serialized) } : { ok: false, error: 'This shared animation is damaged and cannot be played.' }
 }

@@ -102,3 +102,19 @@
     min-height: 44px;
   }
 }
+
+.maker {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.maker strong {
+  font-size: 13px;
+}
+
+.maker span {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}

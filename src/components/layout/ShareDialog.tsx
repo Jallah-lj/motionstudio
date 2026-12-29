@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { findCurrentShare, publishCurrentShare, revokeShare, shareUrl } from '../../services/cloud/cloud-session'
 import { saveNow } from '../../services/project-session'
-import { readShareMode, templateSummary } from '../../services/share-template'
+import { MAKER_LENGTH, readMaker, readShareMode, templateSummary } from '../../services/share-template'
 import type { ShareMode } from '../../services/share-template'
 import { useAuthStore } from '../../stores/auth-store'
 import { useEditorStore } from '../../stores/editor-store'
@@ -26,6 +26,7 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
   const [state, setState] = useState<State>({ kind: 'checking' })
   const [busy, setBusy] = useState(false)
   const [mode, setMode] = useState<ShareMode>('watch')
+  const [maker, setMaker] = useState('')
 
   useEffect(() => {
     if (!signedIn) return
@@ -38,6 +39,7 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
         const { id, updatedAt, opening } = result.value
         const shared = readShareMode(opening)
         setMode(shared)
+        setMaker(readMaker(opening))
         setState({ kind: 'shared', shareId: id, updatedAt, mode: shared })
       }
     })
@@ -81,7 +83,7 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
   const publish = async (existing?: string) => {
     setBusy(true)
     await saveNow()
-    const result = await publishCurrentShare(existing, mode)
+    const result = await publishCurrentShare(existing, mode, maker)
     setBusy(false)
     if (!result.ok) return setState({ kind: 'error', message: result.error })
     setState({ kind: 'shared', shareId: result.value, updatedAt: new Date().toISOString(), mode })
@@ -111,6 +113,7 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
     <Modal title="Share animation" onClose={onClose} testId="share-dialog">
       <p className={styles.lead}>Anyone with the link can open it in their browser. Nobody can see your other projects or change this one.</p>
       {state.kind !== 'checking' && <ModeChoice mode={mode} onChange={setMode} disabled={busy} />}
+      {state.kind !== 'checking' && mode !== 'watch' && <MakerName name={maker} onChange={setMaker} disabled={busy} />}
       {state.kind === 'checking' && <div className={styles.status}>Checking for an existing link…</div>}
       {state.kind === 'error' && (
         <div className={styles.error} role="alert" data-testid="share-dialog-error">
@@ -196,6 +199,27 @@ function ModeChoice({ mode, onChange, disabled }: { mode: ShareMode; onChange: (
         </div>
       )}
     </fieldset>
+  )
+}
+
+/** People who open a template see who made it, if its owner wants that. */
+function MakerName({ name, onChange, disabled }: { name: string; onChange: (name: string) => void; disabled: boolean }) {
+  return (
+    <label className={look.maker}>
+      <strong>Made by (optional)</strong>
+      <input
+        className={styles.input}
+        value={name}
+        onChange={(event) => onChange(event.target.value)}
+        maxLength={MAKER_LENGTH}
+        placeholder="Your name or business"
+        autoComplete="off"
+        disabled={disabled}
+        aria-describedby="share-maker-help"
+        data-testid="share-maker"
+      />
+      <span id="share-maker-help">Everyone with the link sees this name. Leave it empty to show none.</span>
+    </label>
   )
 }
 

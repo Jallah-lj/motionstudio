@@ -1,3 +1,4 @@
+import { OPENING_LENGTH } from '../share-template'
 import { initializeApp } from 'firebase/app'
 import {
   browserLocalPersistence,
@@ -324,7 +325,7 @@ export function createFirebaseBackend({ googleSignIn, ...config }: FirebaseWebCo
         const entry = snapshot.docs[0]
         if (!entry) return null
         const start = await fs.getDoc(shareChunkRef(entry.id, 0))
-        return { id: entry.id, projectId, updatedAt: String(entry.data().updatedAt), opening: String(start.data()?.data ?? '').slice(0, 40) }
+        return { id: entry.id, projectId, updatedAt: String(entry.data().updatedAt), opening: String(start.data()?.data ?? '').slice(0, OPENING_LENGTH) }
       } catch (error) {
         throw toCloudError(error, 'Could not check the share link.')
       }

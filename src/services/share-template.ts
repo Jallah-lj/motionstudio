@@ -72,8 +72,31 @@ export function templateSummary(project: Project): { spaces: number; soundsLeftO
 }
 
 // The choice stands at the very start of the shared text, so that it can be read without loading the rest.
-const MARK = /^\{"template":"(empty|full)",/
+const MARK = /^\{"template":"(empty|full)",(?:"by":("(?:[^"\\]|\\.)*"),)?/
 
-export const markShared = (serialized: string, mode: ShareMode): string => (mode === 'watch' ? serialized : `{"template":"${mode}",${serialized.slice(1)}`)
+/** Enough of the shared text to hold the choice and the longest name. */
+export const OPENING_LENGTH = 240
+export const MAKER_LENGTH = 40
+
+/** A name on one line and of a sensible length. Links come from anyone, so this is checked on both ends. */
+const cleanMaker = (name: string): string =>
+  [...name.replace(/[\p{Cc}\p{Cf}\p{Cs}\s]+/gu, ' ').trim()].slice(0, MAKER_LENGTH).join('').trim()
+
+export function markShared(serialized: string, mode: ShareMode, maker = ''): string {
+  if (mode === 'watch') return serialized
+  const name = cleanMaker(maker)
+  return `{"template":"${mode}",${name && `"by":${JSON.stringify(name)},`}${serialized.slice(1)}`
+}
 
 export const readShareMode = (serialized: string): ShareMode => (MARK.exec(serialized)?.[1] as ShareMode | undefined) ?? 'watch'
+
+/** Who made a template, if they chose to say so. */
+export function readMaker(serialized: string): string {
+  const name = MARK.exec(serialized)?.[2]
+  if (!name) return ''
+  try {
+    return cleanMaker(String(JSON.parse(name)))
+  } catch {
+    return ''
+  }
+}

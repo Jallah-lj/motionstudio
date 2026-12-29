@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { Project } from '../engine/types'
 import { useScenePlayer } from '../hooks/useScenePlayer'
 import { loadSharedProject } from '../services/cloud/cloud-session'
 import type { ShareMode } from '../services/share-template'
 import { withSamples } from '../components/layout/sample-pictures'
+import { photoSlots } from '../engine/picture-frames'
 import { formatTimecode } from '../utils/format'
 import { Icons } from '../components/icons'
 import { MusicCredits } from '../components/ui/MusicCredits'
@@ -13,7 +14,7 @@ import { Logo } from '../components/ui/Logo'
 import { ThemeMenu } from '../components/ui/ThemeSwitch'
 import styles from './SharePage.module.css'
 
-type LoadState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; project: Project; mode: ShareMode }
+type LoadState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; project: Project; mode: ShareMode; maker: string }
 
 /**
  * Public, read-only viewer for a shared animation (/share/<id>).
@@ -28,7 +29,7 @@ export function SharePage({ shareId, onUse }: { shareId: string; onUse: (templat
     let active = true
     loadSharedProject(shareId).then((result) => {
       if (!active) return
-      setState(result.ok ? { status: 'ready', project: result.value, mode: result.mode } : { status: 'error', message: result.error })
+      setState(result.ok ? { status: 'ready', project: result.value, mode: result.mode, maker: result.maker } : { status: 'error', message: result.error })
     })
     return () => {
       active = false
@@ -46,7 +47,7 @@ export function SharePage({ shareId, onUse }: { shareId: string; onUse: (templat
           <Logo />
           MotionStudio
         </a>
-        {state.status === 'ready' && (
+        {state.status === 'ready' && state.mode === 'watch' && (
           <h1 className={styles.title} data-testid="share-title">
             {state.project.name}
           </h1>
@@ -65,31 +66,72 @@ export function SharePage({ shareId, onUse }: { shareId: string; onUse: (templat
             {state.message}
           </div>
         )}
-        {state.status === 'ready' && <Shared project={state.project} mode={state.mode} onUse={onUse} />}
+        {state.status === 'ready' && <Shared project={state.project} mode={state.mode} maker={state.maker} onUse={onUse} />}
       </main>
     </div>
   )
 }
 
-function Shared({ project, mode, onUse }: { project: Project; mode: ShareMode; onUse: (template: Project) => void }) {
+function Shared({ project, mode, maker, onUse }: { project: Project; mode: ShareMode; maker: string; onUse: (template: Project) => void }) {
   // Empty spaces say little about how an edit looks, so the preview fills them with pictures of the app.
   const shown = useMemo(() => (mode === 'empty' ? withSamples(project) : project), [project, mode])
   const sampled = shown !== project
+  if (mode === 'watch') return <Player project={project} />
   return (
-    <Player project={shown}>
-      {mode !== 'watch' && (
+    <Player project={shown} beside>
+      <section className={styles.about} aria-labelledby="template-name">
+        <div className={styles.name}>
+          <h1 id="template-name" title={project.name} data-testid="share-title">
+            {project.name}
+          </h1>
+          {maker && <p data-testid="share-maker-name">Made by {maker}</p>}
+        </div>
+        <dl className={styles.facts} data-testid="template-facts">
+          {templateFacts(project, mode).map(({ name, value, ratio }) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>
+                {ratio && <i className={styles.shape} style={{ aspectRatio: ratio }} aria-hidden="true" />}
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
         <div className={styles.use}>
           <button type="button" className={styles.useButton} onClick={() => onUse(project)} data-testid="use-template">
             <Icons.AutoEdit /> Use this template
           </button>
           <p>{sampled ? 'The pictures are samples. Add your own, change the words, then export. It’s free.' : 'Get your own copy, change what you like, then export. It’s free.'}</p>
         </div>
-      )}
+      </section>
     </Player>
   )
 }
 
-function Player({ project, children }: { project: Project; children?: ReactNode }) {
+/** What somebody wants to know before they start: what to bring, and what comes out. */
+function templateFacts(project: Project, mode: ShareMode): { name: string; value: string; ratio?: number }[] {
+  const { width, height, fps, scenes } = project
+  const spaces = scenes.reduce((total, scene) => total + photoSlots(scene.layers).length, 0)
+  const pictures = scenes.some(({ layers }) => layers.some(({ type }) => type === 'image' || type === 'video'))
+  const seconds = Math.round((scenes[0].durationFrames / fps) * 10) / 10
+  const shape = width === height ? 'Square' : width > height ? 'Wide' : 'Tall'
+  return [
+    { name: 'Photos or videos', value: spaces > 0 ? `${spaces} to add` : mode === 'full' && pictures ? 'Included' : 'None needed' },
+    { name: 'Length', value: seconds < 60 ? `${seconds} ${seconds === 1 ? 'second' : 'seconds'}` : `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s` },
+    { name: 'Shape', value: `${shape}, ${proportions(width, height)}`, ratio: width / height },
+    ...(scenes.some(({ audio }) => audio.length > 0) ? [{ name: 'Sound', value: 'Included' }] : []),
+  ]
+}
+
+function proportions(width: number, height: number): string {
+  const divisor = (a: number, b: number): number => (b === 0 ? a : divisor(b, a % b))
+  const by = divisor(Math.round(width), Math.round(height))
+  // 9:16 says something; 683:384 does not.
+  return Math.max(width, height) / by <= 21 ? `${width / by}:${height / by}` : `${width} × ${height}`
+}
+
+/** With `beside`, what is said about the edit stands next to it where there is room. */
+function Player({ project, beside = false, children }: { project: Project; beside?: boolean; children?: ReactNode }) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState(1)
   const { stageRef, frame, setFrame, playing, setPlaying, soundOn, setSoundOn, hasSound, duration } = useScenePlayer(project, project.scenes[0], { autoplay: true })
@@ -117,11 +159,11 @@ function Player({ project, children }: { project: Project; children?: ReactNode 
   )
 
   return (
-    <div className={styles.player}>
+    <div className={beside ? `${styles.player} ${styles.beside}` : styles.player} style={{ '--ratio': project.width / project.height } as CSSProperties}>
       <div className={styles.viewport} ref={viewportRef}>
         <div
           className={styles.stage}
-          style={{ width: project.width, height: project.height, transform: `translate(-50%, -50%) scale(${fit})` }}
+          style={{ width: project.width, height: project.height, transform: `translate(-50%, -50%) scale(${fit})`, borderRadius: beside ? 14 / fit : undefined }}
           ref={stageRef}
           data-testid="share-stage"
           data-frame={frame}
