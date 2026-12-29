@@ -11,7 +11,8 @@
     "compile": "node ../node_modules/typescript/bin/tsc -p .",
     "web": "npm --prefix .. run build",
     "start": "npm run web && npm run compile && electron .",
-    "dist": "npm run web && npm run compile && electron-builder --win nsis --publish never"
+    "dist": "npm run web && npm run compile && electron-builder --win nsis --publish never",
+    "dist:store": "npm run web && npm run compile && electron-builder --win appx --publish never -c.toolsets.winCodeSign=1.1.0"
   },
   "build": {
     "appId": "dev.pages.motionstudio-9dz",
@@ -53,6 +54,18 @@
       "allowToChangeInstallationDirectory": true,
       "deleteAppDataOnUninstall": false,
       "artifactName": "MotionStudio-Setup-${version}.${ext}"
+    },
+    "appx": {
+      "applicationId": "MotionStudio",
+      "displayName": "MotionStudio Video Editor",
+      "identityName": "JallahLawuobah.MotionStudioVideoEditor",
+      "publisher": "CN=6FF0E3AB-EE4B-4914-AEC1-1A1D1C733FF0",
+      "publisherDisplayName": "Jallah Lawuobah",
+      "minVersion": "10.0.17763.0",
+      "maxVersionTested": "10.0.26100.0",
+      "backgroundColor": "transparent",
+      "languages": ["en-US"],
+      "capabilities": ["runFullTrust", "microphone"]
     },
     "electronFuses": {
       "runAsNode": false,

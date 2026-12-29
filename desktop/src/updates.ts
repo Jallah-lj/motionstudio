@@ -2,6 +2,8 @@ import { app } from 'electron'
 import electronUpdater from 'electron-updater'
 
 const { autoUpdater } = electronUpdater
+/** Copies from the Microsoft Store are updated by the Store, and may not update themselves. */
+export const FROM_STORE = process.windowsStore === true
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000
 
 export type CheckResult = { status: 'latest' } | { status: 'downloading' | 'ready'; version: string } | { status: 'unavailable' }
@@ -15,9 +17,9 @@ export type CheckResult = { status: 'latest' } | { status: 'downloading' | 'read
 export class Updates {
   private ready: string | null = null
 
-  /** Starts checking. Does nothing when run from source, where there is nothing to update. */
+  /** Starts checking. Does nothing when run from source, where there is nothing to update, or from the Store. */
   start(onReady: () => void): void {
-    if (!app.isPackaged) return
+    if (!app.isPackaged || FROM_STORE) return
     autoUpdater.logger = null
     // Installing takes up to a minute. Doing it unasked after closing could close the app again on someone reopening it.
     autoUpdater.autoInstallOnAppQuit = false
@@ -38,7 +40,7 @@ export class Updates {
 
   async check(): Promise<CheckResult> {
     if (this.ready) return { status: 'ready', version: this.ready }
-    if (!app.isPackaged) return { status: 'unavailable' }
+    if (!app.isPackaged || FROM_STORE) return { status: 'unavailable' }
     try {
       const result = await autoUpdater.checkForUpdates()
       if (!result?.isUpdateAvailable) return { status: 'latest' }

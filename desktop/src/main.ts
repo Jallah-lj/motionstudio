@@ -4,7 +4,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, sessi
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 import type { DesktopCommand, OpenResult, StartSaveResult } from './bridge.js'
 import { isProjectPath, PROJECT_EXTENSION, ProjectFiles } from './project-files.js'
-import { Updates } from './updates.js'
+import { FROM_STORE, Updates } from './updates.js'
 import { createWebContentHandler } from './web-content.js'
 
 const ORIGIN = 'app://motionstudio'
@@ -150,7 +150,7 @@ function buildMenu(): Menu {
       label: '&Help',
       submenu: [
         { label: 'MotionStudio &website', click: () => void shell.openExternal(WEBSITE) },
-        { label: '&Check for updates…', click: () => void checkForUpdates() },
+        ...(FROM_STORE ? [] : [{ label: '&Check for updates…', click: () => void checkForUpdates() }]),
         { role: 'about', label: '&About MotionStudio' },
       ],
     },
