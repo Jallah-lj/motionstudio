@@ -1,5 +1,5 @@
-import { photoSlots } from '../engine/picture-frames'
-import type { ImageAsset, VideoAsset } from '../engine/types'
+import { photoSlots, sameSlot } from '../engine/picture-frames'
+import type { ImageAsset, Layer, VideoAsset } from '../engine/types'
 import type { Point } from '../utils/viewport'
 import { useSelectionStore } from '../stores/selection-store'
 import { useEditorStore } from '../stores/editor-store'
@@ -36,8 +36,11 @@ export async function addToProject(files: readonly File[], center?: Point, targe
 
 export function availableSlots(targetId?: string) {
   const selected = targetId ?? useSelectionStore.getState().selectedIds[0]
-  const slots = photoSlots(selectLayers(useProjectStore.getState())).filter((layer) => !layer.locked && layer.visible)
-  return slots.sort((a, b) => Number(b.id === selected) - Number(a.id === selected))
+  const layers = selectLayers(useProjectStore.getState())
+  const slots = photoSlots(layers).filter((layer) => !layer.locked && layer.visible)
+  const wanted = layers.find((layer) => layer.id === selected)
+  const first = (layer: Layer) => Number(wanted !== undefined && sameSlot(layer, wanted))
+  return slots.sort((a, b) => first(b) - first(a))
 }
 
 export async function fillPhotoSlots(files: readonly File[]): Promise<void> {

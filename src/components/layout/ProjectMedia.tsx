@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { photoSlots, PHOTO_SLOT_ID } from '../../engine/picture-frames'
+import { isSlotAsset, photoSlots } from '../../engine/picture-frames'
 import type { AudioAsset, ImageAsset, VideoAsset } from '../../engine/types'
 import { usePhoneLayout } from '../../hooks/usePhoneLayout'
 import { mediaBlob } from '../../media/media-library'
@@ -24,7 +24,7 @@ export function ProjectMedia({ onAdded }: { onAdded: () => void }) {
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const notify = useEditorStore((state) => state.notify)
-  const items: Media[] = [...project.assets.filter(({ id }) => id !== PHOTO_SLOT_ID), ...project.videoAssets, ...project.audioAssets]
+  const items: Media[] = [...project.assets.filter(({ id }) => !isSlotAsset(id)), ...project.videoAssets, ...project.audioAssets]
   const results = items.filter(({ name }) => name.toLowerCase().includes(query.trim().toLowerCase()))
 
   const phone = usePhoneLayout()
@@ -103,7 +103,7 @@ export function ProjectMedia({ onAdded }: { onAdded: () => void }) {
               <small>{missing ? 'Video unavailable' : 'durationSeconds' in item ? item.durationSeconds.toFixed(1) + ' s' : item.width + ' × ' + item.height}</small>
               <div className={styles.actions}>
                 <button type="button" disabled={missing} onClick={() => add(item)}>Add</button>
-                {target && 'width' in item && target.assetId !== item.id && <button type="button" disabled={missing} title={'Replace ' + target.name} onClick={() => add(item, true)}>{target.assetId === PHOTO_SLOT_ID ? 'Fill slot' : 'Replace'}</button>}
+                {target && 'width' in item && target.assetId !== item.id && <button type="button" disabled={missing} title={'Replace ' + target.name} onClick={() => add(item, true)}>{isSlotAsset(target.assetId) ? 'Fill slot' : 'Replace'}</button>}
                 <button type="button" aria-pressed={!!pinned} title={pinned ? 'Remove from saved media. Files in use stay in the project.' : 'Keep even if all clips are removed'} onClick={() => {
                   const store = useProjectStore.getState()
                   if (pinned) store.unpinMedia(item.id)

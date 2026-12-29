@@ -5,11 +5,26 @@ import type { ImageAsset, ImageLayer, Layer, Project, VideoAsset, VideoLayer } f
 /** Templates show this picture wherever the user's own photo belongs. */
 export const PHOTO_SLOT_ID = 'photo-slot'
 
-export const isPhotoSlot = (layer: Layer): layer is ImageLayer => layer.type === 'image' && layer.assetId === PHOTO_SLOT_ID
+/** Spaces that show one photo at the same time, like a photo over its blurred copy, share an id of their own: `photo-slot-1`. */
+const isLinkedSlot = (assetId: string) => assetId.startsWith(`${PHOTO_SLOT_ID}-`)
 
-/** Slots in the order they appear in the video. */
+export const isSlotAsset = (assetId: string): boolean => assetId === PHOTO_SLOT_ID || isLinkedSlot(assetId)
+
+export const isPhotoSlot = (layer: Layer): layer is ImageLayer => layer.type === 'image' && isSlotAsset(layer.assetId)
+
+/** Whether filling one of these spaces fills the other. */
+export const sameSlot = (a: Layer, b: Layer): boolean => a.id === b.id || (isPhotoSlot(a) && isPhotoSlot(b) && isLinkedSlot(a.assetId) && a.assetId === b.assetId)
+
+/** Slots in the order they appear in the video. Of linked ones, only the best to work with: free to edit, and in front. */
 export function photoSlots(layers: readonly Layer[]): ImageLayer[] {
-  return layers.filter(isPhotoSlot).sort((a, b) => a.inFrame - b.inFrame || a.zIndex - b.zIndex)
+  const slots: ImageLayer[] = []
+  const free = (layer: Layer) => Number(layer.visible && !layer.locked)
+  for (const layer of layers.filter(isPhotoSlot).sort((a, b) => a.inFrame - b.inFrame || a.zIndex - b.zIndex)) {
+    const index = slots.findIndex((slot) => sameSlot(slot, layer))
+    if (index < 0) slots.push(layer)
+    else if ((free(layer) - free(slots[index]) || layer.zIndex - slots[index].zIndex) > 0) slots[index] = layer
+  }
+  return slots
 }
 
 /** Shows another picture in the same frame: same place, size, corners and animation, with the overhang cropped. */
@@ -68,7 +83,7 @@ export function replacePictures(project: Project, sceneId: string, pictures: Rea
         : {
             ...scene,
             layers: scene.layers.map((layer) => {
-              const asset = pictures.get(layer.id)
+              const asset = pictures.get(layer.id) ?? pictures.get(scene.layers.find((other) => pictures.has(other.id) && sameSlot(other, layer))?.id ?? '')
               return asset && (layer.type === 'image' || layer.type === 'video') ? replaceMedia(layer, asset, { durationFrames: scene.durationFrames, fps: project.fps }) : layer
             }),
           },

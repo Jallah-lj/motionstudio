@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { isPhotoSlot } from '../../engine/picture-frames'
 import { usePhoneLayout } from '../../hooks/usePhoneLayout'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectLayers, useProjectStore } from '../../stores/project-store'
@@ -44,7 +45,10 @@ export function TopNotice() {
 function PhoneTips({ onFinish }: { onFinish: () => void }) {
   const [reached, setIndex] = useState(0)
   // What has been done already needs no tip.
-  const hasMedia = useProjectStore((state) => selectLayers(state).some(({ type }) => type === 'image' || type === 'video'))
+  const hasMedia = useProjectStore((state) => {
+    const layers = selectLayers(state)
+    return layers.some(({ type }) => type === 'image' || type === 'video') && !layers.some(isPhotoSlot)
+  })
   const hasText = useProjectStore((state) => selectLayers(state).some(({ type }) => type === 'text'))
   const index = Math.max(reached, hasMedia ? (hasText ? 2 : 1) : 0)
   const { target, text } = TIPS[index]

@@ -65,7 +65,7 @@ test.describe('share UI', () => {
   test('asks to sign in before sharing', async ({ page }) => {
     await openEditor(page)
     await page.getByTestId('share-open').click()
-    await expect(page.getByTestId('share-dialog')).toContainText('Sign in to create a view-only link')
+    await expect(page.getByTestId('share-dialog')).toContainText('Sign in to create a link')
     await page.getByTestId('share-sign-in').click()
     await expect(page.getByTestId('auth-dialog')).toBeVisible()
   })

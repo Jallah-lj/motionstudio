@@ -1,7 +1,9 @@
 .page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   height: 100vh;
+  height: 100dvh;
   background: var(--color-canvas-bg);
   color: var(--color-text);
 }
@@ -48,6 +50,7 @@
 
 .main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 0;
   padding: 24px;
 }
@@ -62,7 +65,9 @@
 
 .player {
   display: grid;
-  grid-template-rows: 1fr auto auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  grid-auto-rows: auto;
   gap: 16px;
   min-height: 0;
 }
@@ -108,6 +113,7 @@
 
 .scrubber {
   flex: 1;
+  min-width: 0;
   accent-color: var(--color-accent);
 }
 
@@ -121,4 +127,69 @@
 .credits {
   width: min(720px, 100%);
   margin: 0 auto;
+}
+
+.use {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.use p {
+  max-width: 420px;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.useButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 260px;
+  height: 46px;
+  padding: 0 24px;
+  border-radius: 999px;
+  background: var(--gradient-gold);
+  box-shadow: var(--shadow-gold);
+  color: var(--color-on-gold);
+  font-size: 15px;
+  font-weight: 600;
+  transition: scale 150ms ease-out;
+}
+
+.useButton:hover {
+  background: var(--gradient-gold-hover);
+}
+
+.useButton:active {
+  scale: 0.96;
+}
+
+@media (max-width: 700px) {
+  .main {
+    padding: 16px;
+  }
+
+  .useButton {
+    width: 100%;
+  }
+
+  .use {
+    justify-items: stretch;
+  }
+
+  .use p {
+    justify-self: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .useButton {
+    transition: none;
+  }
 }

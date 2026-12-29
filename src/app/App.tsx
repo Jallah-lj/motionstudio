@@ -3,6 +3,8 @@ import { createSyncedRepository, disposeCloud, initializeCloud } from '../servic
 import { SyncBaseStore } from '../services/persistence/sync-base-store'
 import { openLocalRepository } from '../services/persistence/open-repository'
 import { disposeProjectSession, initializeProjectSession } from '../services/project-session'
+import { startFromTemplate } from '../services/start-from-template'
+import type { Project } from '../engine/types'
 import { useEditorStore } from '../stores/editor-store'
 import { EditorPage } from './EditorPage'
 import { NotFoundPage } from './NotFoundPage'
@@ -36,13 +38,20 @@ function readLocalStorage(): Storage | null {
 /** Picks the screen for the current URL. The share viewer never boots the editor or touches local projects. */
 export function App() {
   const route = matchRoute(window.location.pathname)
-  if (route.id === 'share') return <SharePage shareId={route.shareId} />
+  const [template, setTemplate] = useState<Project | null>(null)
+  const use = (project: Project) => {
+    // The address changes too, so that reloading opens the visitor's copy instead of the link.
+    window.history.replaceState(null, '', '/')
+    setTemplate(project)
+  }
+  if (template) return <EditorApp template={template} />
+  if (route.id === 'share') return <SharePage shareId={route.shareId} onUse={use} />
   if (route.id === 'not-found') return <NotFoundPage />
   return <EditorApp />
 }
 
-/** Boots persistence (restore last project + autosave), then renders the editor. */
-function EditorApp() {
+/** Boots persistence (restore last project + autosave), then renders the editor, with a copy of `template` if there is one. */
+function EditorApp({ template }: { template?: Project }) {
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
@@ -55,6 +64,7 @@ function EditorApp() {
       if (!local) return notify('error', 'Browser storage is unavailable. Changes will not be saved.')
       if (local.limited) notify('info', 'This browser limits storage to about 5 MB. Projects with several images may not fit.')
       const outcome = await initializeProjectSession(createSyncedRepository(local.repository, new SyncBaseStore(readLocalStorage())))
+      if (template && active && outcome !== 'cancelled') return startFromTemplate(template)
       // First visit: offer templates instead of an empty canvas.
       if (outcome === 'created') setWelcomeOpen(true)
     }
@@ -68,7 +78,7 @@ function EditorApp() {
       disposeProjectSession()
       disposeCloud()
     }
-  }, [])
+  }, [template])
 
   if (!ready) {
     return (

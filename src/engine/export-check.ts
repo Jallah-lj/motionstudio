@@ -1,19 +1,17 @@
 import { croppedOpen } from './canvas-cover'
 import { outsideCanvas } from './geometry'
 import { gapsBetweenClips } from './ripple-operations'
-import { isPhotoSlot } from './picture-frames'
+import { photoSlots } from './picture-frames'
 import type { Project, Scene, VideoLayer } from './types'
 
 /** Only check layers used by this output. Animated entrances may begin outside the frame. */
 export function checkExport(project: Project, scene: Scene, hasVideo: (id: string) => boolean, includeAudio = true) {
   const missing = new Set<string>()
   const outside: string[] = []
-  let slots = 0
   const visible = scene.layers.filter((layer) => layer.visible && layer.inFrame < scene.durationFrames)
   for (const layer of visible) {
     if (layer.type === 'video' && (!project.videoAssets.some((asset) => asset.id === layer.assetId) || !hasVideo(layer.assetId))) missing.add(layer.name)
     if (layer.type === 'image' && !project.assets.some((asset) => asset.id === layer.assetId)) missing.add(layer.name)
-    if (isPhotoSlot(layer)) slots++
     const { x, y, width, height, scale, rotation } = layer.animation.tracks
     if (!layer.enter && !layer.exit && ![x, y, width, height, scale, rotation].some((track) => track?.length) && outsideCanvas(layer, project)) {
       outside.push(layer.name)
@@ -24,6 +22,7 @@ export function checkExport(project: Project, scene: Scene, hasVideo: (id: strin
       if (!clip.muted && clip.startFrame < scene.durationFrames && !project.audioAssets.some((asset) => asset.id === clip.assetId)) missing.add('Audio clip')
     }
   }
+  const slots = photoSlots(visible).length
   const notes = []
   if (!visible.length) notes.push('No visible layers. Only the background will appear.')
   if (slots) notes.push(slots === 1 ? '1 photo placeholder is still empty.' : slots + ' photo placeholders are still empty.')

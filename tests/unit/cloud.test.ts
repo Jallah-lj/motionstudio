@@ -117,7 +117,7 @@ class FakeBackend implements CloudBackend {
     this.shares.set(shareId, { ...share, projectId, name, serialized })
   }
   async findShare(uid: string, projectId: string) {
-    for (const [id, share] of this.shares) if (share.ownerUid === uid && share.projectId === projectId) return { id, projectId, updatedAt: share.updatedAt }
+    for (const [id, share] of this.shares) if (share.ownerUid === uid && share.projectId === projectId) return { id, projectId, updatedAt: share.updatedAt, opening: share.serialized.slice(0, 40) }
     return null
   }
   async revokeShare(uid: string, shareId: string) {

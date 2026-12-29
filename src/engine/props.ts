@@ -51,8 +51,10 @@ export function propAsset(id: PropId): ImageAsset {
   return { id: `prop-${id}`, name: id, mimeType: 'image/webp', width, height, dataUrl: FILES[`../assets/props/${id}.webp`] }
 }
 
+export const isPropAsset = (assetId: string): boolean => assetId.startsWith('prop-')
+
 /** Every object of the app that these layers show. */
 export function propAssetsOf(layers: readonly Layer[]): ImageAsset[] {
-  const ids = new Set(layers.flatMap((layer) => (layer.type === 'image' && layer.assetId.startsWith('prop-') ? [layer.assetId.slice(5) as PropId] : [])))
+  const ids = new Set(layers.flatMap((layer) => (layer.type === 'image' && isPropAsset(layer.assetId) ? [layer.assetId.slice(5) as PropId] : [])))
   return [...ids].map(propAsset)
 }

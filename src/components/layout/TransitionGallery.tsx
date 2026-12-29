@@ -3,7 +3,7 @@ import desert from '../../assets/samples/desert.webp'
 import villa from '../../assets/samples/villa.webp'
 import { createLayerTransition, CURVE_LABELS, cutsIn, LAYER_TRANSITIONS, neighbourOf, TRANSITION_SECONDS, transitionLabel, transitionOn } from '../../engine/layer-transitions'
 import type { TransitionSide } from '../../engine/layer-transitions'
-import { PHOTO_SLOT_ID } from '../../engine/picture-frames'
+import { isSlotAsset } from '../../engine/picture-frames'
 import { layerTransitionPreview, PRESET_STAGE, PREVIEW_FPS, TRANSITION_STAGE, transitionPreviewLayers } from '../../engine/preset-previews'
 import { DIRECTIONS, isPro, POPULAR_TRANSITIONS, PRO_TRANSITIONS, proTransition, TRANSITION_GROUPS } from '../../engine/pro-transitions'
 import { TRANSITIONS } from '../../engine/transitions'
@@ -75,7 +75,7 @@ export function TransitionGallery({ onScreenShapes }: { onScreenShapes: (id: Tra
   const shown = primary ? transitionOn(scene.layers, primary, side) : null
   const neighbour = primary ? neighbourOf(scene.layers, primary, side, fps) : null
 
-  const pictureOf = (assetId: string | undefined) => (assetId && assetId !== PHOTO_SLOT_ID ? project.assets.find((asset) => asset.id === assetId)?.dataUrl : undefined)
+  const pictureOf = (assetId: string | undefined) => (assetId && !isSlotAsset(assetId) ? project.assets.find((asset) => asset.id === assetId)?.dataUrl : undefined)
   const own = primary?.type === 'image' ? pictureOf(primary.assetId) : undefined
   const next = neighbour?.type === 'image' ? pictureOf(neighbour.assetId) : undefined
   const [from, to] = side === 'enter' ? [next ?? villa, own ?? desert] : [own ?? villa, next ?? desert]

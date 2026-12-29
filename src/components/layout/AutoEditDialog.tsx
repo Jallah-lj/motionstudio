@@ -3,7 +3,7 @@ import { builtInSound, isBuiltInSound, SOUND_LIBRARY } from '../../audio/sound-l
 import { autoEdit, editSeconds } from '../../engine/auto-edit'
 import type { EditItem } from '../../engine/auto-edit'
 import { editStyle } from '../../engine/edit-styles'
-import { PHOTO_SLOT_ID } from '../../engine/picture-frames'
+import { isSlotAsset } from '../../engine/picture-frames'
 import { OUTPUT_SIZES } from '../../engine/resize'
 import { AUDIO_ACCEPT_ATTRIBUTE, importAudioFile } from '../../services/audio-import'
 import { importEditItems, prepareMusic } from '../../services/auto-edit'
@@ -35,7 +35,7 @@ export function AutoEditDialog({ onClose }: { onClose: () => void }) {
   const known = chosenSong === 'none' || (chosenSong === 'own' && ownSong) || LOOPS.some(({ id }) => id === chosenSong) || projectSounds.some(({ id }) => id === chosenSong)
   const song = known && chosenSong ? chosenSong : (LOOPS[1] ?? LOOPS[0]).id
   const fromProject: EditItem[] = [
-    ...project.assets.filter(({ id }) => id !== PHOTO_SLOT_ID).map((asset) => ({ kind: 'photo' as const, asset })),
+    ...project.assets.filter(({ id }) => !isSlotAsset(id)).map((asset) => ({ kind: 'photo' as const, asset })),
     ...project.videoAssets.map((asset) => ({ kind: 'video' as const, asset })),
   ].slice(0, MAX_ITEMS)
   const [busy, setBusy] = useState<string | null>(null)

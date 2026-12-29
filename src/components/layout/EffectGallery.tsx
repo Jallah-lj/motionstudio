@@ -4,7 +4,7 @@ import lake from '../../assets/samples/lake.webp'
 import villa from '../../assets/samples/villa.webp'
 import { createEffect, EFFECT_GROUPS, MOST_EFFECT_SPEED, MOST_EFFECTS, POPULAR_EFFECTS, PRO_EFFECTS, proEffect } from '../../engine/pro-effects'
 import type { EffectGroup, LayerEffect, ProEffectId } from '../../engine/pro-effects'
-import { PHOTO_SLOT_ID } from '../../engine/picture-frames'
+import { isSlotAsset } from '../../engine/picture-frames'
 import { createAdjustmentLayer } from '../../engine/project-factory'
 import type { Layer } from '../../engine/types'
 import { useEditorStore } from '../../stores/editor-store'
@@ -51,7 +51,7 @@ export function EffectGallery() {
   const list = target?.effects ?? []
   const index = target && place.layerId === target.id ? Math.min(place.index, list.length) : 0
   const effect: LayerEffect | undefined = list[index]
-  const picture = target?.type === 'image' && target.assetId !== PHOTO_SLOT_ID ? project.assets.find(({ id }) => id === target.assetId)?.dataUrl : undefined
+  const picture = target?.type === 'image' && !isSlotAsset(target.assetId) ? project.assets.find(({ id }) => id === target.assetId)?.dataUrl : undefined
 
   const save = (next: LayerEffect[], key?: string) => {
     if (!target) return

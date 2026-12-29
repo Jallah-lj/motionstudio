@@ -317,12 +317,14 @@ export function createFirebaseBackend({ googleSignIn, ...config }: FirebaseWebCo
 
     async findShare(uid, projectId) {
       try {
-        const { fs, db } = await firestore()
+        const { fs, db, shareChunkRef } = await firestore()
         const snapshot = await fs.getDocs(
           fs.query(fs.collection(db, 'shares'), fs.where('ownerUid', '==', uid), fs.where('projectId', '==', projectId), fs.limit(1)),
         )
         const entry = snapshot.docs[0]
-        return entry ? { id: entry.id, projectId, updatedAt: String(entry.data().updatedAt) } : null
+        if (!entry) return null
+        const start = await fs.getDoc(shareChunkRef(entry.id, 0))
+        return { id: entry.id, projectId, updatedAt: String(entry.data().updatedAt), opening: String(start.data()?.data ?? '').slice(0, 40) }
       } catch (error) {
         throw toCloudError(error, 'Could not check the share link.')
       }

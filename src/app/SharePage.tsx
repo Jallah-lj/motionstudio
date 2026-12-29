@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { Project } from '../engine/types'
 import { useScenePlayer } from '../hooks/useScenePlayer'
 import { loadSharedProject } from '../services/cloud/cloud-session'
+import type { ShareMode } from '../services/share-template'
+import { withSamples } from '../components/layout/sample-pictures'
 import { formatTimecode } from '../utils/format'
 import { Icons } from '../components/icons'
 import { MusicCredits } from '../components/ui/MusicCredits'
@@ -10,21 +13,22 @@ import { Logo } from '../components/ui/Logo'
 import { ThemeMenu } from '../components/ui/ThemeSwitch'
 import styles from './SharePage.module.css'
 
-type LoadState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; project: Project }
+type LoadState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; project: Project; mode: ShareMode }
 
 /**
  * Public, read-only viewer for a shared animation (/share/<id>).
  * Loads the snapshot without sign-in, validates it, and plays it with the same
- * renderer used for export. Visitors cannot edit or see anything else.
+ * renderer used for export. Visitors cannot see anything else. If the owner
+ * shared it as a template, `onUse` gets it, to be opened as a project of the visitor's own.
  */
-export function SharePage({ shareId }: { shareId: string }) {
+export function SharePage({ shareId, onUse }: { shareId: string; onUse: (template: Project) => void }) {
   const [state, setState] = useState<LoadState>({ status: 'loading' })
 
   useEffect(() => {
     let active = true
     loadSharedProject(shareId).then((result) => {
       if (!active) return
-      setState(result.ok ? { status: 'ready', project: result.value } : { status: 'error', message: result.error })
+      setState(result.ok ? { status: 'ready', project: result.value, mode: result.mode } : { status: 'error', message: result.error })
     })
     return () => {
       active = false
@@ -47,7 +51,7 @@ export function SharePage({ shareId }: { shareId: string }) {
             {state.project.name}
           </h1>
         )}
-        <span className={styles.badge}>View only</span>
+        {state.status === 'ready' && <span className={styles.badge}>{state.mode === 'watch' ? 'View only' : 'Template'}</span>}
         <ThemeMenu />
       </header>
       <main className={styles.main}>
@@ -61,13 +65,31 @@ export function SharePage({ shareId }: { shareId: string }) {
             {state.message}
           </div>
         )}
-        {state.status === 'ready' && <Player project={state.project} />}
+        {state.status === 'ready' && <Shared project={state.project} mode={state.mode} onUse={onUse} />}
       </main>
     </div>
   )
 }
 
-function Player({ project }: { project: Project }) {
+function Shared({ project, mode, onUse }: { project: Project; mode: ShareMode; onUse: (template: Project) => void }) {
+  // Empty spaces say little about how an edit looks, so the preview fills them with pictures of the app.
+  const shown = useMemo(() => (mode === 'empty' ? withSamples(project) : project), [project, mode])
+  const sampled = shown !== project
+  return (
+    <Player project={shown}>
+      {mode !== 'watch' && (
+        <div className={styles.use}>
+          <button type="button" className={styles.useButton} onClick={() => onUse(project)} data-testid="use-template">
+            <Icons.AutoEdit /> Use this template
+          </button>
+          <p>{sampled ? 'The pictures are samples. Add your own, change the words, then export. It’s free.' : 'Get your own copy, change what you like, then export. It’s free.'}</p>
+        </div>
+      )}
+    </Player>
+  )
+}
+
+function Player({ project, children }: { project: Project; children?: ReactNode }) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState(1)
   const { stageRef, frame, setFrame, playing, setPlaying, soundOn, setSoundOn, hasSound, duration } = useScenePlayer(project, project.scenes[0], { autoplay: true })
@@ -142,6 +164,7 @@ function Player({ project }: { project: Project }) {
           {formatTimecode(frame, project.fps)} / {formatTimecode(duration - 1, project.fps)}
         </span>
       </div>
+      {children}
       <div className={styles.credits}>
         <MusicCredits credits={musicCredits(project)} />
       </div>
