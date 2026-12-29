@@ -5,9 +5,10 @@ name = "motionstudio"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-12-01"
 
-# TikTok has approved the app, so everyone sees "Send to TikTok".
+# TikTok has approved the app and posting directly. Until its separate audit, it only takes posts from private accounts.
 [vars]
 TIKTOK_PUBLIC = "yes"
+TIKTOK_DIRECT = "yes"
 
 [[d1_databases]]
 binding = "MOTION_AI_USAGE"

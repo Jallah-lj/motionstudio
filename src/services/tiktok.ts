@@ -91,7 +91,7 @@ export function connectTikTok(): boolean {
 }
 
 function connectProblem(reason: string): string {
-  if (reason === 'access_denied') return 'TikTok was not connected. Allow both permissions on TikTok’s page, then try again.'
+  if (reason === 'access_denied') return 'TikTok was not connected. Allow everything on TikTok’s page, then try again.'
   if (reason === 'expired') return 'That TikTok sign-in took too long. Connect again.'
   return `TikTok could not finish connecting. Try again in a minute. If it keeps happening, tell us this code: ${reason}`
 }
