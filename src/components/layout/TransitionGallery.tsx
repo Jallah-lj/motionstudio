@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import desert from '../../assets/samples/desert.webp'
-import villa from '../../assets/samples/villa.webp'
+import desert from '../../assets/samples/ridge.webp'
+import villa from '../../assets/gallery/villa.webp'
 import { createLayerTransition, CURVE_LABELS, cutsIn, LAYER_TRANSITIONS, neighbourOf, TRANSITION_SECONDS, transitionLabel, transitionOn } from '../../engine/layer-transitions'
 import type { TransitionSide } from '../../engine/layer-transitions'
 import { isSlotAsset } from '../../engine/picture-frames'

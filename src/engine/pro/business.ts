@@ -2,7 +2,7 @@ import { GLIDE } from '../edit-parts'
 import { REEL } from '../event-templates'
 import { assemble } from '../template-parts'
 import type { ProTemplate } from './types'
-import { appear, body, circle, CLEAN, DIDONE, during, fade, framed, grow, HEAVY, letters, lift, material, NEUTRAL, prop, rect, SCRIPTED, shade, slide, slot, SQUARE, TALL, times, WIDE, words } from './parts'
+import { appear, body, circle, CLEAN, DIDONE, during, fade, footprint, framed, grow, HEAVY, letters, lift, material, NEUTRAL, prop, rect, SCRIPTED, shade, slide, slot, solid, SQUARE, TALL, times, WIDE, words } from './parts'
 
 /** Adverts and announcements for shops, restaurants, salons, homes and jobs. */
 
@@ -12,10 +12,10 @@ const spotlight = () => {
     rect('Wall', 0, 0, 1080, 1350, '#f4ecdf', fade('#fbf6ed', '#e2d3bd', 90)), rect('Floor', 0, 1350, 1080, 570, '#d8c5a8', fade('#cdb794', '#eadcc6', 90)),
     rect('Arch', 200, 340, 680, 1120, '#b5532f', { cornerRadius: 340, ...fade('#c96a42', '#943a1c', 90), animate: { y: [[0, 1400, GLIDE], [34, 340]], height: [[0, 60, GLIDE], [34, 1120]] } }),
     ...body([slot('Product', 240, 400, 600, 900, { radius: 1 })], [[16, { scale: 0.7, opacity: 0 }], [44, { scale: 1, opacity: 1 }], [length - 1, { scale: 1.04 }, 'linear']]),
-    circle('Step shadow', 540, 1500, 820, '#6b4a2c', { height: 90, y: 1470, opacity: 0.5, gradient: { type: 'radial', angle: 0, color: '#6b4a2c', startOpacity: 1, endOpacity: 0 } }), circle('Step', 540, 1420, 760, '#fbf6ed', { height: 130, y: 1390, ...fade('#ffffff', '#e2d3bd', 0) }),
+    footprint(540, 1540, 1180, 220, '#5a3a1e', 0.7), circle('Step', 540, 1440, 760, '#fdf8ef', { ...solid('matte', 90, 8), tiltX: -76 }),
     words('Name', 60, 130, 960, 120, 'The new classic', { align: 'center', fontFamily: DIDONE, letterSpacing: -2, fill: '#3b2114', ...letters('rise', 'word', 18, 5), inFrame: 26 }),
-    words('Line', 60, 1580, 960, 50, 'Made slowly, by hand', { align: 'center', fontFamily: DIDONE, fontStyle: 'italic', fill: '#5d3a24', animate: slide('y', 1580, 40, 50) }),
-    rect('Price tag', 390, 1680, 300, 110, '#3b2114', { cornerRadius: 55, animate: slide('y', 1680, 60, 58) }), words('Price', 390, 1706, 300, 52, '$48', { align: 'center', fontFamily: CLEAN, fontStyle: 'bold', fill: '#fbf6ed', animate: slide('y', 1706, 60, 58) }),
+    words('Line', 60, 1640, 960, 50, 'Made slowly, by hand', { align: 'center', fontFamily: DIDONE, fontStyle: 'italic', fill: '#5d3a24', animate: slide('y', 1640, 40, 50) }),
+    rect('Price tag', 390, 1736, 300, 110, '#3b2114', { cornerRadius: 55, animate: slide('y', 1736, 60, 58) }), words('Price', 390, 1762, 300, 52, '$48', { align: 'center', fontFamily: CLEAN, fontStyle: 'bold', fill: '#fbf6ed', animate: slide('y', 1762, 60, 58) }),
   ], REEL)
 }
 
@@ -36,7 +36,7 @@ const menu = () => {
   return assemble('Restaurant menu', length, '#14100d', [
     material('wood', 0, 0, 1080, 1920, { adjust: { ...NEUTRAL, brightness: -52, saturation: -30 } }), slot('Dish', 0, 0, 1080, 860, { animate: { scale: [[0, 1.14, 'easeOut'], [length - 1, 1]] } }), shade(0, 420, 1080, 442, 90, 1, '#17110c'),
     words('Restaurant', 60, 650, 960, 130, 'Chef’s table', { align: 'center', fontFamily: DIDONE, fontStyle: 'italic', fill: '#fff4e0', ...letters('fade', 'letter', 14, 2) }), rect('Rule', 440, 832, 200, 4, '#d9a441', { animate: grow('width', 200, 20) }),
-    ...dishes.flatMap(([name, with_, price], index) => { const y = 910 + index * 216; const at = 30 + index * 14; return [words(name, 100, y, 700, 72, name, { fontFamily: DIDONE, fontStyle: 'bold', fill: '#fff4e0', animate: slide('x', 100, -80, at) }), words('With', 100, y + 92, 700, 40, with_, { fontFamily: CLEAN, fill: '#c9b69c', animate: slide('x', 100, -80, at + 4) }), words('Price', 820, y + 4, 160, 72, price, { align: 'right', fontFamily: DIDONE, fontStyle: 'bold', fill: '#e9b95a', animate: slide('x', 820, 80, at) }), rect('Line', 100, y + 170, 880, 2, '#6b563e', { animate: grow('width', 880, at + 6) })] }),
+    ...dishes.flatMap(([name, with_, price], index) => { const y = 910 + index * 216; const at = 30 + index * 14; return [words(name, 100, y, 700, 72, name, { fontFamily: DIDONE, fontStyle: 'bold', fill: '#fff4e0', animate: slide('x', 100, -80, at) }), words('With', 100, y + 92, 700, 40, with_, { fontFamily: CLEAN, fill: '#c9b69c', animate: slide('x', 100, -80, at + 4) }), words('Price', 820, y + 4, 160, 72, price, { align: 'right', fontFamily: CLEAN, fontStyle: 'bold', fill: '#e9b95a', animate: slide('x', 820, 80, at) }), rect('Line', 100, y + 170, 880, 2, '#6b563e', { animate: grow('width', 880, at + 6) })] }),
     rect('Button', 290, 1640, 500, 120, '#d9a441', { cornerRadius: 60, animate: slide('y', 1640, 80, 86) }), words('Button text', 290, 1672, 500, 48, 'Book a table', { align: 'center', fontFamily: CLEAN, fontStyle: 'bold', fill: '#1c130b', animate: slide('y', 1672, 80, 86) }),
   ], REEL)
 }
@@ -59,7 +59,7 @@ const hiring = () => {
   const length = 180
   return assemble('We are hiring', length, '#1b3bff', [
     rect('Backdrop', 0, 0, 1080, 1080, '#1b3bff'), circle('Shape', 900, 180, 620, '#ff6b3d', { animate: { scale: [[0, 0, GLIDE], [28, 1]] } }), rect('Shape', -140, 720, 560, 560, '#ffd23c', { cornerRadius: 40, animate: { rotation: [[0, -60, GLIDE], [40, 18]] } }), rect('Shape', 0, 916, 1080, 164, '#0b1a80'),
-    slot('Team photo', 590, 90, 420, 520, { radius: 0.5, animate: { y: [[8, -600, GLIDE], [34, 90]] } }),
+    slot('Team photo', 640, 70, 370, 440, { radius: 0.5, animate: { y: [[8, -600, GLIDE], [34, 70]] } }),
     words('We are', 70, 330, 700, 150, 'We’re', { fontFamily: HEAVY, fontStyle: 'bold', letterSpacing: -6, fill: '#ffffff', ...letters('rise', 'letter', 12, 2), inFrame: 14 }), words('Hiring', 64, 480, 980, 230, 'hiring', { fontFamily: HEAVY, fontStyle: 'bold', letterSpacing: -7, fill: '#ffffff', ...letters('rise', 'letter', 14, 3), inFrame: 22 }),
     ...['Designer', 'Driver', 'Shop manager'].map((job, index) => body([rect('Job', 70 + [0, 290, 510][index], 790, [270, 200, 390][index], 92, '#ffffff', { cornerRadius: 46 }), words('Job', 70 + [0, 290, 510][index], 814, [270, 200, 390][index], 40, job, { align: 'center', fontFamily: CLEAN, fontStyle: 'bold', fill: '#0b1a80' })], [[52 + index * 8, { scale: 0 }], [68 + index * 8, { scale: 1 }]])).flat(),
     words('Apply', 70, 944, 940, 46, 'Apply at yourcompany.com', { fontFamily: CLEAN, fontStyle: 'bold', fill: '#ffffff', animate: appear(86) }),
@@ -92,8 +92,8 @@ const salon = () => {
   const prices = [['Knotless braids', '45'], ['Silk press', '30'], ['Bridal hair', '90'], ['Trim and care', '15']]
   return assemble('Salon prices', length, '#f3dfe4', [
     rect('Backdrop', 0, 0, 1080, 1920, '#f5e3e6'), rect('Side', 0, 0, 430, 1920, '#7b2340', { animate: grow('width', 430, 0, 26) }), slot('Style', 90, 150, 680, 860, { radius: 0.5, animate: { y: [[10, -900, GLIDE], [40, 150]] } }),
-    words('Hair', 560, 1020, 480, 200, 'Hair', { fontFamily: DIDONE, fontStyle: 'italic', letterSpacing: -6, fill: '#7b2340', ...lift(10, 0, '#f5e3e6'), animate: slide('x', 560, 100, 32) }), words('And care', 790, 1196, 250, 50, '& care', { fontFamily: DIDONE, fill: '#7b2340', animate: slide('x', 780, 100, 38) }),
-    ...prices.flatMap(([what, price], index) => { const y = 1280 + index * 124; const at = 50 + index * 9; return [words(what, 480, y, 420, 48, what, { fontFamily: CLEAN, fill: '#4b1a2b', animate: slide('y', y, 40, at) }), words('Price', 880, y - 6, 140, 58, '$' + price, { align: 'right', fontFamily: DIDONE, fontStyle: 'bold', fill: '#7b2340', animate: slide('y', y - 6, 40, at) }), rect('Line', 480, y + 82, 540, 2, '#c993a5', { animate: grow('width', 540, at) })] }),
+    words('Hair', 560, 1020, 480, 200, 'Hair', { fontFamily: DIDONE, fontStyle: 'italic', letterSpacing: -6, fill: '#7b2340', ...lift(10, 0, '#f5e3e6'), animate: slide('x', 560, 100, 32) }), words('And care', 850, 1214, 180, 50, '& care', { fontFamily: DIDONE, fontStyle: 'bold', fill: '#7b2340', animate: slide('x', 860, 100, 38) }),
+    ...prices.flatMap(([what, price], index) => { const y = 1280 + index * 124; const at = 50 + index * 9; return [words(what, 480, y, 420, 48, what, { fontFamily: CLEAN, fill: '#4b1a2b', animate: slide('y', y, 40, at) }), words('Price', 880, y - 6, 140, 58, '$' + price, { align: 'right', fontFamily: CLEAN, fontStyle: 'bold', fill: '#7b2340', animate: slide('y', y - 6, 40, at) }), rect('Line', 480, y + 82, 540, 2, '#c993a5', { animate: grow('width', 540, at) })] }),
     words('Book', 50, 1300, 330, 72, 'Book\nyour\nchair', { fontFamily: DIDONE, fontStyle: 'italic', lineHeight: 1.1, fill: '#ffe9ee', animate: appear(66) }), words('Open', 50, 1600, 330, 38, 'Tuesday to\nSaturday,\n9 to 6', { fontFamily: CLEAN, lineHeight: 1.4, fill: '#f0bfcc', animate: appear(76) }),
   ], REEL)
 }
@@ -166,17 +166,17 @@ const template = (id: string, name: string, description: string, posterFrame: nu
 
 export const BUSINESS: ProTemplate[] = [
   template('product-spotlight', 'Product spotlight', 'One product on a quiet stage', 90, spotlight, ['cream']),
-  template('home-for-sale', 'Home for sale', 'A house, its price and the facts', 110, realEstate, ['villa', 'ocean']),
-  template('restaurant-menu', 'Restaurant menu', 'Dishes and prices', 110, menu, ['collection']),
+  template('home-for-sale', 'Home for sale', 'A house, its price and the facts', 110, realEstate, ['villa', 'model']),
+  template('restaurant-menu', 'Restaurant menu', 'Dishes and prices', 110, menu, ['burger']),
   template('kinetic-sale', 'Kinetic sale', 'Huge words that never stop', 60, kineticSale, ['serum']),
-  template('fashion-lookbook', 'Fashion lookbook', 'Three looks, one after another', 50, lookbook, ['cream', 'desert', 'perfume']),
-  template('party-flyer', 'Party flyer', 'Sun rays, drums and a date', 90, party, ['city']),
+  template('fashion-lookbook', 'Fashion lookbook', 'Three looks, one after another', 50, lookbook, ['model', 'hair', 'watch']),
+  template('party-flyer', 'Party flyer', 'Sun rays, drums and a date', 90, party, ['concert']),
   template('before-after', 'Before and after', 'A slider that shows the change', 100, beforeAfter, ['villa', 'villa']),
-  template('gym-challenge', 'Gym challenge', 'Loud, dark and on the move', 100, fitness, ['lake']),
-  template('salon-prices', 'Salon prices', 'Services with a price list', 110, salon, ['serum']),
-  template('podcast-episode', 'Podcast episode', 'A guest and a moving voice', 90, podcast, ['ocean']),
+  template('gym-challenge', 'Gym challenge', 'Loud, dark and on the move', 100, fitness, ['boxer']),
+  template('salon-prices', 'Salon prices', 'Services with a price list', 110, salon, ['hair']),
+  template('podcast-episode', 'Podcast episode', 'A guest and a moving voice', 90, podcast, ['model']),
   template('grand-opening', 'Grand opening', 'Curtains open, ribbon cut', 130, opening, ['villa']),
   template('we-are-hiring', 'We are hiring', 'Open jobs in bold shapes', 100, hiring, ['city']),
-  template('customer-review', 'Customer review', 'Kind words and five stars', 120, review, ['desert']),
-  template('online-class', 'Online class', 'Invite people to a course', 120, course, ['aurora']),
+  template('customer-review', 'Customer review', 'Kind words and five stars', 120, review, ['hair']),
+  template('online-class', 'Online class', 'Invite people to a course', 120, course, ['model']),
 ]

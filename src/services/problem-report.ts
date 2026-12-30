@@ -12,6 +12,32 @@ export interface ProblemReport {
 /** firestore.rules has the same limits. */
 export const REPORT_LIMITS = { message: 1000, error: 500, device: 120, screen: 40, version: 40 } as const
 
+export const PROBLEM_CATEGORIES = ['Exporting a video', 'Importing photos or videos', 'Editing and the timeline', 'Templates', '3D and effects', 'Sound and music', 'Saving and projects', 'Account and syncing', 'Motion AI', 'Something else'] as const
+export type ProblemCategory = (typeof PROBLEM_CATEGORIES)[number]
+
+/** What people write, in parts. Together with their headings they fit in one message, which is what the database takes. */
+export interface ProblemDetails {
+  category: ProblemCategory | ''
+  what: string
+  steps: string
+  more: string
+}
+export const DETAIL_LIMITS = { what: 450, steps: 300, more: 150 } as const
+const SHORTEST = 5
+
+/** What still has to be filled in, by field. */
+export function missingDetails({ category, what }: ProblemDetails, hasError: boolean): Partial<Record<'category' | 'what', string>> {
+  return {
+    ...(category ? {} : { category: 'Choose what it is about.' }),
+    // The remembered error can speak for itself.
+    ...(what.trim().length >= SHORTEST || (hasError && !what.trim()) ? {} : { what: 'Tell us in a few words what went wrong.' }),
+  }
+}
+
+export function composeMessage({ category, what, steps, more }: ProblemDetails): string {
+  return [[category && `[${category}]`, what.trim()].filter(Boolean).join(' '), steps.trim() && `Steps: ${steps.trim()}`, more.trim() && `Also: ${more.trim()}`].filter(Boolean).join('\n\n')
+}
+
 let lastError = ''
 
 /** Error text without names of files or projects and without addresses, which could say something about the user. */

@@ -49,7 +49,7 @@ const valentine = () => {
   return assemble('Valentine', length, '#f7b8c4', [
     rect('Backdrop', 0, 0, 1080, 1920, '#f9c4ce', fade('#fde0e4', '#ee8ea2', 90)), ...times(12, (index) => { const x = index % 2 ? 880 + ((index * 37) % 120) : ((index * 53) % 130) - 40; return prop('heart', x, 1960, 70 + (index % 4) * 40, { opacity: 0.85, animate: { y: [[(index * 11) % 70, 1960, 'linear'], [length - 1, 100 + ((index * 271) % 900)]], rotation: [[0, -14, 'easeInOut'], [90, 14, 'easeInOut'], [length - 1, -10]] } }) }),
     slot('The two of you', 60, 310, 960, 960, { mask: { shape: 'heart', x: 0.5, y: 0.52, width: 0.76, height: 0.76, rotation: 0, feather: 0, round: 0, invert: false }, animate: { scale: [[0, 0, GLIDE], [24, 1, 'easeInOut'], [60, 1.05, 'easeInOut'], [90, 1, 'easeInOut'], [120, 1.05, 'easeInOut'], [length - 1, 1]] } }), prop('heart', 720, 960, 270, { rotation: 14, ...lift(30, 20, '#8a1c34'), animate: { scale: [[22, 0, GLIDE], [42, 1]] } }),
-    words('Love', 40, 1280, 1000, 170, 'You + me', { align: 'center', fontFamily: DIDONE, fontStyle: 'bold', letterSpacing: -4, fill: '#a3173a', ...letters('pop', 'letter', 14, 3), inFrame: 34 }), words('Line', 60, 1500, 960, 60, 'every day, not only today', { align: 'center', fontFamily: SCRIPTED, fill: '#a3173a', animate: appear(70) }), words('Top', 60, 200, 960, 56, 'To my favourite person', { align: 'center', fontFamily: SCRIPTED, fontStyle: 'bold', fill: '#a3173a', animate: appear(20) }),
+    words('Love', 40, 1280, 1000, 170, 'You & me', { align: 'center', fontFamily: DIDONE, fontStyle: 'bold', letterSpacing: -4, fill: '#a3173a', ...letters('pop', 'letter', 14, 3), inFrame: 34 }), words('Line', 60, 1500, 960, 60, 'every day, not only today', { align: 'center', fontFamily: SCRIPTED, fill: '#a3173a', animate: appear(70) }), words('Top', 60, 200, 960, 56, 'To my favourite person', { align: 'center', fontFamily: SCRIPTED, fontStyle: 'bold', fill: '#a3173a', animate: appear(20) }),
   ], REEL)
 }
 
@@ -129,14 +129,14 @@ const template = (id: string, name: string, description: string, posterFrame: nu
 
 export const DAYS: ProTemplate[] = [
   { ...template('eid', 'Eid Mubarak', 'Lanterns over the city', 110, eid), photos: undefined },
-  template('diwali', 'Happy Diwali', 'Lamps and rangoli', 120, diwali, ['desert']),
-  template('lunar-new-year', 'Lunar New Year', 'Red lanterns and gold', 120, lunar, ['city']),
-  template('valentine', 'Valentine', 'The two of you in a heart', 100, valentine, ['ocean']),
-  template('mothers-day', 'Mother’s Day', 'Leaves, flowers and thanks', 120, mother, ['collection']),
-  template('baby', 'Welcome, little one', 'A balloon with a new name', 130, baby, ['ocean']),
-  template('independence-day', 'Independence Day', 'Fireworks and ribbons', 110, independence, ['city']),
-  template('halloween', 'Halloween', 'Pumpkins, bats and a moon', 90, halloween, ['city']),
-  template('holi', 'Holi colours', 'Clouds of bright powder', 90, holi, ['collection']),
-  template('dia-de-muertos', 'Día de Muertos', 'Marigolds and candles', 120, muertos, ['lake']),
-  template('gift', 'Gift for you', 'A present that opens', 100, giving, ['serum']),
+  template('diwali', 'Happy Diwali', 'Lamps and rangoli', 120, diwali, ['model']),
+  template('lunar-new-year', 'Lunar New Year', 'Red lanterns and gold', 120, lunar, ['hair']),
+  template('valentine', 'Valentine', 'The two of you in a heart', 100, valentine, ['wedding']),
+  template('mothers-day', 'Mother’s Day', 'Leaves, flowers and thanks', 120, mother, ['hair']),
+  template('baby', 'Welcome, little one', 'A balloon with a new name', 130, baby, ['wedding']),
+  template('independence-day', 'Independence Day', 'Fireworks and ribbons', 110, independence, ['concert']),
+  template('halloween', 'Halloween', 'Pumpkins, bats and a moon', 90, halloween, ['model']),
+  template('holi', 'Holi colours', 'Clouds of bright powder', 90, holi, ['model']),
+  template('dia-de-muertos', 'Día de Muertos', 'Marigolds and candles', 120, muertos, ['hair']),
+  template('gift', 'Gift for you', 'A present that opens', 100, giving, ['watch']),
 ]

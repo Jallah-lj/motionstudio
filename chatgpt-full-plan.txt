@@ -1,0 +1,1442 @@
+Project: MotionStudio – Cloud-Based Desktop Animation Platform
+
+Architecture proposed Portfolio + Startup MVP
+
+My recommendation: Build this as a browser-based animation editor first, then turn the same application into an installable Windows desktop application. Host the web application online so users can access it through a public URL without installing anything.
+
+The project should have one shared codebase, one cloud backend, and two delivery methods:
+
+Web application: Users visit your hosted URL and create animations.
+
+Desktop application: Windows users install the application and work through a desktop interface.
+
+This avoids maintaining two separate animation engines.
+
+I'll use MotionStudio as the temporary project name. We can rename it later.
+
+1. Assumptions and architectural decisions
+
+I'll proceed with these assumptions:
+
+Windows 11 is your primary development environment.
+
+You are building this as a solo student developer.
+
+The first version is a single-user editor with cloud project storage, not real-time collaborative editing.
+
+Users can create projects, animate objects, save, reopen and share read-only links.
+
+The editor must work in modern browsers.
+
+The first milestone should be achievable without expensive infrastructure.
+
+Advanced video rendering and complex animation formats will come after the editor foundation.
+
+Important engineering decision: Do not attempt to build a complete After Effects or Adobe Animate competitor in the first release. Build a reliable animation engine and editor foundation first.
+
+2. Recommended technology stack
+
+Recommended stack React + TypeScript + Konva + Supabase + Tauri
+
+React + TypeScript + Vite
+
+Frontend, application structure, reusable components and type safety.
+
+Konva.js + react-konva
+
+2D canvas, draggable shapes, selection, transformations and rendering.
+
+Supabase
+
+PostgreSQL, authentication, cloud storage and row-level security.
+
+Cloudflare Pages
+
+Free static web hosting, HTTPS and public application URL.
+
+Tauri 2
+
+Windows desktop installer using the same frontend.
+
+FFmpeg
+
+Future MP4 rendering and encoding through a background worker.
+
+Why these technologies?
+
+Technology
+
+	
+
+Engineering reason
+
+
+
+
+React
+
+	
+
+Component-based editor UI
+
+
+
+
+TypeScript
+
+	
+
+Safer animation data structures
+
+
+
+
+Konva
+
+	
+
+Interactive 2D scene graph
+
+
+
+
+Zustand
+
+	
+
+Centralized editor state
+
+
+
+
+Supabase
+
+	
+
+Managed PostgreSQL and authentication
+
+
+
+
+Zod
+
+	
+
+Runtime validation of project data
+
+
+
+
+Vitest
+
+	
+
+Unit testing
+
+
+
+
+Playwright
+
+	
+
+Browser end-to-end testing
+
+
+
+
+Tauri
+
+	
+
+Lightweight desktop distribution
+
+
+
+
+FFmpeg
+
+	
+
+Video encoding
+
+Konva supports shapes, text, images, event handling and interactive canvas editing. It is a good fit for an initial 2D editor. 
+Konva - JavaScript Canvas 2d Library
++1
+
+Important: Keep the animation engine separate from the canvas library. Konva should display the animation, but your own timeline engine should calculate object positions, rotation, opacity and other properties at any given frame.
+
+This separation makes future exports and desktop support much easier.
+
+Free hosting recommendation
+
+Cloudflare Pages + Supabase Free
+
+Start at $0
+
+Service
+
+	
+
+Free allowance
+
+
+
+
+Cloudflare Pages
+
+	
+
+Unlimited static asset requests
+
+
+
+
+Supabase database
+
+	
+
+500 MB
+
+
+
+
+Supabase file storage
+
+	
+
+1 GB
+
+
+
+
+Supabase authentication
+
+	
+
+50,000 MAU
+
+
+
+
+Supabase egress
+
+	
+
+5 GB
+
+Supabase Free projects can pause after one week of inactivity. Free-tier quotas and conditions can change. 
+Supabase
++2
+
+Useful official resources:
+
+React
+
+Konva
+
+Supabase
+
+Cloudflare Pages
+
+Tauri
+
+FFmpeg
+
+I would avoid Vercel Hobby for a commercial startup: its free plan is intended for personal, non-commercial use. 
+vercel.com
++1
+
+3. System architecture
+
+The architecture should separate the editor, animation engine, backend, database and rendering service.
+
+MotionStudio architecture
+
+USER INTERFACE
+
+Browser / Windows Desktop (Tauri)
+
+React + TypeScript
+
+Canvas Editor
+
+Timeline Editor
+
+Layer Manager
+
+Properties Panel
+
+ANIMATION ENGINE
+
+Scene graph · Keyframes · Easing · Playback · Serialization
+
+SUPABASE BACKEND
+
+Authentication · REST API · PostgreSQL · Storage · RLS
+
+PostgreSQL
+
+Projects and animation data
+
+Object Storage
+
+Images and assets
+
+FUTURE RENDER WORKERS
+
+MP4 · GIF · Lottie JSON · Export queue
+
+How the application works
+
+A user signs up and enters the editor.
+
+React initializes the animation workspace.
+
+The user creates shapes and adds them to the canvas.
+
+The animation engine manages layers, frames and keyframes.
+
+The project is serialized into structured JSON.
+
+Supabase stores project data and uploaded assets.
+
+When reopened, the editor reconstructs the scene.
+
+A public share link loads a read-only representation of the project.
+
+The desktop version uses the same editor inside Tauri. Tauri uses the operating system's WebView2 on Windows, so a separate native animation engine is unnecessary. 
+Tauri
++1
+
+4. Database design
+
+Use PostgreSQL with JSONB for flexible animation properties.
+
+Proposed data model
+
+users
+
+id, email, created_at
+
+Identity managed by Supabase Auth; profile information can live in a separate profiles table.
+
+projects
+
+id, owner_id, name, width, height, fps, created_at, updated_at
+
+scenes
+
+id, project_id, name, duration_frames, background
+
+layers
+
+id, scene_id, name, type, z_index, properties, visible, locked
+
+keyframes
+
+id, layer_id, frame, property, value, easing
+
+assets
+
+id, project_id, storage_path, mime_type, size_bytes
+
+shares
+
+id, project_id, token_hash, permission, expires_at, revoked_at
+
+Example animation data
+
+A layer could contain:
+
+JSON
+{
+  "id": "layer-001",
+  "name": "Moving Rectangle",
+  "type": "rectangle",
+  "properties": {
+    "x": 100,
+    "y": 100,
+    "width": 150,
+    "height": 100,
+    "fill": "#16A34A",
+    "opacity": 1,
+    "rotation": 0
+  }
+}
+
+Its keyframes could look like:
+
+JSON
+[
+  {
+    "frame": 0,
+    "property": "x",
+    "value": 100,
+    "easing": "linear"
+  },
+  {
+    "frame": 60,
+    "property": "x",
+    "value": 500,
+    "easing": "easeInOut"
+  }
+]
+
+The animation engine interpolates the property between the two frames.
+
+Important database relationships:
+
+One user owns many projects.
+
+One project contains many scenes.
+
+One scene contains many layers.
+
+One layer contains many keyframes.
+
+One project contains many assets.
+
+One project can have multiple share links.
+
+Use UUID primary keys and foreign keys with appropriate cascading behavior.
+
+5. Project folder structure
+
+I recommend a monorepo for the initial application.
+
+Plain text
+MotionStudio/
+│
+├── apps/
+│   ├── web/
+│   │   ├── src/
+│   │   │   ├── components/
+│   │   │   ├── editor/
+│   │   │   ├── canvas/
+│   │   │   ├── timeline/
+│   │   │   ├── layers/
+│   │   │   ├── properties/
+│   │   │   ├── pages/
+│   │   │   ├── hooks/
+│   │   │   ├── stores/
+│   │   │   └── main.tsx
+│   │   └── package.json
+│   │
+│   └── desktop/
+│       └── src-tauri/
+│
+├── packages/
+│   ├── animation-engine/
+│   ├── shared-types/
+│   ├── export-engine/
+│   └── ui/
+│
+├── supabase/
+│   ├── migrations/
+│   └── seed.sql
+│
+├── tests/
+│   ├── unit/
+│   └── e2e/
+│
+├── docs/
+├── .env.example
+├── .gitignore
+├── package.json
+└── README.md
+
+The animation engine should not depend on React or Konva. This will make it easier to introduce another renderer or export engine later.
+
+6. MVP features versus future features
+Phase 1 – Minimum Viable Product
+Build first
+
+Feature
+
+	
+
+MVP
+
+
+
+
+Create animation project
+
+	
+
+Yes
+
+
+
+
+2D canvas
+
+	
+
+Yes
+
+
+
+
+Rectangle, circle, text
+
+	
+
+Yes
+
+
+
+
+Select and move objects
+
+	
+
+Yes
+
+
+
+
+Resize and rotate
+
+	
+
+Yes
+
+
+
+
+Layer management
+
+	
+
+Yes
+
+
+
+
+Basic timeline
+
+	
+
+Yes
+
+
+
+
+Keyframe animation
+
+	
+
+Yes
+
+
+
+
+Play, pause and scrub
+
+	
+
+Yes
+
+
+
+
+Easing functions
+
+	
+
+Yes
+
+
+
+
+Local project saving
+
+	
+
+Yes
+
+
+
+
+Cloud authentication
+
+	
+
+Later milestone
+
+
+
+
+Cloud project saving
+
+	
+
+Later milestone
+
+
+
+
+Public sharing
+
+	
+
+Later milestone
+
+
+
+
+MP4/GIF/Lottie exports
+
+	
+
+Later milestone
+
+
+
+
+Windows installer
+
+	
+
+Later milestone
+
+Phase 2 – Advanced product
+
+Image imports.
+
+Audio tracks.
+
+Multiple scenes.
+
+Advanced easing curves.
+
+Undo and redo.
+
+Cloud autosave and version history.
+
+Public project sharing.
+
+MP4, GIF and Lottie exports.
+
+Templates and animation presets.
+
+Desktop offline mode.
+
+Collaborative editing.
+
+Team subscriptions and billing.
+
+7. Development milestone plan
+
+I recommend the following sequence.
+
+Milestone 1 – Editor Foundation
+
+Start here
+
+Build the editor interface, canvas, object creation, selection, movement and basic layer management.
+
+Acceptance criteria:
+
+Editor loads without errors.
+
+User can create rectangles, circles and text.
+
+Objects can be selected, moved and resized.
+
+Layers can be renamed and deleted.
+
+Application deploys to a public URL.
+
+Milestone 2 – Animation Engine
+
+Implement timeline, frame-based playback, keyframes and interpolation.
+
+Acceptance criteria:
+
+Objects animate between keyframes.
+
+Play, pause and scrub work.
+
+Linear and ease-in/ease-out interpolation work.
+
+Playback is deterministic at a specified frame.
+
+Milestone 3 – Authentication and Cloud Projects
+
+Implement Supabase authentication, project persistence, asset storage and autosave.
+
+Acceptance criteria:
+
+Users can register and sign in.
+
+Users can save and reopen their projects.
+
+Users cannot access another user's private projects.
+
+Project data survives browser refreshes.
+
+Milestone 4 – Sharing and Export
+
+Implement read-only public links, export rendering and download functionality.
+
+Acceptance criteria:
+
+Owners can create and revoke share links.
+
+Visitors can view shared animations without editing.
+
+GIF export works.
+
+MP4 export works through a rendering worker.
+
+Supported Lottie animations export correctly.
+
+Milestone 5 – Windows Desktop Application
+
+Package the editor using Tauri.
+
+Acceptance criteria:
+
+Windows installer builds successfully.
+
+Application launches independently.
+
+Users can sign in and access cloud projects.
+
+Desktop and web use the same animation engine.
+
+Milestone 6 – Production Readiness
+
+Improve performance, reliability and commercial readiness.
+
+Acceptance criteria:
+
+Automated test suite passes.
+
+Security review completed.
+
+Upload and export quotas enforced.
+
+Monitoring and error reporting implemented.
+
+Backup and recovery strategy established.
+
+8. Security architecture
+
+Security must be designed into the application, not added after deployment.
+
+Area
+
+	
+
+Required protection
+
+
+
+
+Authentication
+
+	
+
+Supabase Auth, verified sessions
+
+
+
+
+Authorization
+
+	
+
+PostgreSQL RLS
+
+
+
+
+Database
+
+	
+
+Owner-based policies
+
+
+
+
+File uploads
+
+	
+
+MIME validation, size limits, file signatures
+
+
+
+
+Sharing
+
+	
+
+Random tokens, hashed token storage, revocation
+
+
+
+
+API
+
+	
+
+Rate limiting and input validation
+
+
+
+
+Secrets
+
+	
+
+Environment variables, never commit secret keys
+
+
+
+
+XSS
+
+	
+
+Sanitize imported content; avoid unsafe HTML
+
+
+
+
+SQL injection
+
+	
+
+Parameterized queries
+
+
+
+
+Exports
+
+	
+
+Server-side quotas, isolated rendering
+
+
+
+
+Desktop
+
+	
+
+Restrictive Tauri permissions and CSP
+
+Critical implementation rules
+
+1. Row-level security
+
+Every private project must be accessible only to its owner.
+
+Example:
+
+SQL
+CREATE POLICY "Owners can view projects"
+ON public.projects
+FOR SELECT
+TO authenticated
+USING (owner_id = (SELECT auth.uid()));
+
+Create separate INSERT, UPDATE and DELETE policies too. Apply corresponding ownership checks to scenes, layers, keyframes and assets.
+
+Supabase explicitly recommends enabling RLS on exposed tables and controlling both grants and policies. 
+Supabase Docs
+
+2. File uploads
+
+Initial limits:
+
+Images: 10 MB maximum.
+
+Supported formats: PNG, JPEG, WebP.
+
+Reject executable and unexpected file types.
+
+Generate server-controlled storage paths.
+
+Do not trust file extensions or browser-provided MIME types alone.
+
+Supabase Free currently permits a configurable global upload limit up to 50 MB, so your application should enforce stricter limits. 
+Supabase Docs
++1
+
+3. Public sharing
+
+Never expose a user's private project simply by changing a URL.
+
+Use:
+
+Cryptographically random share tokens.
+
+Store only token hashes.
+
+Read-only permission by default.
+
+Optional expiration.
+
+Revocation support.
+
+Public API access restricted to shared project data.
+
+4. Export infrastructure
+
+Do not use the main application server to render long videos.
+
+Use a background rendering worker:
+
+Plain text
+User requests export
+       |
+       v
+Validate ownership and quota
+       |
+       v
+Create export job
+       |
+       v
+Queue rendering task
+       |
+       v
+Worker renders frames
+       |
+       v
+FFmpeg encodes video
+       |
+       v
+Store output privately
+       |
+       v
+Generate temporary download URL
+
+GIF can initially be rendered client-side for small animations. MP4 should use a server-side worker. Lottie export must support only documented Lottie-compatible animation properties; arbitrary Konva effects cannot automatically become valid Lottie animations.
+
+9. BUILD PROMPT – Milestone 1
+
+This is the most important part. Give the following prompt to Claude Code, Cursor or another coding assistant.
+
+The objective is to get a working application, not merely a visual mockup.
+
+Copy-ready engineering specification
+Plain text
+
+ROLE:
+Act as a senior full-stack software engineer, frontend architect,
+UI/UX designer, and test engineer.
+
+PROJECT:
+MotionStudio – A browser-based 2D animation editor that will
+eventually support cloud projects and Windows desktop installation.
+
+OBJECTIVE:
+Build Milestone 1 end to end.
+
+The application must be a functional animation editor foundation,
+not a static dashboard or landing-page mockup.
+
+TECHNOLOGY STACK:
+- React
+- TypeScript
+- Vite
+- Konva.js
+- react-konva
+- Zustand for state management
+- Zod for runtime validation
+- CSS Modules or organized CSS
+- Vitest for unit testing
+- Playwright for browser testing
+- npm for package management
+- Cloudflare Pages for deployment
+
+Use compatible stable package versions.
+Do not introduce unnecessary dependencies.
+
+MILESTONE 1 FEATURES:
+
+1. APPLICATION SHELL
+
+Create a professional desktop-style application interface.
+
+Main layout:
+
+TOP BAR:
+- MotionStudio logo/name
+- Project name
+- New Project button
+- Save indicator
+- Undo and Redo buttons
+- Preview button
+
+LEFT SIDEBAR:
+- Selection tool
+- Rectangle tool
+- Circle tool
+- Text tool
+- Future image tool placeholder
+
+CENTER:
+- Main animation canvas
+- White or configurable canvas background
+- Canvas boundaries
+- Zoom controls
+- Fit-to-screen control
+- Selection outlines
+
+RIGHT SIDEBAR:
+- Properties panel
+- Object X and Y coordinates
+- Width and height
+- Rotation
+- Opacity
+- Fill color
+- Object visibility
+- Object locking
+
+BOTTOM PANEL:
+- Timeline placeholder
+- Frame ruler
+- Playhead
+- Layer rows
+- Current frame indicator
+
+2. CANVAS ENGINE
+
+Implement the canvas using react-konva.
+
+Required operations:
+- Create rectangles.
+- Create circles.
+- Create text objects.
+- Select objects.
+- Drag objects.
+- Resize objects.
+- Rotate objects.
+- Delete selected objects.
+- Change object colors.
+- Change object dimensions.
+- Change object position.
+- Support multiple objects.
+- Maintain correct layer ordering.
+
+Use Konva Transformer for resizing and rotation.
+
+The canvas should support a configurable logical resolution,
+initially 1280 x 720, with responsive display scaling.
+
+3. LAYER MANAGEMENT
+
+Implement a working layer manager.
+
+Each layer must have:
+- Unique ID
+- Name
+- Object type
+- Position
+- Dimensions
+- Rotation
+- Opacity
+- Visibility
+- Lock state
+- Z-index
+
+Allow users to:
+- Rename layers.
+- Delete layers.
+- Hide and show layers.
+- Lock and unlock layers.
+- Select a layer from the sidebar.
+- Change layer ordering.
+
+4. STATE MANAGEMENT
+
+Use Zustand.
+
+Create separate stores or clearly separated state slices for:
+- Project state
+- Canvas state
+- Layer state
+- Selection state
+- Editor UI state
+
+Do not put all application logic in App.tsx.
+
+Use UUIDs for object identities.
+
+Use immutable state updates.
+
+5. PROJECT PERSISTENCE
+
+For Milestone 1:
+- Save projects in browser localStorage.
+- Automatically save changes with a debounce.
+- Restore the last saved project after refreshing.
+- Add a manual Save button.
+- Add a New Project action.
+- Add basic project metadata.
+
+Do not implement cloud authentication yet.
+
+Prepare a clean persistence interface so Supabase can
+replace or extend local persistence in Milestone 3.
+
+6. PROJECT DATA STRUCTURE
+
+Use this conceptual structure:
+
+Project:
+- id
+- name
+- width
+- height
+- fps
+- createdAt
+- updatedAt
+- scenes[]
+
+Scene:
+- id
+- name
+- durationFrames
+- background
+- layers[]
+
+Layer:
+- id
+- name
+- type
+- x
+- y
+- width
+- height
+- rotation
+- opacity
+- fill
+- visible
+- locked
+- zIndex
+- text (where applicable)
+
+Validate persisted project data using Zod.
+
+Add a schema version field for future migrations.
+
+7. ANIMATION ENGINE PREPARATION
+
+Do not build the complete timeline engine yet.
+
+However:
+- Design the data model to support keyframes.
+- Separate animation logic from Konva rendering.
+- Avoid coupling project persistence to React components.
+- Keep object properties extensible.
+- Create appropriate TypeScript interfaces.
+
+8. USER EXPERIENCE
+
+Design a premium, professional desktop editing environment.
+
+Visual direction:
+- Dark professional interface.
+- Charcoal background.
+- Subtle borders.
+- Neutral text.
+- Clear active-tool indicators.
+- Consistent spacing.
+- Minimal visual clutter.
+- Smooth panel interactions.
+
+The canvas should remain the primary visual focus.
+
+Avoid excessive gradients, unnecessary animations,
+oversized cards and generic dashboard layouts.
+
+The editor must work on Windows desktop browsers
+and remain usable on smaller screens.
+
+9. FOLDER STRUCTURE
+
+Use this structure:
+
+src/
+  app/
+    App.tsx
+    routes.tsx
+
+  components/
+    layout/
+      TopBar.tsx
+      LeftToolbar.tsx
+      RightPropertiesPanel.tsx
+      BottomTimeline.tsx
+
+  editor/
+    canvas/
+      AnimationCanvas.tsx
+      CanvasObject.tsx
+      CanvasTransformer.tsx
+
+    layers/
+      LayerPanel.tsx
+      LayerItem.tsx
+
+    properties/
+      PropertiesPanel.tsx
+
+    tools/
+      SelectionTool.tsx
+      RectangleTool.tsx
+      CircleTool.tsx
+      TextTool.tsx
+
+  engine/
+    types.ts
+    project-schema.ts
+    project-serializer.ts
+
+  stores/
+    editor-store.ts
+    project-store.ts
+    selection-store.ts
+
+  services/
+    persistence/
+      local-storage.ts
+
+  hooks/
+  styles/
+  utils/
+
+tests/
+  unit/
+  e2e/
+
+10. CODING STANDARDS
+
+- Use TypeScript strict mode.
+- Avoid any unless justified.
+- Use reusable components.
+- Separate business logic from UI.
+- Follow clean code conventions.
+- Use meaningful variable and function names.
+- Handle errors explicitly.
+- Avoid unnecessary re-renders.
+- Avoid duplicated logic.
+- Document complex algorithms.
+- Do not create placeholder functionality
+  that appears operational but does nothing.
+
+11. SECURITY REQUIREMENTS
+
+- Validate all imported project JSON.
+- Handle malformed localStorage data safely.
+- Never execute imported project content.
+- Avoid unsafe HTML rendering.
+- Do not introduce hardcoded credentials.
+- Keep future Supabase secrets out of frontend code.
+- Prevent unsafe file import behavior.
+- Use safe DOM rendering.
+- Include appropriate Content Security Policy planning.
+
+12. TESTING REQUIREMENTS
+
+Write tests for:
+
+- Project creation.
+- Object creation.
+- Object deletion.
+- Object selection.
+- Property updates.
+- Layer visibility.
+- Layer locking.
+- Project serialization.
+- Project deserialization.
+- Invalid project data.
+- Local persistence.
+- Restoration after refresh.
+
+Run:
+- npm run typecheck
+- npm run lint
+- npm run test
+- npm run build
+
+Add browser E2E tests for the essential editor workflow.
+
+Fix all errors before declaring the milestone complete.
+
+13. REQUIRED PACKAGE SCRIPTS
+
+Provide:
+- npm run dev
+- npm run build
+- npm run preview
+- npm run test
+- npm run test:watch
+- npm run typecheck
+- npm run lint
+- npm run test:e2e
+
+14. DEPLOYMENT
+
+Prepare the application for Cloudflare Pages.
+
+Requirements:
+- Production build must succeed.
+- SPA routing must work.
+- No server-side secret keys.
+- Environment configuration must be documented.
+- Provide deployment instructions.
+- Connect the GitHub repository to Cloudflare Pages.
+- Use the Vite build command: npm run build.
+- Use dist as the build output directory.
+
+After deployment, provide the public URL.
+
+15. DOCUMENTATION
+
+Create:
+
+README.md
+
+Include:
+- Project overview.
+- Technology stack.
+- Prerequisites.
+- Installation instructions.
+- How to run locally.
+- How to test.
+- How to build.
+- How to deploy.
+- Current limitations.
+- Future milestone roadmap.
+
+16. GIT WORKFLOW
+
+Initialize Git if necessary.
+
+Create a meaningful .gitignore.
+
+Recommend these commits:
+
+1. chore: initialize MotionStudio application
+2. feat: build desktop editor layout
+3. feat: implement interactive canvas
+4. feat: add layer and property management
+5. feat: implement local project persistence
+6. test: add editor unit and e2e tests
+7. docs: document setup and deployment
+
+17. FINAL ACCEPTANCE CRITERIA
+
+The milestone is complete only when:
+
+- The application starts locally.
+- The editor interface is functional.
+- Users can create rectangles, circles and text.
+- Users can select, move and resize objects.
+- Users can manage layers.
+- Users can change object properties.
+- Projects persist after browser refresh.
+- TypeScript checks pass.
+- Tests pass.
+- Production build succeeds.
+- The application is accessible through a public URL.
+
+EXECUTION INSTRUCTIONS:
+
+First inspect the project directory.
+
+Then explain the proposed implementation briefly.
+
+Create the actual project files and implement the application.
+
+Do not stop after producing a plan or code snippets.
+
+Run the application, execute the tests, fix errors,
+and prepare the deployment.
+
+If credentials or account access are required,
+request them through the appropriate secure setup process.
+Never invent credentials or claim deployment succeeded
+without verifying it.
+
+At completion, report:
+1. What was implemented.
+2. Files and architecture created.
+3. Commands used.
+4. Tests and their results.
+5. Known limitations.
+6. Git commit recommendations.
+7. Public deployment URL, if deployment succeeded.
+8. The recommended next step: Milestone 2.
+
+10. Our development strategy
+
+I recommend we build this together, milestone by milestone.
+
+Initial project configuration
+
+Project name
+
+MotionStudio
+
+Development OS
+
+Windows 11
+
+Frontend
+
+React + TypeScript
+
+Canvas
+
+Konva
+
+Backend
+
+Supabase (Milestone 3)
+
+Hosting
+
+Cloudflare Pages
+
+Desktop
+
+Tauri 2
+
+My recommendation: Do not start with MP4 export, authentication or desktop packaging. First make the canvas editor work properly. Everything else depends on its foundation.
+
+Your first decision
+
+Which AI coding environment will you use?
+
+Claude Code
+Cursor
+Lovable
+VS Code with another AI assistant
+
+How should we build?
+
+Build locally in VS Code (recommended)
+Build in an online development environment
+Confirm development environment
+
+End goal: A real animation platform that people can access online, create projects with, and eventually install on Windows.
+
+ChatGPT can make mistakes. Check important info.
+Latest response
+
+
+
+
+Think

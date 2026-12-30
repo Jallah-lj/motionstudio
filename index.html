@@ -7,10 +7,11 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-title" content="MotionStudio" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f3eb" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0a08" />
+    <meta name="theme-color" content="#0b0a08" />
     <meta name="color-scheme" content="dark light" />
+    <link rel="preload" as="image" href="/favicon.svg" />
     <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/src/app/launch.css" />
     <meta name="description" content="Turn your photos, clips and a song into a video. Free, in your browser, with no watermark. Send it straight to your TikTok." />
     <!-- What Facebook, WhatsApp and others show for a shared link. They need full addresses. A changed picture needs a new file name, or they keep the old one. -->
     <meta property="og:type" content="website" />
@@ -28,6 +29,12 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Remains visible through module loading and project recovery, until React paints a screen. -->
+    <div class="launch" role="status" aria-label="Loading MotionStudio" data-testid="launch">
+      <div class="launch-mark"><img src="/favicon.svg" width="96" height="96" alt="" /></div>
+      <span aria-hidden="true">MotionStudio</span>
+      <noscript>Enable JavaScript to open MotionStudio.</noscript>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

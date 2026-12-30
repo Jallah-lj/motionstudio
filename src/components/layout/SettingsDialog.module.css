@@ -1,0 +1,23 @@
+.section + .section {
+  border-top: 1px solid var(--color-border);
+  margin-top: 22px;
+  padding-top: 18px;
+}
+.section h3 { margin: 0 0 8px; font-weight: 600; font-size: 15px; }
+.section p { margin: 0 0 14px; color: var(--color-text-muted); line-height: 1.55; }
+.section > :is(a, button) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 12px;
+  margin-top: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  color: var(--color-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+.section > :is(a, button):hover { background: var(--color-hover); }
+.section svg { flex: none; }
+.section > :is(a, button) > svg:last-child { margin-left: auto; color: var(--color-accent-text); }

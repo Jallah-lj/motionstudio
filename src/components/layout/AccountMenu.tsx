@@ -23,7 +23,7 @@ interface AccountItemsProps {
 }
 
 /** Who is signed in, whether their projects are in the cloud, and what can be done about it. */
-export function AccountItems({ user, onChosen, onDelete }: AccountItemsProps) {
+function AccountItems({ user, onChosen, onDelete }: AccountItemsProps) {
   const syncStatus = useAuthStore((state) => state.syncStatus)
   const syncError = useAuthStore((state) => state.syncError)
   const lastSyncedAt = useAuthStore((state) => state.lastSyncedAt)
@@ -43,9 +43,14 @@ export function AccountItems({ user, onChosen, onDelete }: AccountItemsProps) {
 
   return (
     <>
-      <div className={styles.menuSection}>Signed in as</div>
-      <div className={styles.accountEmail} data-testid="account-email">
-        {user.email ?? 'Account'}
+      <div className={styles.identity}>
+        <span className={styles.avatar} aria-hidden="true">{(user.email ?? 'Account').charAt(0).toUpperCase()}</span>
+        <div>
+          <strong>My account</strong>
+          <div className={styles.accountEmail} data-testid="account-email" title={user.email ?? undefined}>
+            {user.email ?? 'Account'}
+          </div>
+        </div>
       </div>
       {!user.emailVerified && (
         <div className={styles.verify} data-testid="verify-email">
@@ -99,6 +104,7 @@ export function AccountItems({ user, onChosen, onDelete }: AccountItemsProps) {
       >
         <Icons.SignOut /> Sign out
       </button>
+      <div className={styles.menuSeparator} />
       <button
         type="button"
         role="menuitem"
@@ -135,9 +141,14 @@ export function AccountMenu() {
       setOpen(false)
       rootRef.current?.querySelector('button')?.focus()
     }
+    const closeOnBlur = (event: FocusEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    window.addEventListener('focusin', closeOnBlur)
     window.addEventListener('pointerdown', handlePointerDown)
     window.addEventListener('keydown', handleKey)
     return () => {
+      window.removeEventListener('focusin', closeOnBlur)
       window.removeEventListener('pointerdown', handlePointerDown)
       window.removeEventListener('keydown', handleKey)
     }
@@ -149,7 +160,7 @@ export function AccountMenu() {
   }
   if (status === 'signed-out' || !user) {
     return (
-      <button type="button" className={styles.textButton} onClick={openAuthDialog} data-testid="sign-in" title="Sign in to save projects to the cloud">
+      <button type="button" className={`${styles.textButton} ${styles.signIn}`} onClick={openAuthDialog} data-testid="sign-in" aria-label="Sign in" title="Sign in to save projects to the cloud">
         <Icons.User />
         <span className={styles.buttonLabel}>Sign in</span>
       </button>
@@ -162,6 +173,7 @@ export function AccountMenu() {
       <button
         type="button"
         className={styles.accountButton}
+        aria-label={`Account, ${label}, ${SYNC_LABELS[syncStatus]}`}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
@@ -175,7 +187,7 @@ export function AccountMenu() {
         <span className={styles.syncDot} aria-hidden="true" />
       </button>
       {open && (
-        <div className={styles.menu} role="menu">
+        <div className={`${styles.menu} ${styles.accountMenu}`} role="menu" aria-label="Account">
           <AccountItems user={user} onChosen={() => setOpen(false)} onDelete={() => setDeleting(true)} />
         </div>
       )}

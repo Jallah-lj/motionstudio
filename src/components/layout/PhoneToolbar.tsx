@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import { hasSafeZones, SAFE_ZONES } from '../../engine/safe-zones'
 import { gapsBetweenClips } from '../../engine/ripple-operations'
 import { closeAllGaps, rippleDeleteSelection } from '../../services/clip-editing'
+import { CircleHelp } from 'lucide-react'
+import { openHelp } from '../../app/help-navigation'
 import { useSheetFocus } from '../../hooks/useSheetFocus'
 import { useSelectionStore } from '../../stores/selection-store'
 import { useTimelineStore } from '../../stores/timeline-store'
@@ -43,6 +45,7 @@ export function PhoneToolbar({ onAddMedia }: { onAddMedia: () => void }) {
       <Tool name="Shapes" icon={<Icons.Shapes />} active={shapeActive} disabled={isPreviewing} onClick={() => (shapeActive ? setTool('select') : setSheet('shapes'))} testId="tool-shapes" />
       <Tool name="Adjust" icon={<Icons.Adjust />} disabled={isPreviewing} onClick={togglePanel} opens="adjust" testId="tool-adjust" />
       <Tool name="More" icon={<Icons.More />} disabled={isPreviewing} onClick={() => setSheet('more')} testId="tool-more" />
+      <Tool name="Help" icon={<CircleHelp />} disabled={isPreviewing} onClick={openHelp} testId="phone-help" />
       {sheet === 'shapes' && (
         <ToolSheet title="Shapes" onClose={close} below={<ShapeGrid onAdded={close} />}>
           <div className={styles.grid}>

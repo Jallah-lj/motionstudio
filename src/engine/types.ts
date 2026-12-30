@@ -239,6 +239,23 @@ export interface LayerFire {
   down?: boolean
 }
 
+export const SOLID_MATERIALS = ['matte', 'gloss', 'metal', 'chrome', 'gold'] as const
+export type SolidMaterial = (typeof SOLID_MATERIALS)[number]
+
+/** Makes a layer a solid object with thickness, a material and light; see render/solid.ts. */
+export interface LayerSolid {
+  /** How thick it is, in canvas pixels. */
+  depth: number
+  /** How far its edges are rounded, in canvas pixels. */
+  edge: number
+  /** `metal` keeps the layer's own colours; `chrome` and `gold` replace them. */
+  material: SolidMaterial
+  /** Degrees the studio lights are turned around it; 0 has the main light at the top left. */
+  light: number
+  /** How strongly the floor under it mirrors it, 0..100. */
+  floor: number
+}
+
 export interface LayerAnimation {
   tracks: KeyframeTracks
 }
@@ -303,6 +320,8 @@ export interface BaseLayer {
   /** Pro effects, drawn one after the other. On an adjustment layer they change everything below it. */
   effects?: LayerEffect[]
   fire?: LayerFire
+  /** Thickness and material; absent for flat layers. */
+  solid?: LayerSolid
 }
 
 export interface RectangleLayer extends BaseLayer {
@@ -685,6 +704,8 @@ export const LIMITS = {
   maxPitch: 12,
   maxLevelGain: 24,
   maxFireHeight: 2000,
+  /** Thickest a solid object can be, in canvas pixels. */
+  maxSolidDepth: 600,
   /** Most a text motion or its stagger can take, in frames. */
   maxTextMotionFrames: 600,
   maskPoints: 200,

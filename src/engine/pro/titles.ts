@@ -3,7 +3,7 @@ import { REEL } from '../event-templates'
 import { assemble } from '../template-parts'
 import type { Layer } from '../types'
 import type { ProTemplate } from './types'
-import { appear, body, circle, CLEAN, DIDONE, during, fade, glow, grow, HEAVY, letters, lift, material, NEUTRAL, prop, rect, shade, slide, slot, TALL, times, TYPED, WIDE, words } from './parts'
+import { appear, body, circle, CLEAN, DIDONE, during, fade, glow, grow, HEAVY, letters, lift, material, NEUTRAL, prop, rect, shade, slide, slot, solid, TALL, times, TYPED, WIDE, words } from './parts'
 
 /** Openers, news, sport, lists and endings for channels. */
 
@@ -65,7 +65,7 @@ const tips = () => {
 const countdown = () => {
   const length = 300
   return assemble('Top five', length, '#0b0b10', [
-    ...times(5, (index) => { const at = index * 60; const colors = ['#ff3d3d', '#ffb300', '#17c37b', '#2d7bff', '#c84bff']; return during(at, index === 4 ? null : at + 60, [slot(`Number ${5 - index} photo`, 0, 0, 1080, 1920, { adjust: { ...NEUTRAL, contrast: 12 }, animate: { scale: [[at, 1.25, GLIDE], [at + 26, 1.04, 'linear'], [at + 59, 1.1]] } }), shade(0, 900, 1080, 1020, 90, 0.92), rect('Wipe', 0, 0, 1080, 1920, colors[index], { animate: { x: [[at, 0, WHIP], [at + 16, -1080]] } }), words('Number', 30, 1040, 600, 560, `${5 - index}`, { fontFamily: TALL, fill: colors[index], strokeColor: '#ffffff', strokeWidth: 10, animate: { scale: [[at + 6, 0.2, GLIDE], [at + 22, 1]], rotation: [[at + 6, -30, GLIDE], [at + 22, -4]] } }), words('Title', 70, 1620, 940, 92, ['Hidden beach', 'Night market', 'Red dunes', 'Mountain lake', 'The old town'][index], { fontFamily: HEAVY, fontStyle: 'bold', letterSpacing: -4, fill: '#ffffff', animate: slide('x', 70, 160, at + 14) })]) }).flat(),
+    ...times(5, (index) => { const at = index * 60; const colors = ['#ff3d3d', '#ffb300', '#17c37b', '#2d7bff', '#c84bff']; return during(at, index === 4 ? null : at + 60, [slot(`Number ${5 - index} photo`, 0, 0, 1080, 1920, { adjust: { ...NEUTRAL, contrast: 12 }, animate: { scale: [[at, 1.25, GLIDE], [at + 26, 1.04, 'linear'], [at + 59, 1.1]] } }), shade(0, 900, 1080, 1020, 90, 0.92), rect('Wipe', 0, 0, 1080, 1920, colors[index], { animate: { x: [[at, 0, WHIP], [at + 16, -1080]] } }), words('Number', 60, 960, 620, 540, `${5 - index}`, { fontFamily: TALL, fill: colors[index], ...solid('gloss', 110, 14), ...lift(60, 30), tiltX: -8, animate: { scale: [[at + 6, 0.2, GLIDE], [at + 24, 1]], tiltY: [[at + 6, -120, GLIDE], [at + 34, 18, 'easeInOut'], [at + 59, 30]] } }), words('Title', 70, 1620, 940, 92, ['Hidden beach', 'Night market', 'Red dunes', 'Mountain lake', 'The old town'][index], { fontFamily: HEAVY, fontStyle: 'bold', letterSpacing: -4, fill: '#ffffff', animate: slide('x', 70, 160, at + 14) })]) }).flat(),
     ...times(5, (index) => rect('Progress', 60 + index * 196, 100, 176, 10, '#ffffff', { cornerRadius: 5, opacity: 0.35 })), ...times(5, (index) => rect('Progress done', 60 + index * 196, 100, 176, 10, '#ffffff', { cornerRadius: 5, inFrame: index * 60, animate: { width: [[index * 60, 1, 'linear'], [index * 60 + 59, 176]] } })),
   ], REEL)
 }
@@ -76,8 +76,8 @@ const goldLogo = () => {
     material('marble', 0, 0, 1920, 1080, { adjust: { ...NEUTRAL, brightness: -78, contrast: 30 } }), rect('Dark', 0, 0, 1920, 1080, '#07060a', { opacity: 0.66 }), circle('Glow', 960, 480, 1300, '#d79a34', { gradient: { type: 'radial', angle: 0, color: '#d79a34', startOpacity: 0.4, endOpacity: 0 }, animate: appear(16, 40) }),
     ...times(3, (index) => rect('Frame', 760 - index * 14, 200 - index * 14, 400 + index * 28, 400 + index * 28, '#ffffff00', { strokeColor: ['#fbeab4', '#b8892b', '#6d4c12'][index], strokeWidth: 5, rotation: 45, animate: { rotation: [[index * 5, -135, GLIDE], [50 + index * 5, 45]], scale: [[index * 5, 0, GLIDE], [50 + index * 5, 0.86]] } })),
     slot('Your logo', 850, 290, 220, 220, { radius: 1, animate: { opacity: [[34, 0], [50, 1]], scale: [[34, 0.6, GLIDE], [60, 1]] } }),
-    words('Brand', 160, 720, 1600, 130, 'YOUR BRAND', { align: 'center', fontFamily: DIDONE, letterSpacing: 34, ...fade('#fbeab4', '#b8892b', 90), inFrame: 44, ...letters('rise', 'letter', 20, 2) }), rect('Shine', 300, 560, 160, 440, '#ffffff', { rotation: 20, opacity: 0.22, gradient: { type: 'linear', angle: 0, color: '#ffffff', startOpacity: 0, endOpacity: 0.9 }, inFrame: 84, outFrame: 112, animate: { x: [[84, 200, 'easeInOut'], [111, 1600]] } }),
-    words('Line', 160, 890, 1600, 38, 'Since 2027', { align: 'center', fontFamily: CLEAN, letterSpacing: 6, fill: '#cbb27a', animate: appear(84, 20) }),
+    words('Brand', 160, 700, 1600, 150, 'YOUR BRAND', { align: 'center', fontFamily: DIDONE, fontStyle: 'bold', letterSpacing: 26, fill: '#fbeab4', strokeColor: '#fbeab4', strokeWidth: 3, ...solid('gold', 34, 5, 50), ...lift(40, 20), inFrame: 40, animate: { opacity: [[40, 0], [52, 1]], tiltY: [[40, -64, GLIDE], [92, -10, 'easeInOut'], [length - 1, 12]], tiltX: [[40, -10, GLIDE], [92, -6]] } }),
+    words('Line', 160, 960, 1600, 38, 'Since 2027', { align: 'center', fontFamily: CLEAN, letterSpacing: 6, fill: '#cbb27a', animate: appear(84, 20) }),
   ], WIDE)
 }
 
@@ -150,20 +150,20 @@ const recap = () => {
   ], REEL)
 }
 
-const template = (id: string, name: string, description: string, posterFrame: number, photos: true | undefined, create: ProTemplate['create'], samples?: ProTemplate['samples']): ProTemplate => ({ id, name, description, category: 'titles', posterFrame, photos, samples, create })
+const template = (id: string, name: string, description: string, posterFrame: number, photos: true | undefined, create: ProTemplate['create'], samples?: ProTemplate['samples']): ProTemplate => ({ id, name, description, category: 'type', posterFrame, photos, samples, create })
 
 export const TITLES: ProTemplate[] = [
   template('breaking-news', 'Breaking news', 'A live report with a ticker', 90, true, breakingNews, ['city']),
-  template('kinetic-opener', 'Kinetic opener', 'Fast words that hit the beat', 60, true, opener, ['city']),
+  template('kinetic-opener', 'Kinetic opener', 'Fast words that hit the beat', 60, true, opener, ['concert']),
   template('film-trailer', 'Film trailer', 'Dark scenes and a gold title', 236, true, trailer, ['desert', 'ocean', 'lake']),
   template('gold-logo', 'Gold logo reveal', 'Marble, gold and your logo', 118, true, goldLogo, ['perfume']),
-  template('match-day', 'Match day', 'Two teams and a ball', 110, true, matchDay, ['desert', 'ocean']),
+  template('match-day', 'Match day', 'Two teams and a ball', 110, true, matchDay, ['boxer', 'surf']),
   template('top-five', 'Top five', 'Count down your favourites', 40, true, countdown, ['ocean', 'city', 'desert', 'lake', 'villa']),
   template('three-tips', 'Three tips', 'Cards that stack up', 160, true, tips, ['villa', 'ocean', 'city']),
   template('travel-route', 'Travel route', 'A plane that draws your trip', 200, true, route, ['ocean']),
   template('big-quote', 'Big quote', 'A line worth sharing', 110, true, quote, ['city']),
   template('glitch-title', 'Glitch title', 'Broken signal, bright letters', 42, true, glitch, ['city']),
   template('year-in-review', 'Year in review', 'A year in five moments', 60, true, recap, ['ocean', 'lake', 'desert', 'villa', 'city']),
-  template('name-captions', 'Name captions', 'Four ways to show who speaks', 40, true, lowerThirds, ['ocean', 'perfume']),
+  template('name-captions', 'Name captions', 'Four ways to show who speaks', 40, true, lowerThirds, ['desert', 'city']),
   template('end-screen', 'End screen', 'Finish with your next videos', 80, true, endScreen, ['desert', 'ocean', 'city']),
 ]

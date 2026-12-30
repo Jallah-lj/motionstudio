@@ -42,14 +42,14 @@ export function LayerFoldItem({ fold, open, selected, onToggleOpen, onSelect, on
         onDrop()
       }}
     >
-      <span onClick={(event) => event.stopPropagation()}>
+      <span className={styles.foldToggle} onClick={(event) => event.stopPropagation()}>
         <IconButton size="sm" label={open ? `Close ${fold.name}` : `Show all of ${fold.name}`} icon={open ? <Icons.ChevronDown /> : <Icons.ChevronRight />} aria-expanded={open} onClick={onToggleOpen} data-testid="layer-fold-toggle" />
       </span>
       <span className={styles.name}>
         {fold.name} ({fold.layers.length})
       </span>
       <span className={styles.actions} onClick={(event) => event.stopPropagation()}>
-        <IconButton size="sm" label={`Delete ${fold.name}`} icon={<Icons.Trash />} onClick={onDelete} data-testid="layer-fold-delete" />
+        <IconButton size="sm" label={`Delete ${fold.name}`} icon={<Icons.Trash />} onClick={onDelete} className={styles.deleteAction} data-testid="layer-fold-delete" />
         <IconButton size="sm" label={locked ? 'Unlock group' : 'Lock group'} icon={locked ? <Icons.Lock /> : <Icons.Unlock />} active={locked} onClick={() => onToggleLocked(!locked)} />
         <IconButton size="sm" label={visible ? 'Hide group' : 'Show group'} icon={visible ? <Icons.Eye /> : <Icons.EyeOff />} onClick={() => onToggleVisible(!visible)} data-testid="layer-fold-visibility" />
       </span>

@@ -181,7 +181,7 @@ const PARTS: readonly [Parameters<typeof showPart>[1], RegExp][] = [
   ['basic', /^(?:prop-(x|y|width|height|rotation|scale|opacity|fill|tilt-x|tilt-y|corner-radius|gradient|visible|locked)\b|gradient-|pivot-|crop-|canvas-(fit|fill)$|replace-photo|open-crop|prop-(image|video)-info|duplicate-layer)/],
   ['speed', /^(?:prop-speed|prop-smooth|speed-|ramp-|reverse-video|freeze-frame|hold-seconds)/],
   ['audio', /^(?:video-volume|video-muted|enhance)/],
-  ['look', /^(?:adjust-(?!done)|adjustment-strength|look-|saved-look|lut-|band-|wheel|curve-|colour-compare|fix-light|fade-|mix-|match-colors|prop-shadow|prop-stroke|prop-fire|fire-)/],
+  ['look', /^(?:prop-solid|solid-|adjust-(?!done)|adjustment-strength|look-|saved-look|lut-|band-|wheel|curve-|colour-compare|fix-light|fade-|mix-|match-colors|prop-shadow|prop-stroke|prop-fire|fire-)/],
   ['cutout', /^(?:key-|open-brush|remove-background|restore-background)/],
   ['motion', /^(?:animations?-|preset-|text-motion-|kinetic-|play-text-motion|path-|draw-path|follow-(path|video)|motion-blur|remove-path)/],
 ]

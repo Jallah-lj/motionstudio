@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import sample from '../../assets/samples/ocean.webp'
+import sample from '../../assets/gallery/ocean.webp'
 import { TemplatePreview } from '../../components/layout/TemplatePreview'
 import { MotionPreview } from '../../components/ui/MotionPreview'
 import { Section } from '../../components/ui/Section'

@@ -247,7 +247,7 @@ test('Motion AI edits without signing in, and undoes it', async ({ launch }, tes
 test('makes a pro edit from photos without the internet', async ({ launch }, testInfo) => {
   const { app, page } = await launch()
   await app.evaluate(({ session }) => session.defaultSession.enableNetworkEmulation({ offline: true }))
-  await expect(page.getByTestId('pro-edits-all')).toHaveText('See all 69')
+  await expect(page.getByTestId('pro-edits-all')).toHaveText('See all 73')
   await page.getByTestId('pro-edit-up-in-flames').click()
   await expect(page.getByTestId('auto-edit-style-up-in-flames').locator('canvas').first()).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('styles.png') })

@@ -4,11 +4,13 @@ import { isOnScreen } from '../engine/animation'
 import { coversCanvas, layerEnd, layerOnCanvas, proCutAt } from '../engine/layer-transitions'
 import { maskPath } from '../engine/masks'
 import type { LayerEffect } from '../engine/pro-effects'
-import type { Layer, LayerFire, LayerMask, PictureAdjust } from '../engine/types'
+import type { Layer, LayerFire, LayerMask, LayerSolid, PictureAdjust } from '../engine/types'
 import { drawEffect } from './effect-card'
 import { flames, tilted, turned } from './fire-and-depth'
 import type { Turn } from './fire-and-depth'
+import { solidified } from './solid'
 import { baseAttrs, geometryAttrs } from './layer-shapes'
+import { bodyOf, projectBody } from './prop-depth'
 import { gradePicture } from './picture-grade'
 import { drawRepeatedly } from './picture-paint'
 import type { Area } from './shader-card'
@@ -34,7 +36,9 @@ export interface LayerEffects {
   /** Moves the flames and the effects. */
   seconds: number
   /** Degrees, and the point it turns around, from the layer's middle in canvas pixels. */
-  tilt: { x: number; y: number; around: { x: number; y: number } } | null
+  tilt: { body?: ReturnType<typeof bodyOf>; x: number; y: number; around: { x: number; y: number } } | null
+  /** Gives it thickness, a material and light. */
+  solid: LayerSolid | null
   /** The pro transition it is in, and the canvas that runs over. */
   cut: (Cut & { width: number; height: number }) | null
 }
@@ -54,14 +58,17 @@ export function effectsAt(source: Layer, resolved: Layer, frame: number, duratio
   if (!resolved.visible) return null
   const seconds = frame / FRAMES_PER_SECOND
   const list = resolved.effects?.length ? resolved.effects : null
-  if (resolved.type === 'rectangle' && resolved.adjustment) return { adjustment: true, mask: resolved.mask ?? null, adjust: resolved.adjust, moments: [], styles: list && { list, whole: true, ...stage }, fire: null, seconds, tilt: null, cut: null }
+  if (resolved.type === 'rectangle' && resolved.adjustment) return { adjustment: true, mask: resolved.mask ?? null, adjust: resolved.adjust, moments: [], styles: list && { list, whole: true, ...stage }, fire: null, seconds, tilt: null, solid: null, cut: null }
   const moments = source.motionBlur ? momentsAt(source, frame, durationFrames, source.motionBlur / OPEN_AT, most) : []
-  const tilt = resolved.tiltX || resolved.tiltY ? { x: resolved.tiltX ?? 0, y: resolved.tiltY ?? 0, around: resolved.tiltAround ?? { x: 0, y: 0 } } : null
+  const body = resolved.type === 'image' && !resolved.crop && !resolved.mask && !resolved.key && !resolved.blend && !resolved.enter && !resolved.exit
+    ? bodyOf(resolved.assetId) : undefined
+  const solid = resolved.solid ?? null
+  const tilt = solid || resolved.tiltX || resolved.tiltY ? { body, x: resolved.tiltX ?? 0, y: resolved.tiltY ?? 0, around: resolved.tiltAround ?? { x: 0, y: 0 } } : null
   const fire = resolved.fire ?? null
   const pro = proCutAt(source, frame, durationFrames)
   const cut = pro && !(pro.transition.under && changesNothingBelow(pro.kind)) ? { ...cutOf(pro.transition, pro.kind, pro.now, pro.arriving, coversCanvas(resolved, stage, frame)), ...stage } : null
   const styles = list && { list, whole: coversCanvas(resolved, stage, frame), ...stage }
-  return resolved.mask || moments.length > 0 || styles || fire || tilt || cut ? { adjustment: false, mask: resolved.mask ?? null, adjust: null, moments, styles, fire, seconds, tilt, cut } : null
+  return resolved.mask || moments.length > 0 || styles || fire || tilt || cut ? { adjustment: false, mask: resolved.mask ?? null, adjust: null, moments, styles, fire, seconds, tilt, solid, cut } : null
 }
 
 /** Places of the corners of a layer's box, enough to see how far anything in it moves. */
@@ -154,7 +161,7 @@ function drawWith(node: Konva.Shape, effects: LayerEffects, target: SceneCanvas)
   Konva.autoDrawEnabled = false
   // The same picture, but drawn at full strength and on its own; how it blends comes at the end.
   const { image, ...attrs } = node.attrs as Konva.ShapeConfig & { image?: CanvasImageSource }
-  const ghost = new (node.constructor as new (config: object) => Konva.Shape)({ ...attrs, ...(image ? { image } : {}), id: undefined, draggable: false, opacity: 1, globalCompositeOperation: 'source-over' })
+  const ghost = new (node.constructor as new (config: object) => Konva.Shape)({ ...attrs, ...(image ? { image } : {}), id: undefined, draggable: false, opacity: 1, globalCompositeOperation: 'source-over', ...(effects.solid ? { shadowEnabled: false } : {}) })
   ghost.parent = node.parent
   try {
     const paint = paintOf(target)
@@ -175,7 +182,7 @@ function drawWith(node: Konva.Shape, effects: LayerEffects, target: SceneCanvas)
       // While it is dragged or resized its real place is not in the project yet, so it is shown sharp.
       const moments = effects.moments.length > 0 && !node.isDragging() && settled(node, effects) ? effects.moments : []
       const poses = moments.map((moment) => {
-        return { ...baseAttrs(moment), ...geometryAttrs(moment, node.getClassName() === 'Image'), visible: true, opacity: 1, globalCompositeOperation: 'source-over' as const }
+        return { ...baseAttrs(moment), ...geometryAttrs(moment, node.getClassName() === 'Image'), visible: true, opacity: 1, globalCompositeOperation: 'source-over' as const, ...(effects.solid ? { shadowEnabled: false } : {}) }
       })
       const pose = (index: number) => {
         if (poses[index]) ghost.setAttrs(poses[index])
@@ -203,6 +210,7 @@ function drawWith(node: Konva.Shape, effects: LayerEffects, target: SceneCanvas)
     if (effects.fire) area = burn(picture, area, effects.fire, effects.seconds, Math.hypot(base.a, base.b) * ghost.getAbsoluteScale().y / (ghost.scaleY() || 1))
     if (effects.cut) area = passed(ghost, effects.cut, picture, area, base)
     if (!area) return
+    if (effects.solid && effects.tilt && drawSolid(node, effects.tilt, effects.solid, picture, area, paint, base, mode)) return
     if (!effects.tilt || !drawTilted(node, effects.tilt, picture, area, paint, base, mode)) copy(paint, bitmapOf(picture), area, node.getAbsoluteOpacity(), mode)
   } finally {
     ghost.parent = null
@@ -325,15 +333,86 @@ function burn(picture: SceneCanvas, area: Area, fire: LayerFire, seconds: number
   return seen
 }
 
-/** Draws the flat picture turned in depth. */
-function drawTilted(node: Konva.Shape, tilt: NonNullable<LayerEffects['tilt']>, picture: SceneCanvas, area: Area, paint: Paint, base: DOMMatrix, mode: GlobalCompositeOperation): boolean {
+/** Where the layer lies on the canvas, and how it is turned there. */
+function turnOf(node: Konva.Shape, tilt: NonNullable<LayerEffects['tilt']>, base: DOMMatrix): { place: DOMMatrix; turn: Turn } {
   const place = localToCanvas(node, base)
   // Ellipses are drawn from their middle, everything else from the corner.
   const middle = node.getClassName() === 'Ellipse' ? { x: 0, y: 0 } : { x: node.width() / 2, y: node.height() / 2 }
   const zoom = Math.hypot(place.a, place.b) / (Math.abs(node.scaleX()) || 1)
   const around = { x: middle.x + tilt.around.x, y: middle.y + tilt.around.y }
   const at = { x: place.a * around.x + place.c * around.y + place.e, y: place.b * around.x + place.d * around.y + place.f }
-  const turn: Turn = { x: tilt.x, y: tilt.y, at, zoom }
+  return { place, turn: { x: tilt.x, y: tilt.y, at, zoom } }
+}
+
+const boxAround = (points: readonly { x: number; y: number }[]): Area => {
+  const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)]
+  const [x, y] = [Math.min(...xs), Math.min(...ys)]
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
+}
+
+/** Draws the layer as a solid object, with its shadow and its mirror image on the floor. */
+function drawSolid(node: Konva.Shape, tilt: NonNullable<LayerEffects['tilt']>, solid: LayerSolid, picture: SceneCanvas, area: Area, paint: Paint, base: DOMMatrix, mode: GlobalCompositeOperation): boolean {
+  const { place, turn } = turnOf(node, tilt, base)
+  const thick = solid.depth * turn.zoom
+  const corners = [area.x, area.x + area.width].flatMap((x) => [area.y, area.y + area.height].flatMap((y) => [turned(x, y, turn), turned(x, y, turn, thick)]))
+  const seen = areaOf([boxAround(corners)], picture)
+  if (!seen) return true
+  const result = solidified(cutFrom(picture, area), area, seen, turn, solid)
+  if (!result) return false
+  paint.save()
+  paint.setTransform(1, 0, 0, 1, 0, 0)
+  paint.globalAlpha = node.getAbsoluteOpacity()
+  paint.globalCompositeOperation = mode
+  paint.imageSmoothingQuality = 'high'
+  if (solid.floor > 0) mirrorOnFloor(node, place, turn, thick, result, seen, solid.floor / 100, paint)
+  if (node.hasShadow() && node.shadowEnabled()) {
+    Object.assign(paint, { shadowColor: node.getShadowRGBA(), shadowBlur: node.shadowBlur() * turn.zoom, shadowOffsetX: node.shadowOffsetX() * turn.zoom, shadowOffsetY: node.shadowOffsetY() * turn.zoom })
+  }
+  paint.drawImage(result, seen.x, seen.y, seen.width, seen.height)
+  paint.restore()
+  return true
+}
+
+/** How much of a line of text is empty below its letters. */
+const BELOW_LETTERS = 0.2
+
+function mirrorOnFloor(node: Konva.Shape, place: DOMMatrix, turn: Turn, thick: number, result: HTMLCanvasElement, seen: Area, strength: number, paint: Paint): void {
+  const round = node.getClassName() === 'Ellipse'
+  const [width, height] = [node.width(), node.height()]
+  const low = round ? height / 2 : height - (node instanceof Konva.Text ? node.fontSize() * BELOW_LETTERS : 0)
+  const feet = (round ? [0] : [0, width]).flatMap((x) => {
+    const at = { x: place.a * x + place.c * low + place.e, y: place.b * x + place.d * low + place.f }
+    return [turned(at.x, at.y, turn).y, turned(at.x, at.y, turn, thick).y]
+  })
+  const floor = Math.max(...feet)
+  const reach = Math.hypot(place.c, place.d) * height * 0.62
+  if (floor <= seen.y || reach < 2) return
+  const part = document.createElement('canvas')
+  part.width = seen.width
+  part.height = Math.ceil(reach)
+  const mirror = part.getContext('2d')
+  if (!mirror) return
+  mirror.setTransform(1, 0, 0, -1, 0, floor - seen.y)
+  // A little blurred, as in a polished floor and not in a mirror: copies side by side.
+  for (const [index, x] of [0, -1.5, 1.5].entries()) {
+    mirror.globalAlpha = 1 / (index + 1)
+    mirror.drawImage(result, x * turn.zoom, 0, seen.width, seen.height)
+  }
+  mirror.setTransform(1, 0, 0, 1, 0, 0)
+  mirror.globalAlpha = 1
+  mirror.globalCompositeOperation = 'destination-in'
+  const fade = mirror.createLinearGradient(0, 0, 0, reach)
+  fade.addColorStop(0, `rgba(0,0,0,${0.55 * strength})`)
+  fade.addColorStop(0.4, `rgba(0,0,0,${0.16 * strength})`)
+  fade.addColorStop(1, 'rgba(0,0,0,0)')
+  mirror.fillStyle = fade
+  mirror.fillRect(0, 0, part.width, part.height)
+  paint.drawImage(part, seen.x, floor)
+}
+
+/** Draws the flat picture turned in depth. */
+function drawTilted(node: Konva.Shape, tilt: NonNullable<LayerEffects['tilt']>, picture: SceneCanvas, area: Area, paint: Paint, base: DOMMatrix, mode: GlobalCompositeOperation): boolean {
+  const { place, turn } = turnOf(node, tilt, base)
   const corners = [[area.x, area.y], [area.x + area.width, area.y], [area.x, area.y + area.height], [area.x + area.width, area.y + area.height]].map(([x, y]) => turned(x, y, turn))
   const box = { x: Math.min(...corners.map(({ x }) => x)), y: Math.min(...corners.map(({ y }) => y)) }
   const seen = areaOf([{ ...box, width: Math.max(...corners.map(({ x }) => x)) - box.x, height: Math.max(...corners.map(({ y }) => y)) - box.y }], picture)
@@ -344,7 +423,10 @@ function drawTilted(node: Konva.Shape, tilt: NonNullable<LayerEffects['tilt']>, 
   paint.setTransform(1, 0, 0, 1, 0, 0)
   paint.globalAlpha = node.getAbsoluteOpacity()
   paint.globalCompositeOperation = mode
+  const shell = tilt.body && projectBody(tilt.body, place, turn, node.width(), node.height())
+  shell?.sides(paint)
   paint.drawImage(result, seen.x, seen.y)
+  shell?.glass(paint)
   paint.restore()
   return true
 }

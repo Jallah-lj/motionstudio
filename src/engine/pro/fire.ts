@@ -3,7 +3,7 @@ import { REEL } from '../event-templates'
 import { assemble } from '../template-parts'
 import type { Layer } from '../types'
 import type { ProTemplate } from './types'
-import { appear, body, circle, CLEAN, DIDONE, during, fade, flames, glow, ground, grow, HEAVY, letters, lift, material, NEUTRAL, prop, rect, shade, slide, slot, SQUARE, TALL, times, WIDE, words } from './parts'
+import { appear, body, circle, CLEAN, DIDONE, during, fade, flames, glow, ground, grow, HEAVY, letters, lift, material, NEUTRAL, prop, rect, SCRIPTED, shade, slide, slot, SQUARE, TALL, times, WIDE, words } from './parts'
 
 /** Real flames, neon tubes, lightning, gold and candle light. */
 
@@ -47,7 +47,7 @@ const hotSale = () => {
     words('Hot', 40, 170, 1000, 330, 'HOT', { align: 'center', fontFamily: TALL, letterSpacing: 10, fill: '#fff2c4', ...flames(280, 66, '#ff9a14'), animate: { scale: [[0, 0.4, GLIDE], [18, 1]] } }),
     words('Sale', 40, 520, 1000, 330, 'SALE', { align: 'center', fontFamily: TALL, letterSpacing: 10, fill: '#ffffff', ...lift(30, 14), animate: { scale: [[8, 0.4, GLIDE], [26, 1]] } }),
     ...body([rect('Card', 170, 900, 740, 640, '#ffffff', { cornerRadius: 36, ...lift(50, 26, '#4a0502') }), slot('Product', 190, 920, 700, 600, { radius: 0.05 })], [[24, { y: 900, rotation: 10 }], [46, { y: 0, rotation: -3 }]]),
-    ...body([circle('Badge', 880, 940, 290, '#ffd21f', lift(26, 10, '#4a0502')), words('Percent', 735, 858, 290, 110, '-50%', { align: 'center', fontFamily: TALL, fill: '#8c0905' }), words('Off', 735, 974, 290, 34, 'today only', { align: 'center', fontFamily: CLEAN, fontStyle: 'bold', fill: '#8c0905' })], [[44, { scale: 0, rotation: -120 }], [62, { scale: 1, rotation: 10 }], [100, { scale: 1.08 }, 'easeInOut'], [length - 1, { scale: 1 }, 'easeInOut']]),
+    ...body([circle('Badge', 890, 1010, 290, '#ffd21f', lift(26, 10, '#4a0502')), words('Percent', 745, 928, 290, 110, '-50%', { align: 'center', fontFamily: TALL, fill: '#8c0905' }), words('Off', 745, 1044, 290, 34, 'today only', { align: 'center', fontFamily: CLEAN, fontStyle: 'bold', fill: '#8c0905' })], [[44, { scale: 0, rotation: -120 }], [62, { scale: 1, rotation: 10 }], [100, { scale: 1.08 }, 'easeInOut'], [length - 1, { scale: 1 }, 'easeInOut']]),
     ground(REEL, 260, 62, '#ff8a14'), rect('Button', 220, 1610, 640, 130, '#fff2c4', { cornerRadius: 65, ...lift(24, 10, '#4a0502'), animate: slide('y', 1610, 160, 56) }), words('Button text', 220, 1643, 640, 56, 'Shop before midnight', { align: 'center', fontFamily: CLEAN, fontStyle: 'bold', fill: '#8c0905', animate: slide('y', 1643, 160, 56) }),
   ], REEL)
 }
@@ -65,10 +65,10 @@ const emberLogo = () => {
 
 const neon = () => {
   const length = 180
-  const tube = (name: string, y: number, size: number, content: string, color: string, frame: number) => words(name, 40, y, 1000, size, content, { align: 'center', fontFamily: 'Segoe Script, Brush Script MT, Snell Roundhand, cursive', fontStyle: 'bold', fill: '#ffffff', strokeColor: color, strokeWidth: 4, ...glow(color, 60), animate: { opacity: [[frame, 0, 'hold'], [frame + 3, 1, 'hold'], [frame + 6, 0.15, 'hold'], [frame + 10, 1, 'hold'], [frame + 13, 0.3, 'hold'], [frame + 17, 1]] } })
+  const tube = (name: string, y: number, size: number, content: string, color: string, frame: number) => words(name, 40, y, 1000, size, content, { align: 'center', fontFamily: SCRIPTED, fontStyle: 'bold', fill: '#ffffff', strokeColor: color, strokeWidth: 4, ...glow(color, 60), animate: { opacity: [[frame, 0, 'hold'], [frame + 3, 1, 'hold'], [frame + 6, 0.15, 'hold'], [frame + 10, 1, 'hold'], [frame + 13, 0.3, 'hold'], [frame + 17, 1]] } })
   return assemble('Neon sign', length, '#0d0711', [
     material('brick', 0, 0, 1080, 1920, { adjust: { ...NEUTRAL, brightness: -34, warmth: -20, tint: 20 } }), glowing(540, 560, 1300, '#ff2f9a', 0.42, { animate: appear(20) }), glowing(540, 1340, 1300, '#22c8ff', 0.36, { animate: appear(44) }),
-    tube('Open', 360, 230, 'Open', '#ff2f9a', 8), tube('Late', 640, 170, 'till late', '#ff2f9a', 24),
+    tube('Open', 320, 340, 'Open', '#ff2f9a', 8), tube('Late', 650, 210, 'till late', '#ff2f9a', 24),
     ...body([rect('Tube', 190, 960, 700, 620, '#ffffff00', { cornerRadius: 40, strokeColor: '#c9f6ff', strokeWidth: 10, ...glow('#22c8ff', 60) }), slot('Photo', 214, 984, 652, 572, { radius: 0.08 })], [[36, { opacity: 0 }, 'hold'], [39, { opacity: 1 }, 'hold'], [42, { opacity: 0.2 }, 'hold'], [47, { opacity: 1 }, 'hold']]),
     words('Address', 60, 1660, 960, 52, '24 Palm Avenue, every night', { align: 'center', fontFamily: CLEAN, fill: '#ffe4f4', ...lift(12, 2), animate: appear(60) }),
   ], REEL)
@@ -148,15 +148,15 @@ const burningPhoto = () => {
 const template = (id: string, name: string, description: string, posterFrame: number, photos: true | undefined, create: ProTemplate['create'], samples?: ProTemplate['samples']): ProTemplate => ({ id, name, description, category: 'fire', posterFrame, photos, samples, create })
 
 export const FIRE: ProTemplate[] = [
-  template('fire-portrait', 'Fire portrait', 'Real flames around your picture', 100, true, fighter, ['perfume']),
+  template('fire-portrait', 'Fire portrait', 'Real flames around your picture', 100, true, fighter, ['model']),
   template('burning-title', 'Burning title', 'Words that are on fire', 90, undefined, burningTitle),
   template('hot-sale', 'Hot sale', 'A burning offer', 84, true, hotSale, ['collection']),
   template('neon-sign', 'Neon sign', 'Tubes that flicker on', 90, true, neon, ['city']),
   template('rocket-launch', 'Rocket launch', 'Lift-off for something new', 110, undefined, rocket),
   template('burning-photo', 'Burning photo', 'Your picture goes up in flames', 80, true, burningPhoto, ['desert']),
-  template('gold-award', 'Gold award', 'A trophy under spotlights', 130, true, award, ['serum']),
-  template('birthday-candles', 'Birthday candles', 'A cake with living flames', 110, true, cake, ['collection']),
-  template('in-loving-memory', 'In loving memory', 'Quiet candles and a portrait', 140, true, memorial, ['ocean']),
-  template('ember-logo', 'Ember logo', 'Your logo in a ring of fire', 100, true, emberLogo, ['perfume']),
-  template('storm-title', 'Storm title', 'Rain, thunder and a title', 100, true, storm, ['ocean']),
+  template('gold-award', 'Gold award', 'A trophy under spotlights', 130, true, award, ['watch']),
+  template('birthday-candles', 'Birthday candles', 'A cake with living flames', 110, true, cake, ['cake']),
+  template('in-loving-memory', 'In loving memory', 'Quiet candles and a portrait', 140, true, memorial, ['hair']),
+  template('ember-logo', 'Ember logo', 'Your logo in a ring of fire', 100, true, emberLogo, ['watch']),
+  template('storm-title', 'Storm title', 'Rain, thunder and a title', 100, true, storm, ['surf']),
 ]

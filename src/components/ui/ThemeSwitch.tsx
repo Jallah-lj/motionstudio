@@ -1,8 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import { THEME_CHOICES, useThemeStore } from '../../stores/theme-store'
+import { systemTheme, THEME_CHOICES, useThemeStore } from '../../stores/theme-store'
 import type { ThemeChoice } from '../../stores/theme-store'
 import { Icons } from '../icons'
-import { IconButton } from './IconButton'
 import styles from './ThemeSwitch.module.css'
 
 const OPTIONS: Record<ThemeChoice, { label: string; icon: typeof Icons.Sun }> = {
@@ -30,42 +28,21 @@ export function ThemeSwitch() {
   )
 }
 
-/** Icon button that opens the switch. */
-export function ThemeMenu({ className }: { className?: string }) {
+/**
+ * One press always switches away from the current appearance, even in System mode. Whoever returns to what
+ * the device uses is following the device again, so nobody has to set that by hand.
+ */
+export function ThemeToggle() {
   const theme = useThemeStore((state) => state.theme)
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    window.addEventListener('pointerdown', handlePointerDown)
-    window.addEventListener('keydown', handleKey)
-    return () => {
-      window.removeEventListener('pointerdown', handlePointerDown)
-      window.removeEventListener('keydown', handleKey)
-    }
-  }, [open])
-
+  const setChoice = useThemeStore((state) => state.setChoice)
+  const next = theme === 'light' ? 'dark' : 'light'
+  const { label, icon: Glyph } = OPTIONS[next]
+  const action = 'Switch to ' + next + ' mode'
   return (
-    <div className={`${styles.root} ${className ?? ''}`} ref={rootRef}>
-      <IconButton
-        label="Appearance"
-        icon={theme === 'light' ? <Icons.Sun /> : <Icons.Moon />}
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        data-testid="theme-menu"
-      />
-      {open && (
-        <div className={styles.popover}>
-          <ThemeSwitch />
-        </div>
-      )}
-    </div>
+    <button type="button" className={styles.toggle} aria-label={action} title={action}
+      onClick={() => setChoice(next === systemTheme() ? 'system' : next)} data-testid="theme-toggle">
+      <Glyph key={next} aria-hidden="true" />
+      <span>{label}</span>
+    </button>
   )
 }

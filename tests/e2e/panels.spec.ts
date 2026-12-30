@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { createObject, showPart, unfoldLayers } from './helpers'
 
 test.beforeEach(({ page }) => unfoldLayers(page))
@@ -125,4 +125,23 @@ test('the layers fold away to a slim bar, and the choice is remembered', async (
   await expect(page.getByTestId('layer-count')).toHaveText('1')
   await toggle.click()
   await expect(page.getByTestId('layer-item')).toHaveCount(1)
+})
+
+test('while a layer is dragged, the line shows the side it lands on', async ({ page }) => {
+  await createObject(page, 'rectangle', 300, 200)
+  await createObject(page, 'circle', 640, 360)
+  const rows = page.getByTestId('layer-item')
+  const line = (row: Locator) => row.evaluate((element) => ({ top: getComputedStyle(element, '::after').top, bottom: getComputedStyle(element, '::after').bottom }))
+  for (const [from, to, side] of [[0, 1, 'bottom'], [1, 0, 'top']] as const) {
+    const moved = await rows.nth(from).getByTestId('layer-name').textContent()
+    await rows.nth(from).hover()
+    await page.mouse.down()
+    await rows.nth(to).hover()
+    await rows.nth(to).hover()
+    await expect(rows.nth(to)).toHaveAttribute('data-drag-over', 'true')
+    expect((await line(rows.nth(to)))[side]).toBe('-2px')
+    await page.mouse.up()
+    await expect(rows.nth(to).getByTestId('layer-name')).toHaveText(moved!)
+    await expect(page.locator('[data-dragging], [data-drag-over]')).toHaveCount(0)
+  }
 })

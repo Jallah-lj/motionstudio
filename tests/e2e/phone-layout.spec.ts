@@ -111,12 +111,16 @@ test('keyframes under one fingertip are offered by their time', async ({ page })
   await expect(page.locator('[data-testid=keyframe][data-selected]')).toHaveCount(1)
 })
 
-test('the account is in the Projects menu, and the project name is readable', async ({ page }) => {
+test('the account has a dedicated control and the project name remains readable', async ({ page }) => {
   await start(page)
   const name = page.getByTestId('project-name')
   expect(await name.evaluate((field: HTMLInputElement) => field.scrollWidth - field.clientWidth)).toBeLessThanOrEqual(0)
   await page.getByTestId('project-menu').tap()
-  await page.getByTestId('menu-sign-in').tap()
+  // The account comes last in the menu, under its own heading.
+  await expect(page.getByRole('menu', { name: 'Projects' }).getByRole('group').last()).toHaveAccessibleName('Your account')
+  await expect(page.getByRole('menu', { name: 'Projects' }).getByRole('group', { name: 'Recent projects' })).not.toContainText(/Sign in|Delete account|Report a problem/)
+  await page.getByTestId('project-menu').tap()
+  await page.getByTestId('sign-in').tap()
   await expect(page.getByTestId('auth-submit')).toBeVisible()
 })
 

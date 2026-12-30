@@ -79,7 +79,14 @@ void main() {
 
 /** Corners come with their distance, so the card itself keeps the perspective of what lies between them. */
 const TILT_VERTEX = 'attribute vec4 corner; attribute vec2 place; varying vec2 at; void main() { at = place; gl_Position = corner; }'
-const TILT = 'precision highp float; varying vec2 at; uniform sampler2D picture; void main() { gl_FragColor = texture2D(picture, at); }'
+/** A turned card catches the light differently from one that faces the viewer, and a faint sheen passes over it. */
+const TILT = `precision highp float; varying vec2 at; uniform sampler2D picture; uniform float shade; uniform vec2 sheen;
+void main() {
+  vec4 c = texture2D(picture, at);
+  float away = (at.x + at.y * 0.35 - sheen.x) * 4.0;
+  c.rgb = min(c.rgb * shade + c.a * sheen.y * exp(-away * away), vec3(c.a));
+  gl_FragColor = c;
+}`
 
 interface Card {
   canvas: HTMLCanvasElement
@@ -166,7 +173,7 @@ export function flames(picture: HTMLCanvasElement, fire: LayerFire, reach: numbe
 }
 
 /** How far away the eye is, in canvas pixels. */
-const EYE = 2200
+export const EYE = 2200
 const NEAR = 0.12
 
 export interface Turn {
@@ -178,11 +185,11 @@ export interface Turn {
   zoom: number
 }
 
-/** Where a point of a flat picture is seen after the turn; `far` is its distance, with 1 for where it was. */
-export function turned(x: number, y: number, { x: over, y: around, at, zoom }: Turn): { x: number; y: number; far: number } {
+/** Where a point (z pixels behind the front face) is seen after the turn; `far` is its distance, with 1 for where it was. */
+export function turned(x: number, y: number, { x: over, y: around, at, zoom }: Turn, z = 0): { x: number; y: number; far: number } {
   const [a, b] = [(over * Math.PI) / 180, (around * Math.PI) / 180]
   const [dx, dy] = [x - at.x, y - at.y]
-  const [tx, depth] = [dx * Math.cos(b), dx * Math.sin(b)]
+  const [tx, depth] = [dx * Math.cos(b) - z * Math.sin(b), dx * Math.sin(b) + z * Math.cos(b)]
   const [ty, tz] = [dy * Math.cos(a) - depth * Math.sin(a), dy * Math.sin(a) + depth * Math.cos(a)]
   const far = Math.max(NEAR, 1 + tz / (EYE * zoom))
   return { x: at.x + tx / far, y: at.y + ty / far, far }
@@ -197,6 +204,10 @@ export function tilted(picture: HTMLCanvasElement, from: { x: number; y: number 
     gl.generateMipmap(gl.TEXTURE_2D)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
   }
+  const [over, around] = [Math.sin((turn.x * Math.PI) / 180), Math.sin((turn.y * Math.PI) / 180)]
+  // Nothing changes for a card that faces the viewer. The light is above and to the left.
+  gl.uniform1f(gl.getUniformLocation(open.tilt, 'shade'), 1 - 0.34 * Math.abs(around) ** 1.5 * (around > 0 ? 0.55 : 1) - 0.3 * Math.abs(over) ** 1.5 * (over > 0 ? 1 : 0.4))
+  gl.uniform2f(gl.getUniformLocation(open.tilt, 'sheen'), 0.68 - around * 1.7 - over * 0.8, 0.13 * Math.min(1, Math.hypot(over, around) * 3))
   const values = [[0, 0], [1, 0], [0, 1], [1, 1]].flatMap(([u, v]) => {
     const seen = turned(from.x + u * picture.width, from.y + v * picture.height, turn)
     const [x, y] = [((seen.x - to.x) / to.width) * 2 - 1, 1 - ((seen.y - to.y) / to.height) * 2]

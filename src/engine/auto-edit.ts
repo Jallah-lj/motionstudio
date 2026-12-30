@@ -3,12 +3,13 @@ import { upsertKeyframe } from './animation'
 import { createAudioClip } from './audio-operations'
 import { withoutFocus } from './edit-parts'
 import type { Picture, Shot } from './edit-parts'
-import { layOutExtras, layOutShots, layOutWords } from './edit-scenes'
+import { sanitizeRampPoints, rampProgress } from './clip-timing'
+import { layOutExtras, layOutFades, layOutFinish, layOutShots, layOutWords } from './edit-scenes'
 import { bestParts } from './picture-insight'
 import type { Moment } from './picture-insight'
 import { editStyle } from './edit-styles'
-import type { EditStyleId } from './edit-styles'
-import { LOOKS, sanitizeSpeed } from './layer-looks'
+import type { EditStyle, EditStyleId } from './edit-styles'
+import { LOOKS, NEUTRAL_ADJUST, sanitizeAdjust, sanitizeSpeed } from './layer-looks'
 import { propAssetsOf } from './props'
 import { createImageLayer, createLayer, createProject, createVideoLayer } from './project-factory'
 import type { AudioAsset, AudioClip, ImageAsset, Layer, PictureAdjust, Project, VideoAsset } from './types'
@@ -18,8 +19,8 @@ import type { AudioAsset, AudioClip, ImageAsset, Layer, PictureAdjust, Project, 
  * beat, and the result is made of ordinary layers, so all of it can be changed.
  */
 
-/** `focus` and `moments` are known once the pictures were looked at (see picture-insight.ts). */
-export type EditItem = ({ kind: 'photo'; asset: ImageAsset } | { kind: 'video'; asset: VideoAsset; moments?: readonly Moment[] }) & { focus?: { x: number; y: number } }
+/** `focus`, `light` and `moments` are known once the pictures were looked at (see picture-insight.ts). */
+export type EditItem = ({ kind: 'photo'; asset: ImageAsset } | { kind: 'video'; asset: VideoAsset; moments?: readonly Moment[] }) & { focus?: { x: number; y: number }; /** What would balance its light, see auto-light.ts. */ light?: PictureAdjust }
 
 export interface EditMusic {
   asset: AudioAsset
@@ -65,20 +66,46 @@ function beatGrid(music: EditMusic | null, seconds: number): number[] {
 }
 
 /** The moments between pictures, first 0 and last the end of the video, all on a beat. */
-export function planCuts(items: number, pace: number, seconds: number, beats: readonly number[]): number[] {
+export function planCuts(items: number, pace: number, seconds: number, beats: readonly number[], weigh: (index: number, count: number) => number = () => 1): number[] {
   // Everything is shown at least once and, in a long video, at most three times.
   const shots = clamp(Math.round(seconds / pace), items, Math.max(items, items * 3))
   const shot = clamp(seconds / shots, SHORTEST_SHOT, LONGEST_SHOT)
+  const weights = Array.from({ length: shots }, (_, index) => weigh(index, shots))
+  const unit = (shot * shots) / weights.reduce((sum, weight) => sum + weight, 0)
   const cuts = [0]
+  let wanted = 0
   for (let index = 1; index <= shots; index += 1) {
     const last = cuts[cuts.length - 1]
-    const wanted = index * shot
+    const own = weights[index - 1] * unit
+    wanted += own
     const near = beats.filter((beat) => beat >= last + SHORTEST_SHOT)
     const beat = near.reduce((best, candidate) => (Math.abs(candidate - wanted) < Math.abs(best - wanted) ? candidate : best), near[0] ?? wanted)
     // Slow music has fewer beats than quick styles need, so some cuts fall in between.
-    cuts.push(Math.abs(beat - wanted) <= shot * 0.75 ? beat : Math.max(last + SHORTEST_SHOT, wanted))
+    cuts.push(Math.abs(beat - wanted) <= own * 0.75 ? beat : Math.max(last + SHORTEST_SHOT, wanted))
   }
   return cuts
+}
+
+/**
+ * How long a shot is held, against the others. Films open on a long look, breathe in and out, and stay
+ * with the last picture; quick edits gather speed instead and stop on one.
+ */
+export function rhythmOf({ group, pace }: Pick<EditStyle, 'group' | 'pace'>): (index: number, count: number) => number {
+  if (group === 'cinema' || group === 'elegant' || group === 'moments')
+    return (index, count) => (count < 3 ? 1 : index === 0 ? 1.35 : index === count - 1 ? 1.5 : index % 3 === 1 ? 0.84 : index % 3 === 2 ? 1.12 : 0.96)
+  if (group === 'action' || pace <= 1.3) return (index, count) => (count < 4 ? 1 : index === count - 1 ? 1.7 : 1.25 - (0.5 * index) / (count - 1))
+  return () => 1
+}
+
+/** Rushes to the moment, stays with it, and rushes on. */
+const RAMP = sanitizeRampPoints([{ at: 0, speed: 2.4 }, { at: 0.2, speed: 1.9 }, { at: 0.36, speed: 0.5 }, { at: 0.7, speed: 0.5 }, { at: 0.86, speed: 1.9 }, { at: 1, speed: 2.4 }])
+
+/** Brings a picture near the others before all get the same look. Never all the way: evening stays evening. */
+function balanced(look: PictureAdjust | null, light: PictureAdjust | undefined): PictureAdjust | null {
+  if (!light) return look
+  const sum = { ...(look ?? NEUTRAL_ADJUST) }
+  for (const [name, share] of [['brightness', 0.55], ['contrast', 0.35], ['highlights', 0.6], ['shadows', 0.6], ['warmth', 0.5]] as const) sum[name] += light[name] * share
+  return sanitizeAdjust(sum)
 }
 
 export function autoEdit(options: EditOptions): Project {
@@ -87,7 +114,7 @@ export function autoEdit(options: EditOptions): Project {
   const style = editStyle(options.style)
   const seconds = options.seconds ?? editSeconds(items, options.style)
   const beats = beatGrid(music, seconds)
-  const cuts = planCuts(items.length, style.pace, seconds, beats).map((cut) => Math.round(cut * FPS))
+  const cuts = planCuts(items.length, style.pace, seconds, beats, rhythmOf(style)).map((cut) => Math.round(cut * FPS))
   const durationFrames = cuts[cuts.length - 1]
   const title = options.title.trim()
   const ending = options.ending.trim()
@@ -99,15 +126,19 @@ export function autoEdit(options: EditOptions): Project {
   /** A layer of the picture at `position`, showing a later part of a clip each time it returns. */
   const pictureAt = (position: number) => (from: number, to: number): Picture => {
     const item = items[position % items.length]
-    if (item.kind === 'photo') return { ...createImageLayer(item.asset, { name: item.asset.name || 'Photo', x: 0, y: 0, width: item.asset.width, height: item.asset.height }), adjust, inFrame: from, outFrame: to, focus: item.focus }
+    if (item.kind === 'photo') return { ...createImageLayer(item.asset, { name: item.asset.name || 'Photo', x: 0, y: 0, width: item.asset.width, height: item.asset.height }), adjust: balanced(adjust, item.light), inFrame: from, outFrame: to, focus: item.focus }
     const length = (to - from) / FPS
     const total = item.asset.durationSeconds
-    const speed = sanitizeSpeed(clamp(total / length, 0.5, 1))
+    // Real footage can change its speed with the camera's. Its own sound would go up and down with it, so not when that is kept.
+    const ramped = style.stage === 'full' && style.moves[position % style.moves.length] === 'ramp' && !options.keepSound && length >= 0.8 && total >= length * rampProgress({ points: RAMP }, 1)
+    const speed = ramped ? rampProgress({ points: RAMP }, 1) : sanitizeSpeed(clamp(total / length, 0.5, 1))
     const uses = Math.ceil((count - (position % items.length)) / items.length)
     const use = Math.floor(position / items.length)
     const skipped = item.moments?.length ? bestParts(item.moments, total, length * speed, Math.max(1, uses))[Math.min(use, uses - 1)] : Math.max(0, total - length * speed) * Math.min(1, (use + 0.5) / uses)
     const layer = createVideoLayer(item.asset, item.asset.name || 'Clip', 0, canvas)
-    return { ...layer, width: item.asset.width, height: item.asset.height, adjust, inFrame: from, outFrame: to, speed, startFrame: from - (skipped * FPS) / speed, muted: !options.keepSound, focus: item.focus }
+    const look = balanced(adjust, item.light)
+    if (ramped) return { ...layer, width: item.asset.width, height: item.asset.height, adjust: look, inFrame: from, outFrame: to, speed: 1, startFrame: from, from: skipped, ramp: { frames: to - from, points: RAMP.map((point) => ({ ...point })) }, smooth: true, muted: true, focus: item.focus }
+    return { ...layer, width: item.asset.width, height: item.asset.height, adjust: look, inFrame: from, outFrame: to, speed, startFrame: from - (skipped * FPS) / speed, muted: !options.keepSound, focus: item.focus }
   }
   const shots: Shot[] = cuts.slice(1).map((end, index) => ({
     picture: pictureAt(index),
@@ -119,7 +150,7 @@ export function autoEdit(options: EditOptions): Project {
     start: cuts[index],
     end,
   }))
-  const layers: Layer[] = [...layOutShots(shots, style, canvas), ...layOutExtras(shots, style, canvas, ending !== '', title || ending)]
+  const layers: Layer[] = [...layOutShots(shots, style, canvas), ...layOutFinish(style, canvas, durationFrames), ...layOutExtras(shots, style, canvas, ending !== '', title || ending)]
 
   const lengthOf = (count: number) => Math.min(durationFrames, Math.round(count * FPS))
   const together = title !== '' && ending !== '' && durationFrames < lengthOf(TITLE_SECONDS * 2)
@@ -145,6 +176,9 @@ export function autoEdit(options: EditOptions): Project {
     layers.push(...layOutWords(ending, 'Ending', style, canvas, from, durationFrames, height * 0.5))
   }
 
+  const fades = layOutFades(style, canvas, durationFrames)
+  layers.push(...fades)
+
   const audio: AudioClip[] = []
   if (music) {
     const { asset, offset } = music
@@ -153,7 +187,7 @@ export function autoEdit(options: EditOptions): Project {
     for (let start = 0; start < total - 0.05; start += length) {
       const duration = Math.min(length, total - start)
       const last = start + duration >= total - 0.05
-      audio.push({ ...createAudioClip(asset, start * FPS), offset, duration, volume: options.keepSound ? 0.45 : 1, fadeOut: last ? Math.min(1.2, duration / 2) : 0 })
+      audio.push({ ...createAudioClip(asset, start * FPS), offset, duration, volume: options.keepSound ? 0.45 : 1, fadeOut: last ? Math.min(fades.length > 0 ? 2 : 1.2, duration / 2) : 0 })
     }
   }
 

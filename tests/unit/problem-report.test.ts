@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { createReport, describeDevice, latestError, rememberError, REPORT_LIMITS, reportId, withoutPrivateNames } from '../../src/services/problem-report'
+import { composeMessage, createReport, DETAIL_LIMITS, missingDetails, PROBLEM_CATEGORIES, describeDevice, latestError, rememberError, REPORT_LIMITS, reportId, withoutPrivateNames } from '../../src/services/problem-report'
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-A155F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'
@@ -28,6 +28,20 @@ describe('problem reports', () => {
     expect(createReport('Help', false).error).toBe('')
     rememberError(new Error('x'.repeat(2000)))
     expect(latestError()).toHaveLength(REPORT_LIMITS.error)
+  })
+
+  it('puts the parts into one message that always fits', () => {
+    expect(composeMessage({ category: 'Templates', what: ' It is empty ', steps: '', more: '' })).toBe('[Templates] It is empty')
+    const longest = [...PROBLEM_CATEGORIES].sort((a, b) => b.length - a.length)[0]
+    const full = composeMessage({ category: longest, what: 'a'.repeat(DETAIL_LIMITS.what), steps: 'b'.repeat(DETAIL_LIMITS.steps), more: 'c'.repeat(DETAIL_LIMITS.more) })
+    expect(full.length).toBeLessThanOrEqual(REPORT_LIMITS.message)
+  })
+
+  it('says what is missing', () => {
+    const empty = { category: '' as const, what: '', steps: '', more: '' }
+    expect(Object.keys(missingDetails(empty, false))).toEqual(['category', 'what'])
+    expect(missingDetails({ ...empty, category: 'Templates' }, true)).toEqual({})
+    expect(missingDetails({ ...empty, category: 'Templates', what: 'Broken' }, false)).toEqual({})
   })
 
   it('agrees with the database rules', () => {

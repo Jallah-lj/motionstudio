@@ -5,6 +5,8 @@ import type { EditStyleId, StyleGroup } from '../../engine/edit-styles'
 import type { PickedItem } from '../../stores/auto-edit-store'
 import styles from './AutoEditDialog.module.css'
 import { usePreviewPictures } from './preview-pictures'
+import { useGalleryPlayback } from './gallery-playback'
+import { GalleryPlayback } from './GalleryPlayback'
 import { StylePreview } from './StylePreview'
 
 interface StylePickerProps {
@@ -24,6 +26,7 @@ const STEPS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: 
 
 /** The styles, each played with the user's own pictures by the engine that makes the video. */
 export function StylePicker({ items, value, onChange, width, height, title, made, busy }: StylePickerProps) {
+  const autoplay = useGalleryPlayback()
   const pictures = usePreviewPictures(items)
   const [group, setGroup] = useState<StyleGroup | 'all'>('all')
   const [hovered, setHovered] = useState<EditStyleId | null>(null)
@@ -63,6 +66,7 @@ export function StylePicker({ items, value, onChange, width, height, title, made
     <>
       <div className={styles.styleHead}>
         <h3>Style</h3>
+          <GalleryPlayback />
         <p aria-live="polite">
           <b>{chosen.name}</b> {chosen.hint}
         </p>
@@ -90,7 +94,7 @@ export function StylePicker({ items, value, onChange, width, height, title, made
             data-testid={`auto-edit-style-${option.id}`}
           >
             <span className={styles.poster}>
-              <StylePreview style={option.id} pictures={pictures} width={width} height={height} title={words} playing={!busy && (hovered ?? value) === option.id} />
+              <StylePreview style={option.id} pictures={pictures} width={width} height={height} title={words} playing={busy || !autoplay ? 'paused' : (hovered ?? value) === option.id ? 'focused' : 'ambient'} />
               {made.includes(option.id) && <em>Made</em>}
             </span>
             <strong>{option.name}</strong>
