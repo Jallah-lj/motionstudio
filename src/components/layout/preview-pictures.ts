@@ -3,7 +3,6 @@ import type { EditItem } from '../../engine/auto-edit'
 import type { ImageAsset } from '../../engine/types'
 import { firstPicture } from '../../render/video-thumbnails'
 import { loadPicture } from '../../services/load-picture'
-import { SAMPLE_PICTURES } from './sample-pictures'
 
 /** Enough to see the changes of picture, and light on phones. */
 const SHOWN = 4
@@ -37,19 +36,18 @@ async function smallCopies(items: readonly EditItem[]): Promise<PreviewPictures>
   return shown
 }
 
-const samples = () => smallCopies(SAMPLE_PICTURES.map((asset) => ({ kind: 'photo', asset })))
+const samples: PreviewPictures = { assets: [], images: new Map() }
 const NOTHING: readonly { key: string; item: EditItem }[] = []
 
 /** The user's first pictures, or samples as long as there are none. */
 export function usePreviewPictures(items: readonly { key: string; item: EditItem }[] = NOTHING): PreviewPictures | null {
-  const [shown, setShown] = useState<PreviewPictures | null>(null)
+  const [shown, setShown] = useState<PreviewPictures | null>(items.length ? null : samples)
   const first = items.slice(0, SHOWN)
   const key = first.map((picked) => picked.key).join()
   useEffect(() => {
     let active = true
-    void (first.length > 0 ? smallCopies(first.map(({ item }) => item)) : samples())
-      .then((copies) => (copies.assets.length > 0 ? copies : samples()))
-      .then((copies) => active && setShown(copies))
+    void smallCopies(first.map(({ item }) => item))
+      .then((copies) => active && setShown(copies.assets.length ? copies : samples))
     return () => {
       active = false
     }

@@ -6,9 +6,11 @@ import type { OverlayId } from './edit-overlays'
 import { animate, contain, cover, GLIDE, inFrames, isWhip, plate, PUSH, scatter, WHIP } from './edit-parts'
 import type { Box, Canvas, Key, Picture, Shot, Times, Tracks } from './edit-parts'
 import { isStage, STAGES } from './edit-stages'
-import type { Cut, EditStyle, Move } from './edit-styles'
+import type { Cut, EditStyle, Move, StyleGroup } from './edit-styles'
 import { createEffect, GOLD } from './effects'
-import { createLayer } from './project-factory'
+import { NEUTRAL_ADJUST } from './layer-looks'
+import { createAdjustmentLayer, createLayer } from './project-factory'
+import type { LayerEffect } from './pro-effects'
 import { backdropOf } from './resize'
 import { build, OVERSHOOT } from './template-parts'
 import { createTransition } from './transitions'
@@ -21,14 +23,21 @@ function fullTracks(times: Times, cut: Cut, nextCut: Cut | null, move: Move, can
   const { from, land, leave, to } = times
   const pan = move === 'left' ? -1 : move === 'right' ? 1 : 0
   const warps = cut === 'warp' && from < land
-  const first = { in: 1, out: 1.13, left: 1.14, right: 1.14, punch: 1.2, shake: 1.22, ramp: 1.34, sway: 1.16 }[move] + (warps && move === 'in' ? 0.16 : 0)
-  const last = { in: 1.13, out: 1, left: 1.14, right: 1.14, punch: 1.07, shake: 1.08, ramp: 1.3, sway: 1.2 }[move] + (warps && move === 'in' ? 0.13 : 0)
+  const first = { in: 1.03, out: 1.15, left: 1.14, right: 1.14, punch: 1.2, shake: 1.22, ramp: 1.34, sway: 1.16 }[move] + (warps && move === 'in' ? 0.16 : 0)
+  const last = { in: 1.15, out: 1.03, left: 1.14, right: 1.14, punch: 1.07, shake: 1.08, ramp: 1.3, sway: 1.2 }[move] + (warps && move === 'in' ? 0.13 : 0)
   const drift = pan * canvas.width * 0.06
-  const x: Key[] = [[land, -drift], [leave, drift, 'easeIn']]
-  const y: Key[] = [[land, 0], [leave, 0, 'easeIn']]
-  const scale: Key[] = [[land, first, 'easeOut'], [leave, last, 'easeIn']]
+  // A camera on rails neither starts nor stops in view: it already moves as the picture appears, and still does as it goes.
+  const calm = !['punch', 'shake', 'ramp'].includes(move)
+  const pushed = nextCut !== null && (PUSH[nextCut] !== undefined || ['zoom', 'spin', 'warp'].includes(nextCut))
+  const begin = calm && (cut === 'fade' || staysPut(cut)) ? from : land
+  const stop = calm && !pushed ? to : leave
+  const glide = calm ? 'linear' : 'easeOut'
+  const rise = calm && !pan ? canvas.height * 0.008 * (index % 2 === 0 ? 1 : -1) : 0
+  const x: Key[] = [[begin, -drift], [stop, drift, 'easeIn']]
+  const y: Key[] = [[begin, rise], [stop, -rise, 'easeIn']]
+  const scale: Key[] = [[begin, first, glide], [stop, last, 'easeIn']]
   const lean = move === 'sway' ? (index % 2 === 0 ? 2.4 : -2.4) : 0
-  const rotation: Key[] = [[land, lean, 'easeInOut'], [leave, -lean, 'easeIn']]
+  const rotation: Key[] = [[begin, lean, 'easeInOut'], [stop, -lean, 'easeIn']]
   const opacity: Key[] = []
   const settle = land + 8
   if ((move === 'punch' || move === 'shake') && settle < leave) scale.push([settle, 1.03])
@@ -122,12 +131,18 @@ export function layOutShots(shots: readonly Shot[], style: EditStyle, canvas: Ca
 
     if (style.stage === 'full') {
       const inPieces = comesInPieces(cut)
+      // In a film the sides stay in the dark, so that nobody looks at them.
+      const quiet = (back: Picture): Picture => (style.group === 'cinema' || style.group === 'elegant' ? { ...back, adjust: { ...(back.adjust ?? NEUTRAL_ADJUST), brightness: Math.max(-100, (back.adjust?.brightness ?? 0) - 42) } } : back)
       const placed = (picture: Picture): Picture[] => {
         const shape = picture.width / picture.height / (width / height)
         // Filling the canvas would hide too much of it: show it whole, on a blurred copy.
-        const whole = shape > 1.6 || shape < 0.6
+        // A film reframes further, around what matters in it, because a picture between two empty sides is a slide show.
+        const film = style.group === 'cinema' || style.id === 'brand-film'
+        const whole = shape > (film ? 2.4 : 1.6) || shape < (film ? 0.4 : 0.6)
         // Faces are usually above the middle.
-        return whole ? [cover(backdropOf(picture), all), contain(picture, all)] : [cover(picture, all, 0.4)]
+        // Much of an upright picture goes then, and faces are above its middle.
+        const framed = shape < 0.6 ? { ...picture, focus: { x: picture.focus?.x ?? 0.5, y: Math.max(0, (picture.focus?.y ?? 0.5) - 0.15) } } : picture
+        return whole ? [cover(quiet(backdropOf(picture)), all), contain(picture, all)] : [cover(framed, all, 0.4)]
       }
       const moveOf = (at: number) => style.moves[at % style.moves.length]
       const tracks = fullTracks(times, cut, nextCut, moveOf(index), canvas, index)
@@ -290,10 +305,37 @@ export function layOutExtras(shots: readonly Shot[], style: EditStyle, canvas: C
   return layers
 }
 
+/** What a colourist would leave on the whole film. Quiet: it should be felt and not seen. */
+const FINISHES: Partial<Record<StyleGroup, readonly LayerEffect[]>> = {
+  cinema: [{ kind: 'halation', strength: 34, size: 45, color: '#ff4a1c' }, { kind: 'film16', strength: 16, size: 30 }],
+  elegant: [{ kind: 'dreamGlow', strength: 20, size: 55 }],
+  moments: [{ kind: 'dreamGlow', strength: 14, size: 50 }],
+}
+
+/** Lies over the pictures and under the words, on full pictures only: paper and rooms have a light of their own. */
+export function layOutFinish(style: EditStyle, canvas: Canvas, durationFrames: number): Layer[] {
+  const effects = style.finish ?? (style.stage === 'full' ? FINISHES[style.group] : undefined)
+  if (!effects?.length) return []
+  return [{ ...createAdjustmentLayer(canvas), name: 'Film finish', adjust: null, effects: effects.map((effect) => ({ ...effect })), inFrame: 0, outFrame: durationFrames }]
+}
+
+/** The film comes out of the dark, and goes back into it once the last words were read. */
+export function layOutFades(style: EditStyle, canvas: Canvas, durationFrames: number): Layer[] {
+  const { width, height, fps } = canvas
+  const dark = (name: string) => plate(name, { x: 0, y: 0, width, height }, { fill: '#000000' })
+  const opens = style.group === 'cinema' && durationFrames > fps * 4
+  const closes = (style.group === 'cinema' || style.group === 'elegant' || style.group === 'moments') && durationFrames > fps * 4
+  const [first, last] = [Math.round(fps * 0.5), Math.round(fps * 0.8)]
+  return [
+    ...(opens ? [inFrames(animate(dark('Fade in'), { opacity: [[0, 1, 'easeInOut'], [first, 0]] }), 0, first + 1)] : []),
+    ...(closes ? [inFrames(animate(dark('Fade out'), { opacity: [[durationFrames - last, 0, 'easeInOut'], [durationFrames - 1, 1]] }), durationFrames - last, durationFrames)] : []),
+  ]
+}
+
 /** Up to four lines of about the same length. Words are never broken. */
-export function splitLines(content: string): string[] {
+export function splitLines(content: string, room = 13): string[] {
   const words = content.split(/\s+/).filter(Boolean)
-  const count = clamp(Math.ceil(content.length / 13), 1, Math.min(4, words.length))
+  const count = clamp(Math.ceil(content.length / room), 1, Math.min(4, words.length))
   const lines: string[] = []
   let left = [...words]
   for (let line = count; line > 0; line -= 1) {
@@ -322,8 +364,8 @@ function stack(content: string): string[] {
 
 /** Room a line takes at size 1, on the safe side: the font may be another one on the next device. */
 function roomFor(line: string, { font, spacing = 0 }: EditStyle): number {
-  if (font.startsWith('Courier')) return line.length * (0.62 + spacing / 100)
-  const wide = font.startsWith('Arial Black') ? 1.2 : font.startsWith('Snell') ? 1.25 : 1.04
+  if (font.startsWith('Geist Mono')) return line.length * (0.62 + spacing / 100)
+  const wide = font.startsWith('Archivo Black') ? 1.2 : font.startsWith('Pinyon') ? 0.9 : 1.04
   const letters = [...line].reduce((sum, letter) => sum + (/[MW@%]/.test(letter) ? 0.93 : /[mw]/.test(letter) ? 0.86 : /[ .,:;!'’|Iijltf]/.test(letter) ? 0.34 : /[\p{Lu}\d&?]/u.test(letter) ? 0.72 : /[\p{Ll}]/u.test(letter) ? 0.58 : 0.95), 0)
   return letters * wide + (line.length * spacing) / 100
 }
@@ -344,20 +386,28 @@ const MOTIONS: Partial<Record<EditStyle['title'], Pick<TextMotion, 'kind' | 'by'
   marker: { kind: 'marker', by: 'line', frames: 14, stagger: 5 },
 }
 
+/** Smallest letters of a title, as a share of the canvas' shorter side. */
+const LEGIBLE = 0.068
+
 /** Large words, line after line, around the height `middle`. */
 export function layOutWords(content: string, name: string, style: EditStyle, canvas: Canvas, from: number, to: number, middle: number): Layer[] {
   const short = Math.min(canvas.width, canvas.height)
   const width = canvas.width * 0.86
   const written = style.capitals ? content.toUpperCase() : content
   const echoed = style.title === 'echo' && written.length <= ECHOED
-  const lines = echoed ? [written] : style.stacked && canvas.width <= canvas.height ? stack(written) : splitLines(written)
+  // Small letters have room for longer lines.
+  const room = style.size ? Math.max(9, Math.round((13 * 0.16) / (style.size * (1 + (style.spacing ?? 0) / 100)))) : 13
+  const lines = echoed ? [written] : style.stacked && canvas.width <= canvas.height ? stack(written) : splitLines(written, room)
   const align = style.align ?? 'center'
-  const spacing = style.spacing ?? 0
   const longest = Math.max(...lines.map((line) => line.length))
   // Wide letters take about 0.68 of their size, and a line must not be broken in two.
-  const fontSize = Math.round(Math.min(short * (style.stacked ? 0.25 : 0.16), width / (longest * (0.68 + spacing / 100)), width / Math.max(...lines.map((line) => roomFor(line, style))), (canvas.height * 0.4) / (lines.length * 1.15)))
+  const sizeWith = (spacing: number) => Math.round(Math.min(short * (style.size ?? (style.stacked ? 0.25 : 0.16)), width / (longest * (0.68 + Math.max(0, spacing) / 100)), width / Math.max(...lines.map((line) => roomFor(line, { ...style, spacing: Math.max(0, spacing) }))), (canvas.height * 0.4) / (lines.length * 1.15)))
+  // A long word stands closer together before it gets too small to read on a phone.
+  let spacing = style.spacing ?? 0
+  while (spacing > 0 && sizeWith(spacing) < short * LEGIBLE) spacing = Math.max(0, spacing - 3)
+  const fontSize = sizeWith(spacing)
   const lineHeight = Math.ceil(fontSize * 1.2)
-  const step = fontSize * 1.12
+  const step = fontSize * (style.size && style.size < 0.12 ? 1.42 : 1.12)
   const top = middle - (step * (lines.length - 1) + lineHeight) / 2
   const card = style.titleBack === 'card'
   const enter = Math.min(14, Math.floor((to - from) / 4))
@@ -390,6 +440,14 @@ export function layOutWords(content: string, name: string, style: EditStyle, can
     const wait = from + Math.min(index * 6, Math.floor((to - from) / 5)) + (card ? 5 : 0)
     const there = wait + enter
     const gone: Key[] = [[to - 1 - exit, 1, 'easeIn'], [to - 1, 0]]
+    if (style.title === 'solid') {
+      const depth = Math.max(8, Math.round(fontSize * 0.26))
+      const side = index % 2 === 0 ? -1 : 1
+      // Hairlines would break on a solid letter, so they get a little more body.
+      const body: TextLayer = { ...layer, gradient: null, fill: '#ffffff', strokeColor: '#ffffff', strokeWidth: Math.max(1, fontSize * 0.016), tiltX: -8, solid: { depth, edge: Math.max(2, Math.round(depth * 0.13)), material: style.solid ?? 'gold', light: 0, floor: 0 }, shadow: { color: '#000000', blur: fontSize * 0.4, offsetX: 0, offsetY: fontSize * 0.14 } }
+      layers.push(animate(body, { tiltY: [[wait, side * 78, GLIDE], [Math.min(to - 2, wait + 34), side * -14, 'linear'], [to - 1, side * 8]], scale: [[wait, 1.35, GLIDE], [Math.min(to - 2, wait + 34), 1, 'linear'], [to - 1, 1.05]], opacity: [[wait, 0], [wait + 6, 1], ...gone] }))
+      return
+    }
     const motion = MOTIONS[style.title]
     if (motion) {
       const marked = style.title === 'marker'

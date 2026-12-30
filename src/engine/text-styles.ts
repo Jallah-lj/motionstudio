@@ -45,8 +45,16 @@ export function createSticker(emoji: string, canvas: { width: number; height: nu
   return { ...layer, text: emoji, fontSize, align: 'center', fontFamily: 'Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, sans-serif' } as TextLayer
 }
 
-/** Fonts most computers have, each with a close relative to fall back on. */
+/** The first ones come with the app and look the same everywhere; most computers have the others, each with a close relative to fall back on. */
 export const FONTS = [
+  { label: 'Geist', family: 'Geist Variable, Segoe UI, sans-serif' },
+  { label: 'Bodoni', family: 'Bodoni Moda Variable, Didot, Georgia, serif' },
+  { label: 'Anton', family: 'Anton, Impact, sans-serif' },
+  { label: 'Archivo Black', family: 'Archivo Black, Arial Black, sans-serif' },
+  { label: 'Cormorant', family: 'Cormorant Variable, Garamond, Georgia, serif' },
+  { label: 'Pinyon Script', family: 'Pinyon Script, Snell Roundhand, cursive' },
+  { label: 'Caveat', family: 'Caveat Variable, Segoe Script, cursive' },
+  { label: 'Geist Mono', family: 'Geist Mono Variable, Consolas, monospace' },
   { label: 'Inter', family: 'Inter, Segoe UI, sans-serif' },
   { label: 'Georgia', family: 'Georgia, Times New Roman, serif' },
   { label: 'Garamond', family: 'Garamond, EB Garamond, Georgia, serif' },

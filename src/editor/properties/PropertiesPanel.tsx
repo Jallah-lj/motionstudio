@@ -13,9 +13,10 @@ import { PRESET_GROUPS, PRESETS, presetSupports } from '../../engine/presets'
 import type { PresetId } from '../../engine/presets'
 import { layerTypeLabel } from '../../engine/layer-operations'
 import { FONTS, TEXT_STYLES } from '../../engine/text-styles'
-import { LIMITS } from '../../engine/types'
+import { LIMITS, SOLID_MATERIALS } from '../../engine/types'
 import { AudioProperties } from './AudioProperties'
-import type { AnimatableProperty, Layer, LayerFire, LayerPatch, TextLayer } from '../../engine/types'
+import type { AnimatableProperty, Layer, LayerFire, LayerPatch, LayerSolid, SolidMaterial, TextLayer } from '../../engine/types'
+import { clamp } from '../../utils/math'
 import { duplicateSelection } from '../../services/clipboard'
 import { groupSelection, ungroupSelection } from '../../services/grouping'
 import { useEditorStore } from '../../stores/editor-store'
@@ -327,6 +328,7 @@ function LayerProperties({ layer }: { layer: Layer }) {
           {picture && <PictureProperties layer={picture} onUpdate={update} />}
           {picture && <BlendProperties layer={picture} onUpdate={update} />}
           {!adjustment && <EffectProperties layer={layer} onUpdate={update} />}
+          {!adjustment && <SolidProperties layer={layer} shown={shown} onUpdate={update} />}
           {!adjustment && <FireProperties layer={layer} onUpdate={update} />}
           {!picture && <MaskProperties layer={layer} onUpdate={update} />}
         </>
@@ -431,6 +433,48 @@ function FireProperties({ layer, onUpdate }: { layer: Layer; onUpdate: (patch: L
             <input type="checkbox" checked={fire.down ?? false} onChange={(event) => set({ down: event.target.checked || undefined })} data-testid="fire-down" />
             <span>Burn downwards</span>
           </label>
+        </>
+      )}
+    </Section>
+  )
+}
+
+const SOLID: LayerSolid = { depth: 40, edge: 6, material: 'gloss', light: 0, floor: 0 }
+const MATERIAL_NAMES: Record<SolidMaterial, string> = { matte: 'Matte', gloss: 'Glossy', metal: 'Metal', chrome: 'Chrome', gold: 'Gold' }
+/** Seen from the front no thickness shows, so a new object is turned a little. */
+const FIRST_LOOK = { tiltX: -10, tiltY: 28 }
+
+/** Thickness, material and light: turns any layer into a solid object. */
+function SolidProperties({ layer, shown, onUpdate }: { layer: Layer; shown: Layer; onUpdate: (patch: LayerPatch, coalesceKey?: string) => void }) {
+  const { solid } = layer
+  const set = (change: Partial<LayerSolid>, key?: string) => onUpdate({ solid: { ...SOLID, ...solid, ...change } }, key && `solid-${key}-${layer.id}`)
+  const make = () => {
+    const facing = !shown.tiltX && !shown.tiltY && !layer.animation.tracks.tiltX && !layer.animation.tracks.tiltY
+    const depth = Math.round(clamp(Math.min(shown.width, shown.height) * 0.16, 12, 120))
+    onUpdate({ solid: { ...SOLID, depth, edge: Math.max(2, Math.round(depth * 0.14)) }, ...(facing ? FIRST_LOOK : {}) })
+  }
+  return (
+    <Section id="solid" title="3D object" defaultOpen={!!solid}>
+      <label className={styles.check}>
+        <input type="checkbox" checked={!!solid} onChange={(event) => (event.target.checked ? make() : onUpdate({ solid: undefined }))} data-testid="prop-solid" />
+        <span>
+          Make it solid
+          <small>Real thickness, material, light and reflections</small>
+        </span>
+      </label>
+      {solid && (
+        <>
+          <Row label="Material">
+            <select className={styles.select} value={solid.material} aria-label="Material" onChange={(event) => set({ material: event.target.value as SolidMaterial })} data-testid="solid-material">
+              {SOLID_MATERIALS.map((id) => <option key={id} value={id}>{MATERIAL_NAMES[id]}</option>)}
+            </select>
+          </Row>
+          <SliderRow label="Thickness" unit="px" min={1} max={300} value={Math.round(solid.depth)} onChange={(depth) => set({ depth }, 'depth')} testId="solid-depth" />
+          <SliderRow label="Soft edges" unit="px" min={0} max={40} value={Math.round(solid.edge)} onChange={(edge) => set({ edge }, 'edge')} testId="solid-edge" />
+          <SliderRow label="Turn" unit="°" min={-75} max={75} value={Math.round(shown.tiltY ?? 0)} onChange={(tiltY) => onUpdate({ tiltY }, `solid-turn-${layer.id}`)} testId="solid-turn" />
+          <SliderRow label="Lean" unit="°" min={-75} max={75} value={Math.round(shown.tiltX ?? 0)} onChange={(tiltX) => onUpdate({ tiltX }, `solid-lean-${layer.id}`)} testId="solid-lean" />
+          <SliderRow label="Light" unit="°" min={-180} max={180} value={Math.round(solid.light)} onChange={(light) => set({ light }, 'light')} testId="solid-light" />
+          <SliderRow label="Floor" unit="%" min={0} max={100} value={solid.floor} onChange={(floor) => set({ floor }, 'floor')} testId="solid-floor" />
         </>
       )}
     </Section>

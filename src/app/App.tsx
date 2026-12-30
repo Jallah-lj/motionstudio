@@ -5,21 +5,24 @@ import { openLocalRepository } from '../services/persistence/open-repository'
 import { disposeProjectSession, initializeProjectSession } from '../services/project-session'
 import { startFromTemplate } from '../services/start-from-template'
 import type { Project } from '../engine/types'
+import { loadFonts } from '../services/bundled-fonts'
 import { useEditorStore } from '../stores/editor-store'
+import { useProjectStore } from '../stores/project-store'
+import { HelpCenter } from './HelpCenter'
 import { EditorPage } from './EditorPage'
 import { NotFoundPage } from './NotFoundPage'
 import { matchRoute } from './routes'
 import { SharePage } from './SharePage'
-import styles from './App.module.css'
 
 const CLOUD_BOOT_TIMEOUT_MS = 4000
+const FONTS_TIMEOUT_MS = 1500
 
 /** Resolves when `promise` settles or after `ms`, whichever is first; never rejects. */
 function withTimeout(promise: Promise<unknown>, ms: number): Promise<void> {
   return new Promise((resolve) => {
     const timer = setTimeout(resolve, ms)
     promise
-      .catch((error: unknown) => console.error('Cloud startup failed', error))
+      .catch((error: unknown) => console.error('A step of the startup failed', error))
       .finally(() => {
         clearTimeout(timer)
         resolve()
@@ -37,7 +40,7 @@ function readLocalStorage(): Storage | null {
 
 /** Picks the screen for the current URL. The share viewer never boots the editor or touches local projects. */
 export function App() {
-  const route = matchRoute(window.location.pathname)
+  const [route] = useState(() => matchRoute(window.location.pathname))
   const [template, setTemplate] = useState<Project | null>(null)
   const use = (project: Project) => {
     // The address changes too, so that reloading opens the visitor's copy instead of the link.
@@ -45,6 +48,7 @@ export function App() {
     setTemplate(project)
   }
   if (template) return <EditorApp template={template} />
+  if (route.id === 'help') return <HelpCenter standalone />
   if (route.id === 'share') return <SharePage shareId={route.shareId} onUse={use} />
   if (route.id === 'not-found') return <NotFoundPage />
   return <EditorApp />
@@ -64,6 +68,8 @@ function EditorApp({ template }: { template?: Project }) {
       if (!local) return notify('error', 'Browser storage is unavailable. Changes will not be saved.')
       if (local.limited) notify('info', 'This browser limits storage to about 5 MB. Projects with several images may not fit.')
       const outcome = await initializeProjectSession(createSyncedRepository(local.repository, new SyncBaseStore(readLocalStorage())))
+      // The restored project is measured with its own fonts from the start.
+      await withTimeout(loadFonts(useProjectStore.getState().project), FONTS_TIMEOUT_MS)
       if (template && active && outcome !== 'cancelled') return startFromTemplate(template)
       // First visit: offer templates instead of an empty canvas.
       if (outcome === 'created') setWelcomeOpen(true)
@@ -80,12 +86,6 @@ function EditorApp({ template }: { template?: Project }) {
     }
   }, [template])
 
-  if (!ready) {
-    return (
-      <div className={styles.loading} role="status">
-        Loading MotionStudio…
-      </div>
-    )
-  }
-  return <EditorPage />
+  // The launch screen in index.html stays visible while the root is empty.
+  return ready ? <EditorPage /> : null
 }

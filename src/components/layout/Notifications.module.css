@@ -4,7 +4,7 @@
   position: fixed;
   top: 60px;
   left: 50%;
-  z-index: 100;
+  z-index: 160;
   width: max-content;
   max-width: min(460px, calc(100vw - 24px));
   transform: translateX(-50%);

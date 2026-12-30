@@ -1,3 +1,5 @@
+import { BookOpen, Expand, Flag, Search, Settings, X } from 'lucide-react'
+import { openHelp } from '../../app/help-navigation'
 import { useEffect, useRef, useState } from 'react'
 import { EDIT_STYLES, editStyle } from '../../engine/edit-styles'
 import type { EditStyleId } from '../../engine/edit-styles'
@@ -10,15 +12,25 @@ import { listProjects, openProject, startNewProject } from '../../services/proje
 import { fitWords } from '../../services/fit-words'
 import { useAutoEditStore } from '../../stores/auto-edit-store'
 import { useEditorStore } from '../../stores/editor-store'
+import { useSelectionStore } from '../../stores/selection-store'
 import { useProjectStore } from '../../stores/project-store'
 import { isPhone } from '../../utils/download'
 import { Icons } from '../icons'
 import { Logo } from '../ui/Logo'
-import { ThemeMenu } from '../ui/ThemeSwitch'
+import { ThemeToggle } from '../ui/ThemeSwitch'
 import { AccountMenu } from './AccountMenu'
 import { usePhoneLayout } from '../../hooks/usePhoneLayout'
 import { InstallOffer } from './InstallDialog'
 import { usePreviewPictures } from './preview-pictures'
+import { FeatureDemos } from './FeatureDemos'
+import { useGalleryPlayback } from './gallery-playback'
+import { GalleryPlayback } from './GalleryPlayback'
+import { SolidShowcase } from './SolidShowcase'
+import { TemplateDetails } from './TemplateDetails'
+import { findTemplates, TEMPLATE_SHAPES } from './template-search'
+import type { TemplateShape } from './template-search'
+import showcase from './Showcase.module.css'
+import { FeatureReel } from './FeatureReel'
 import { StylePreview } from './StylePreview'
 import { TemplatePoster } from './TemplatePoster'
 import { canInstallDesktopApp, getPublicOrigin, WINDOWS_INSTALLER } from '../../services/desktop'
@@ -28,17 +40,14 @@ import styles from './WelcomeDialog.module.css'
 const RECENT_LIMIT = 4
 
 const template = (id: string) => TEMPLATES.find((item) => item.id === id)!
-/** The three posters at the top; the last one lies in front. */
-const FAN = ['newspaper', 'phone-3d', 'fire-portrait'].map(template)
-const front = FAN[FAN.length - 1]
 /** Shown until a category is chosen: something of every kind, and what fits the time of the year first. */
 const SEASON = ['christmas', 'new-year']
-const PICKS = ['retro-tv', 'newspaper', 'fire-portrait', 'phone-3d', 'magazine-cover', 'neon-sign', 'shop-promo', 'burning-title', 'wedding', 'birthday', 'kinetic-sale', 'gold-award']
+const PICKS = ['epic-3d-title', 'product-podium', 'retro-tv', 'solid-words', 'newspaper', 'glass-gallery', 'letter-blocks', 'magazine-cover', 'neon-sign', 'shop-promo', 'prompt-to-picture', 'burning-title', 'phone-3d', 'wedding', 'birthday']
 const popular = () => (isHolidaySeason() ? [...SEASON, ...PICKS] : [...PICKS, ...SEASON]).map(template)
 type Shelf = TemplateCategory | 'popular' | 'all'
 const shelfOf = (shelf: Shelf) => (shelf === 'popular' ? popular() : shelf === 'all' ? TEMPLATES : TEMPLATES.filter(({ category }) => category === shelf))
 /** One of each kind, to show how different they are. */
-const PRO_EDITS: readonly EditStyleId[] = ['up-in-flames', 'retro-tv', 'front-page', 'deep-space', 'blockbuster']
+const PRO_EDITS: readonly EditStyleId[] = ['epic-trailer', 'retro-tv', 'feature-film', 'up-in-flames', 'music-video']
 const SHORT_NAMES: Record<string, string> = { Landscape: 'Wide', Square: 'Square', Portrait: 'Tall' }
 
 const isHolidaySeason = () => [10, 11, 0].includes(new Date().getMonth())
@@ -59,13 +68,19 @@ function Welcome() {
   // A project nobody has touched yet is nothing to continue.
   const started = useProjectStore((state) => state.project.scenes.some((scene) => scene.layers.length > 0))
   const shown = recent.filter((item) => item.id !== currentId || started)
-  /** The front poster builds itself up when the page opens. */
-  const [intro, setIntro] = useState(true)
   const [playingId, setPlayingId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [shelf, setShelf] = useState<Shelf>('popular')
+  const [query, setQuery] = useState('')
+  const [shape, setShape] = useState<TemplateShape | null>(null)
+  const [detailsOf, setDetailsOf] = useState<ProjectTemplate | null>(null)
+  const searching = query.trim() !== ''
+  // A search looks at every kind; the shape narrows whatever is shown.
+  const offered = findTemplates(searching ? TEMPLATES : shelfOf(shelf), query, shape)
   const phone = usePhoneLayout()
   const samples = usePreviewPictures()
+  const autoplay = useGalleryPlayback()
+  const playback = (id: string) => !autoplay || busy || detailsOf ? 'paused' : playingId === id ? 'focused' : 'ambient'
   const offer = (
     <div className={styles.offer}>
       <InstallOffer />
@@ -80,12 +95,6 @@ function Welcome() {
     const previous = document.activeElement as HTMLElement | null
     pageRef.current?.focus()
     return () => previous?.focus?.()
-  }, [])
-
-  useEffect(() => {
-    const { fps } = front.create()
-    const stop = setTimeout(() => setIntro(false), (front.posterFrame / fps) * 1000 + 400)
-    return () => clearTimeout(stop)
   }, [])
 
   useEffect(() => {
@@ -110,11 +119,12 @@ function Welcome() {
       setBusy(false)
     }
   }
-  const start = (project: Project, frame = 0) =>
+  const start = (project: Project, frame = 0, layerId?: string) =>
     void run(async () => {
       await startNewProject(await fitWords(project))
       // Templates animate in from nothing, so open them where they are fully visible.
       useEditorStore.getState().setFrame(frame, project.scenes[0].durationFrames)
+      if (layerId) useSelectionStore.getState().select(layerId)
     })
 
   const play = (id: string) => ({
@@ -123,20 +133,18 @@ function Welcome() {
     onFocus: () => setPlayingId(id),
     onBlur: () => setPlayingId(null),
   })
+  const open = (item: ProjectTemplate) => start(item.create(), item.posterFrame)
   const card = (item: ProjectTemplate) => (
-    <button
-      key={item.id}
-      type="button"
-      className={styles.template}
-      disabled={busy}
-      onClick={() => start(item.create(), item.posterFrame)}
-      {...play(item.id)}
-      data-testid={`template-${item.id}`}
-    >
-      <TemplatePoster template={item} playing={playingId === item.id} />
-      <strong>{item.name}</strong>
-      <small>{item.description}</small>
-    </button>
+    <div key={item.id} className={styles.card}>
+      <button type="button" className={styles.template} disabled={busy} onClick={() => open(item)} {...play(item.id)} data-testid={`template-${item.id}`}>
+        <TemplatePoster template={item} playing={playback(item.id)} />
+        <strong>{item.name}</strong>
+        <small>{item.description}</small>
+      </button>
+      <button type="button" className={styles.look} disabled={busy} aria-label={`Preview ${item.name}`} title="Preview" onClick={() => setDetailsOf(item)} data-testid={`preview-${item.id}`}>
+        <Expand size={16} />
+      </button>
+    </div>
   )
   const edit = (style: EditStyleId) => {
     useAutoEditStore.getState().change({ style })
@@ -145,9 +153,11 @@ function Welcome() {
   const goTo = (section: string) => pageRef.current?.querySelector(`[data-section="${section}"]`)?.scrollIntoView({ behavior: 'smooth' })
 
   return (
+    <>
     <div
       ref={pageRef}
       className={styles.page}
+      inert={detailsOf !== null}
       role="dialog"
       aria-modal="true"
       aria-label="Home"
@@ -168,6 +178,9 @@ function Welcome() {
               Projects
             </button>
           )}
+          <button type="button" onClick={() => goTo('depth')}>
+            3D
+          </button>
           <button type="button" onClick={() => goTo('pro-edits')}>
             Pro edits
           </button>
@@ -186,7 +199,12 @@ function Welcome() {
           </button>
         </nav>
         <span className={styles.spacer} />
-        <ThemeMenu />
+        <div className={styles.support}>
+          <button type="button" data-testid="home-settings" disabled={busy} onClick={() => setProjectDialog('settings')}><Settings size={16} /> Settings</button>
+          <button type="button" data-testid="home-help" disabled={busy} onClick={openHelp}><BookOpen size={16} /> Help Center</button>
+          <button type="button" data-testid="home-report" disabled={busy} onClick={() => setProjectDialog('report')}><Flag size={15} /> Report a problem</button>
+        </div>
+        <ThemeToggle />
         <AccountMenu />
         <button type="button" className={styles.close} onClick={close} disabled={busy} aria-label="Close" title="Back to the editor">
           <Icons.Close />
@@ -197,13 +215,7 @@ function Welcome() {
       {phone && offer}
 
       <section className={styles.hero}>
-        <div className={styles.fan}>
-          {FAN.map((item) => (
-            <button key={item.id} type="button" disabled={busy} aria-label={`Use the ${item.name} template`} onClick={() => start(item.create(), item.posterFrame)} {...play(`fan-${item.id}`)}>
-              <TemplatePoster template={item} size={800} playing={playingId === `fan-${item.id}` || (intro && item === front && 'intro')} />
-            </button>
-          ))}
-        </div>
+        <FeatureReel start={start} busy={busy} />
         <div className={styles.pitch}>
           <h1>Make something worth keeping.</h1>
           <p>Bring your photos, clips and a song. MotionStudio cuts them to the beat, and you make it yours.</p>
@@ -263,9 +275,14 @@ function Welcome() {
 
       {!phone && offer}
 
+      <section className={styles.section} data-section="depth">
+        <SolidShowcase start={start} busy={busy || detailsOf !== null} />
+      </section>
+
       <section className={styles.section} data-section="pro-edits">
         <header>
           <h2>Pro edits</h2>
+          <GalleryPlayback />
           <p>Pick one, add your photos and clips, and it cuts them to the beat</p>
           <button type="button" className={styles.seeAll} disabled={busy} onClick={() => setProjectDialog('auto-edit')} data-testid="pro-edits-all">
             See all {EDIT_STYLES.length}
@@ -274,7 +291,7 @@ function Welcome() {
         <div className={styles.posters}>
           {PRO_EDITS.map((id) => (
             <button key={id} type="button" className={styles.template} disabled={busy} onClick={() => edit(id)} {...play(`edit-${id}`)} data-testid={`pro-edit-${id}`}>
-              <StylePreview style={id} pictures={samples} width={1080} height={1920} playing={playingId === `edit-${id}`} />
+              <StylePreview style={id} pictures={samples} width={1080} height={1920} playing={playback(`edit-${id}`)} />
               <strong>{editStyle(id).name}</strong>
               <small>{editStyle(id).hint}</small>
             </button>
@@ -285,21 +302,77 @@ function Welcome() {
       <section className={styles.section} data-section="templates">
         <header>
           <h2>Templates</h2>
+          <GalleryPlayback />
           <p>Put in your own photos, videos and words</p>
         </header>
-        <div className={styles.shelves} role="group" aria-label="Kinds of template">
-          {[{ id: 'popular' as const, label: 'Popular' }, ...TEMPLATE_CATEGORIES, { id: 'all' as const, label: `All ${TEMPLATES.length}` }].map(({ id, label }) => (
-            <button key={id} type="button" aria-pressed={shelf === id} onClick={() => setShelf(id)} data-testid={`templates-${id}`}>
-              {label}
-            </button>
-          ))}
+        <div className={styles.finder}>
+          <label className={styles.search}>
+            <Search size={17} aria-hidden="true" />
+            <input type="search" aria-label="Search templates" placeholder="Search templates" value={query} onChange={(event) => setQuery(event.target.value)} data-testid="template-search" />
+            {searching && (
+              <button type="button" aria-label="Clear search" onClick={() => setQuery('')}>
+                <X size={16} />
+              </button>
+            )}
+          </label>
+          <div className={styles.shapes} role="group" aria-label="Shape">
+            {TEMPLATE_SHAPES.map(({ id, label }) => (
+              <button key={id} type="button" aria-pressed={shape === id} onClick={() => setShape(shape === id ? null : id)} data-testid={`shape-${id}`}>
+                <i data-shape={id} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className={styles.strip}>{shelfOf(shelf).map(card)}</div>
-        {shelf === 'popular' && (
+        {!searching && (
+          <div className={styles.shelves} role="group" aria-label="Kinds of template">
+            {[{ id: 'popular' as const, label: 'Popular' }, ...TEMPLATE_CATEGORIES, { id: 'all' as const, label: `All ${TEMPLATES.length}` }].map(({ id, label }) => (
+              <button key={id} type="button" aria-pressed={shelf === id} onClick={() => setShelf(id)} data-testid={`templates-${id}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        <p className={styles.found} role="status" data-testid="templates-found">
+          {searching || shape ? `${offered.length} ${offered.length === 1 ? 'template' : 'templates'}` : ''}
+        </p>
+        <div key={searching ? 'search' : shelf} className={styles.strip}>{offered.map(card)}</div>
+        {offered.length === 0 && (
+          <div className={styles.nothing}>
+            <p>{searching ? `Nothing found for “${query.trim()}”.` : 'No template of this kind has that shape.'}</p>
+            <button type="button" className={styles.showAll} onClick={() => { setQuery(''); setShape(null); setShelf('all') }}>
+              See all templates
+            </button>
+          </div>
+        )}
+        {shelf === 'popular' && !searching && (
           <button type="button" className={styles.showAll} onClick={() => setShelf('all')} data-testid="templates-show-all">
             Show all {TEMPLATES.length} templates
           </button>
         )}
+      </section>
+
+      <section className={styles.section} data-section="tools">
+        <header>
+          <h2>Made with the same tools you get</h2>
+          <GalleryPlayback />
+          <p>Open any of these and see how it is built</p>
+        </header>
+        <FeatureDemos templates={TEMPLATES} busy={busy} playback={playback} hover={play} onOpen={open} />
+      </section>
+
+      <section className={styles.section} data-section="start">
+        <div className={showcase.closing}>
+          <div>
+            <h2>Your turn.</h2>
+            <p>No account and no watermark. Your work is saved on this device while you go.</p>
+            <button type="button" className={styles.autoEdit} disabled={busy} onClick={() => setProjectDialog('auto-edit')}>
+              Start with my photos
+              <Icons.ArrowRight />
+            </button>
+          </div>
+          <TemplatePoster template={template('shapes-in-balance')} playing={playback('closing')} size={720} />
+        </div>
       </section>
 
       {canInstallDesktopApp() && (
@@ -313,5 +386,7 @@ function Welcome() {
         </footer>
       )}
     </div>
+    {detailsOf && <TemplateDetails template={detailsOf} onClose={() => setDetailsOf(null)} onUse={() => { setDetailsOf(null); open(detailsOf) }} />}
+    </>
   )
 }

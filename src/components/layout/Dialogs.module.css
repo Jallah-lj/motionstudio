@@ -317,3 +317,19 @@
   font-weight: 600;
   text-decoration: underline;
 }
+
+.stacked em {
+  color: var(--color-text-faint);
+  font-style: normal;
+  font-weight: 400;
+}
+
+.invalid {
+  color: var(--color-danger-text);
+  font-size: 12px;
+}
+
+.select[aria-invalid],
+.input[aria-invalid] {
+  border-color: var(--color-danger);
+}

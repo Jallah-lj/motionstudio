@@ -97,8 +97,8 @@ const boarding = () => {
       circle('Notch', 120, 1370, 60, '#8fc3ee'), circle('Notch', 960, 1370, 60, '#a4d0f2'), ...dashed(166, 1368, 31, 24, '#b9c6d8'),
       ...barcode(180, 1440, 730, 170, navy),
     ], [[0, { y: 1700, rotation: 9 }], [40, { y: 0, rotation: -3 }], [length - 1, { rotation: 1.5, y: -16 }, 'linear']]),
-    prop('plane', -500, 90, 560, { rotation: -12, animate: { x: [[24, -600, 'linear'], [130, 1200]], y: [[24, 330, 'linear'], [130, 60]] } }),
-    words('Headline', 60, 180, 960, 118, 'We are going!', { align: 'center', fontFamily: SCRIPTED, fontStyle: 'bold', fill: '#ffffff', ...lift(18, 6, '#1b4a7d'), ...letters('pop', 'word', 14, 5) }),
+    prop('plane', -500, 90, 560, { rotation: -12, animate: { x: [[24, -600, 'linear'], [130, 1200]], y: [[24, 420, 'linear'], [130, 200]] } }),
+    words('Headline', 60, 110, 960, 118, 'We are going!', { align: 'center', fontFamily: SCRIPTED, fontStyle: 'bold', fill: '#ffffff', ...lift(18, 6, '#1b4a7d'), ...letters('pop', 'word', 14, 5) }),
   ], REEL)
 }
 
@@ -247,14 +247,14 @@ const template = (id: string, name: string, description: string, posterFrame: nu
 
 export const PRINT: ProTemplate[] = [
   template('newspaper', 'Newspaper', 'A front page that spins in', 90, newspaper, ['city']),
-  template('magazine-cover', 'Magazine cover', 'You on the cover', 110, magazine, ['perfume']),
-  template('boarding-pass', 'Boarding pass', 'Announce a trip', 84, boarding),
-  template('concert-ticket', 'Concert ticket', 'A gig, a party or a show', 70, concert, ['city']),
+  template('magazine-cover', 'Magazine cover', 'You on the cover', 110, magazine, ['hair']),
+  { ...template('boarding-pass', 'Boarding pass', 'Announce a trip', 140, boarding), photos: undefined },
+  template('concert-ticket', 'Concert ticket', 'A gig, a party or a show', 70, concert, ['concert']),
   template('comic-page', 'Comic page', 'Panels, dots and a big boom', 130, comic, ['city', 'lake', 'desert']),
-  template('scrapbook', 'Scrapbook', 'Tape, leaves and torn paper', 150, scrapbook, ['ocean', 'collection', 'lake']),
-  template('passport', 'Passport stamps', 'Stamps for every stop', 140, passport, ['ocean']),
+  template('scrapbook', 'Scrapbook', 'Tape, leaves and torn paper', 150, scrapbook, ['wedding', 'lake', 'villa']),
+  template('passport', 'Passport stamps', 'Stamps for every stop', 140, passport, ['hair']),
   template('postcard', 'Postcard', 'Greetings from anywhere', 100, postcard, ['ocean', 'desert']),
-  template('wanted', 'Wanted poster', 'A joke for a good friend', 90, wanted, ['serum']),
+  template('wanted', 'Wanted poster', 'A joke for a good friend', 90, wanted, ['boxer']),
   template('receipt', 'Receipt', 'A day, itemised', 160, receipt, ['ocean']),
   template('storybook', 'Storybook', 'Once upon a time', 130, storybook, ['desert']),
   template('blueprint', 'Blueprint', 'From drawing to finished', 140, blueprint, ['villa']),

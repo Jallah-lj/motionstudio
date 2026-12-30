@@ -1,0 +1,95 @@
+/* Linked from the document so the mark appears before the app bundle runs. */
+.launch {
+  --paper: #0b0a08;
+  --ink: #f6f1e6;
+  --halo: 245, 187, 52;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 24px;
+  background: radial-gradient(ellipse at center, rgba(var(--halo), .065), transparent 63%), var(--paper);
+  color: var(--ink);
+  font: 650 clamp(23px, 4vw, 29px)/1.2 system-ui, sans-serif;
+  letter-spacing: -.045em;
+  pointer-events: none;
+}
+
+[data-theme='light'] .launch {
+  --paper: #f7f3eb;
+  --ink: #191610;
+  --halo: 214, 155, 20;
+}
+
+.launch-mark {
+  position: relative;
+  width: clamp(76px, 16vmin, 100px);
+  aspect-ratio: 1;
+  isolation: isolate;
+}
+
+.launch-mark::before {
+  content: '';
+  position: absolute;
+  inset: -95%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--halo), .56), rgba(var(--halo), .16) 36%, transparent 68%);
+}
+
+/* A band of light that passes over the mark, as over polished metal. */
+.launch-mark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 23%;
+  background: linear-gradient(112deg, transparent 38%, rgb(255 244 208 / 46%) 50%, transparent 62%) 160% 0 / 260% 100% no-repeat;
+}
+
+.launch-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 23%;
+  box-shadow: 0 0 20px rgba(var(--halo), .28), 0 10px 22px rgb(0 0 0 / 18%);
+}
+
+#root:not(:empty) + .launch {
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #root:empty + .launch .launch-mark::before {
+    animation: launch-glow 1.75s ease-in-out infinite alternate;
+  }
+  #root:empty + .launch .launch-mark::after {
+    animation: launch-sheen 2.6s cubic-bezier(.45, 0, .2, 1) 260ms infinite;
+  }
+  #root:empty + .launch > span {
+    animation: launch-name 700ms ease-out backwards;
+  }
+  #root:not(:empty) + .launch .launch-mark {
+    transform: scale(1.05);
+    transition: transform 260ms ease-out;
+  }
+  #root:not(:empty) + .launch {
+    transition: opacity 180ms ease-out, visibility 0s 180ms;
+  }
+}
+
+@keyframes launch-glow {
+  from { opacity: .68; transform: scale(.88); }
+  to { opacity: 1; transform: scale(1.15); }
+}
+
+@keyframes launch-sheen {
+  0% { background-position: 160% 0; }
+  58%, 100% { background-position: -70% 0; }
+}
+
+@keyframes launch-name {
+  from { opacity: 0; }
+}

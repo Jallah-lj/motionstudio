@@ -3,7 +3,7 @@ import { SERIF } from '../event-templates'
 import { GLIDE } from '../edit-parts'
 import { assemble } from '../template-parts'
 import type { ProTemplate } from './types'
-import { appear, body, circle, CLEAN, DIDONE, during, fade, framed, glow, grow, HEAVY, letters, lift, material, NEUTRAL, prop, rect, shade, slide, slot, TALL, tilted, times, TYPED, WIDE, words } from './parts'
+import { appear, body, circle, CLEAN, DIDONE, during, fade, footprint, framed, glow, grow, HEAVY, letters, lift, material, NEUTRAL, prop, rect, shade, slide, slot, TALL, tilted, times, TYPED, WIDE, words } from './parts'
 
 /** The user's pictures on real screens and in real frames. */
 
@@ -18,7 +18,7 @@ const television = () => {
     words('Line', 90, 352, 900, 46, 'Something good is coming on', { align: 'center', fontFamily: SERIF, fontStyle: 'italic', fill: '#e9c48a', animate: appear(24) }),
     ...body(
       [...tv, ...times(3, (index) => rect('Scan line', 176, 850 + index * 150, 536, 3, '#ffffff', { opacity: 0.1, animate: { y: [[0, 850 + index * 150, 'linear'], [length - 1, 1000 + index * 90]] } }))],
-      [[0, { scale: 0.86, opacity: 0 }], [22, { scale: 1, opacity: 1 }], [length - 1, { scale: 1.07 }, 'linear']],
+      [[0, { scale: 0.84, opacity: 0, tiltY: -19, tiltX: 5 }], [28, { scale: 0.94, opacity: 1, tiltY: -11, tiltX: 2 }, 'easeInOut'], [length - 1, { scale: 1, tiltY: 9, tiltX: -2 }]],
       { x: 540, y: 1010 },
     ),
     rect('Caption plate', 210, 1560, 660, 118, '#f4d9a4', { cornerRadius: 12, ...lift(26, 12), animate: slide('y', 1560, 60, 30) }),
@@ -40,13 +40,13 @@ const tvWall = () => {
 const phoneShow = () => {
   const length = 210
   return assemble('Phone in 3D', length, '#e8e4ff', [
-    rect('Backdrop', 0, 0, 1080, 1920, '#4b2bff', fade('#4527e0', '#b9a6ff', 80)),
-    circle('Halo', 540, 1120, 1060, '#ffffff', { opacity: 0.16, animate: { scale: [[0, 0.5, GLIDE], [40, 1]] } }),
-    circle('Halo', 540, 1120, 780, '#ffffff', { opacity: 0.18, animate: { scale: [[6, 0.4, GLIDE], [46, 1]] } }),
+    rect('Backdrop', 0, 0, 1080, 1920, '#0a101e', fade('#070910', '#293955', 80)),
+    circle('Studio light', 540, 1050, 1700, '#7fbfff', { opacity: 0.58, gradient: { type: 'radial', angle: 0, color: '#557cac', startOpacity: 1, endOpacity: 0 }, animate: { x: [[0, -740, 'easeInOut'], [135, -30, 'easeInOut'], [209, -480]] } }),
+    footprint(540, 1640, 1000, 190, '#020308', 0.95, { animate: { scale: [[0, 0.4], [45, 1, 'easeInOut'], [126, 0.68, 'easeInOut'], [209, 1]] } }),
     words('Headline', 70, 150, 940, 132, 'Your app,\nin their hands', { align: 'center', fontFamily: CLEAN, fontStyle: 'bold', fill: '#ffffff', lineHeight: 1.02, letterSpacing: -4, ...letters('rise', 'word', 18, 4) }),
-    ...body(framed('phone', 262, 520, 556, 'Screen', { frame: lift(70, 46, '#1a0a66') }), [[0, { y: 900, tiltY: -62, tiltX: 16 }], [44, { y: 0, tiltY: -24, tiltX: 8 }], [130, { tiltY: 24, tiltX: 4 }, 'easeInOut'], [length - 1, { tiltY: -10 }, 'easeInOut']]),
+    ...body(framed('phone', 262, 520, 556, 'Screen', { frame: lift(44, 30, '#030611') }), [[0, { y: 670, tiltY: -71, tiltX: 18, scale: 0.78 }], [42, { y: 0, tiltY: -32, tiltX: 6, scale: 0.94 }, 'easeInOut'], [130, { y: -42, tiltY: 34, tiltX: -6, scale: 1 }, 'easeInOut'], [length - 1, { y: 0, tiltY: -16, tiltX: 4, scale: 0.94 }]]),
     rect('Button', 300, 1722, 480, 116, '#ffffff', { cornerRadius: 58, ...lift(30, 14, '#1a0a66'), animate: slide('y', 1722, 120, 40) }),
-    words('Button text', 300, 1751, 480, 48, 'Get it today', { align: 'center', fontFamily: CLEAN, fontStyle: 'bold', fill: '#3a1fd0', animate: slide('y', 1751, 120, 40) }),
+    words('Button text', 300, 1751, 480, 48, 'Get it today', { align: 'center', fontFamily: CLEAN, fontStyle: 'bold', fill: '#152340', animate: slide('y', 1751, 120, 40) }),
   ], REEL)
 }
 
@@ -68,8 +68,8 @@ const laptopLaunch = () => {
     rect('Backdrop', 0, 0, 1920, 1080, '#ffffff', fade('#ffffff', '#cfd3dc', 90)),
     words('Headline', 160, 74, 1600, 118, 'Meet your new website', { align: 'center', fontFamily: CLEAN, fontStyle: 'bold', letterSpacing: -4, fill: '#15171c', ...letters('rise', 'word', 18, 4) }),
     words('Line', 160, 222, 1600, 42, 'yourname.com', { align: 'center', fontFamily: CLEAN, fill: '#5d6472', animate: appear(28) }),
-    circle('Shadow', 960, 1022, 1200, '#4a5060', { height: 90, y: 978, opacity: 0.5, gradient: { type: 'radial', angle: 0, color: '#4a5060', startOpacity: 1, endOpacity: 0 } }),
-    ...body(framed('laptop', 410, 300, 1100, 'Website'), [[0, { scale: 0.72, opacity: 0, tiltX: -34 }], [36, { scale: 1, opacity: 1, tiltX: 0 }], [length - 1, { scale: 1.05 }, 'linear']], { x: 960, y: 960 }),
+    footprint(960, 1010, 1750, 170, '#2a3040', 0.75),
+    ...body(framed('laptop', 410, 300, 1100, 'Website'), [[0, { scale: 0.72, opacity: 0, tiltX: -34 }], [36, { scale: 0.97, opacity: 1, tiltX: 3, tiltY: 19 }, 'easeInOut'], [length - 1, { scale: 1.03, tiltX: -3, tiltY: -16 }]], { x: 960, y: 960 }),
   ], WIDE)
 }
 
@@ -97,7 +97,7 @@ const billboard = () => {
     ...times(26, (index) => circle('Star', (index * 397) % 1080, (index * 211) % 760, 3 + (index % 3) * 2, '#ffffff', { opacity: 0.7, animate: { opacity: [[0, 0.2, 'easeInOut'], [30 + (index % 7) * 9, 0.9, 'easeInOut'], [length - 1, 0.25]] } })),
     ...times(9, (index) => rect('Building', index * 128 - 20, 1420 + ((index * 73) % 220), 140, 700, '#0b1029')),
     ...times(30, (index) => rect('Window', (index * 71) % 1060, 1660 + ((index * 53) % 230), 14, 20, '#ffcf7a', { opacity: 0.3 + (index % 4) * 0.2 })),
-    ...body(framed('billboard', 20, 560, 1040, 'Your advert', { frame: lift(50, 30) }), [[0, { y: 700, scale: 0.9 }], [32, { y: 0, scale: 1 }], [length - 1, { scale: 1.06 }, 'linear']], { x: 540, y: 1200 }),
+    ...body(framed('billboard', 20, 560, 1040, 'Your advert', { frame: lift(50, 30) }), [[0, { y: 700, scale: 0.9 }], [32, { y: 0, scale: 0.96, tiltY: -13 }, 'easeInOut'], [length - 1, { scale: 1, tiltY: 9 }]], { x: 540, y: 1200 }),
     ...times(4, (index) => rect('Light', 158 + index * 229, 612, 92, 420, '#ffe6b0', { opacity: 0.14, gradient: { type: 'linear', angle: 90, color: '#ffe6b0', startOpacity: 1, endOpacity: 0 }, animate: { opacity: [[34 + index * 4, 0, 'hold'], [37 + index * 4, 0.3, 'hold'], [40 + index * 4, 0, 'hold'], [44 + index * 4, 0.16]] } })),
     words('Headline', 60, 180, 960, 150, 'BIG NEWS', { align: 'center', fontFamily: HEAVY, fontStyle: 'bold', letterSpacing: -2, fill: '#ffffff', ...lift(20, 8), ...letters('drop', 'letter', 14, 3) }),
     words('Line', 60, 376, 960, 48, 'Now open on Broad Street', { align: 'center', fontFamily: CLEAN, fill: '#ffd9b8', animate: appear(34) }),
@@ -112,7 +112,7 @@ const goldFrame = () => {
     rect('Rail', 0, 1500, 1080, 26, '#c9a24c', fade('#8a6420', '#f1d58e', 90)),
     rect('Panel', 0, 1526, 1080, 394, '#0a201a'),
     circle('Lamp light', 540, 700, 1500, '#ffe2a6', { gradient: { type: 'radial', angle: 0, color: '#ffe2a6', startOpacity: 0.5, endOpacity: 0 }, animate: { opacity: [[6, 0], [26, 1]] } }),
-    ...body(framed('frame', 130, 250, 820, 'Portrait', { frame: lift(60, 40) }), [[0, { opacity: 0, scale: 0.94 }], [26, { opacity: 1, scale: 1 }], [length - 1, { scale: 1.05 }, 'linear']]),
+    ...body(framed('frame', 130, 250, 820, 'Portrait', { frame: lift(60, 40) }), [[0, { opacity: 0, scale: 0.94 }], [26, { opacity: 1, scale: 1, tiltY: -15 }, 'easeInOut'], [length - 1, { scale: 1.03, tiltY: 11 }]]),
     rect('Plaque', 300, 1330, 480, 124, '#e2bd6b', { cornerRadius: 6, ...fade('#a87b2b', '#f6dfa2', 30), ...lift(16, 8), animate: slide('y', 1330, 40, 34) }),
     words('Name', 300, 1348, 480, 46, 'Your Name', { align: 'center', fontFamily: SERIF, fontStyle: 'bold', fill: '#2c1d06', animate: slide('y', 1348, 40, 34) }),
     words('Year', 300, 1402, 480, 30, 'A masterpiece', { align: 'center', fontFamily: SERIF, fontStyle: 'italic', fill: '#4a340f', animate: slide('y', 1402, 40, 34) }),
@@ -169,6 +169,7 @@ const camcorder = () => {
     ...during(80, 160, [slot('Clip 2', 0, 0, 1080, 1920, { adjust: { ...NEUTRAL, grain: 26, fade: 18, warmth: 14 }, animate: { scale: [[80, 1.14, 'linear'], [159, 1.03]] } })]),
     ...during(160, null, [slot('Clip 3', 0, 0, 1080, 1920, { adjust: { ...NEUTRAL, grain: 26, fade: 18, warmth: 14 }, animate: { scale: [[160, 1.02, 'linear'], [239, 1.12]] } })]),
     ...[78, 158].map((frame) => rect('Flash', 0, 0, 1080, 1920, white, { inFrame: frame, outFrame: frame + 8, animate: { opacity: [[frame, 0.9], [frame + 7, 0]] } })),
+    shade(0, 0, 1080, 480, 270, 0.62), shade(0, 1440, 1080, 480, 90, 0.62),
     ...corner(70, 150, 1, 1), ...corner(1010, 150, -1, 1), ...corner(70, 1770, 1, -1), ...corner(1010, 1770, -1, -1),
     circle('Recording', 140, 236, 34, '#ff2a2a', { animate: { opacity: times(8, (index): [number, number, 'hold'] => [index * 30, index % 2 ? 0 : 1, 'hold']) } }),
     words('REC', 172, 206, 260, 52, 'REC', { fontFamily: TYPED, fontStyle: 'bold', fill: white, ...lift(8, 0) }),
@@ -279,19 +280,19 @@ const chat = () => {
 const template = (id: string, name: string, description: string, posterFrame: number, create: ProTemplate['create'], samples?: ProTemplate['samples']): ProTemplate => ({ id, name, description, category: 'screens', posterFrame, photos: true, samples, create })
 
 export const SCREENS: ProTemplate[] = [
-  template('retro-tv', 'Retro TV', 'Your picture on a wooden TV', 80, television, ['ocean']),
-  template('phone-3d', 'Phone in 3D', 'A phone that turns in the air', 96, phoneShow, ['serum']),
-  template('museum-frame', 'Museum frame', 'A gold frame under a lamp', 100, goldFrame, ['perfume']),
+  template('retro-tv', 'Retro TV', 'Your picture on a wooden TV', 80, television, ['concert']),
+  template('phone-3d', 'Phone in 3D', 'A phone that turns in the air', 112, phoneShow, ['city']),
+  template('museum-frame', 'Museum frame', 'A gold frame under a lamp', 100, goldFrame, ['model']),
   template('tv-wall', 'TV wall', 'Six screens and a bold title', 90, tvWall, ['city', 'ocean', 'collection', 'desert', 'lake', 'serum']),
-  template('two-phones', 'Two phones', 'Show two screens side by side', 110, phonePair, ['cream', 'collection']),
+  template('two-phones', 'Two phones', 'Show two screens side by side', 110, phonePair, ['lake', 'aurora']),
   template('laptop-launch', 'Laptop launch', 'Present a website or an app', 80, laptopLaunch, ['villa']),
   template('at-the-cinema', 'At the cinema', 'Your film on the big screen', 110, cinema, ['desert']),
-  template('billboard', 'Billboard', 'An advert above the city', 100, billboard, ['perfume']),
+  template('billboard', 'Billboard', 'An advert above the city', 100, billboard, ['watch']),
   template('instant-photos', 'Instant photos', 'Prints that land on the table', 120, instantPhotos, ['ocean', 'city', 'lake', 'desert']),
   template('film-strip', 'Film strip', 'Two strips of film that roll', 90, filmStrip, ['ocean', 'desert', 'city', 'lake', 'villa']),
   template('camcorder', 'Camcorder', 'Home video with a running clock', 40, camcorder, ['lake', 'ocean', 'city']),
-  template('mixtape', 'Mixtape', 'A cassette for your playlist', 60, cassette),
-  template('vinyl', 'Vinyl record', 'A record that spins to your song', 110, vinyl, ['city', 'city', 'city']),
+  { ...template('mixtape', 'Mixtape', 'A cassette for your playlist', 60, cassette), photos: undefined },
+  template('vinyl', 'Vinyl record', 'A record that spins to your song', 110, vinyl, ['concert', 'model', 'city']),
   template('retro-computer', 'Retro computer', 'Windows that open one by one', 120, retroDesktop, ['aurora', 'city']),
-  template('chat-story', 'Chat story', 'A conversation with a reveal', 180, chat, ['ocean', 'villa']),
+  template('chat-story', 'Chat story', 'A conversation with a reveal', 180, chat, ['hair', 'villa']),
 ]

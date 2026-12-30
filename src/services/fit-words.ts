@@ -1,21 +1,7 @@
 import { DEFAULT_LINE_HEIGHT } from '../engine/text-format'
 import type { Layer, Project, TextLayer } from '../engine/types'
 import { layoutOf } from '../render/rich-text'
-
-/** Fonts that come with the app; the others are whatever the device has. */
-async function loadFonts(project: Project): Promise<void> {
-  const wanted = new Map<string, string>()
-  for (const { layers } of project.scenes)
-    for (const layer of layers) {
-      if (layer.type !== 'text') continue
-      for (const [font] of layer.fontFamily.matchAll(/[^,]+ Variable/g)) {
-        const key = `${layer.fontStyle} 20px "${font.trim()}"`
-        wanted.set(key, (wanted.get(key) ?? '') + layer.text)
-      }
-    }
-  // Without them the text is still readable, so a failure stops nothing.
-  await Promise.all([...wanted].map(([font, text]) => document.fonts?.load(font, text).catch(() => [])))
-}
+import { loadFonts } from './bundled-fonts'
 
 function overflows(layer: TextLayer): boolean {
   const { lines } = layoutOf(layer)

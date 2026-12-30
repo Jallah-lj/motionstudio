@@ -6,6 +6,7 @@ import type { Project, Scene, VideoLayer } from '../engine/types'
 import { soundClips, videoAssetOf } from '../engine/video-operations'
 import { LiveVideo } from '../render/live-video'
 import { loadProjectImages, SceneRenderer } from '../render/scene-renderer'
+import { loadFonts } from '../services/bundled-fonts'
 
 /**
  * Plays a scene in `stageRef` with the renderer that also makes the exported
@@ -32,7 +33,7 @@ export function useScenePlayer(project: Project, scene: Scene, { scale = 1, auto
       const asset = videoAssetOf(project, layer)
       if (layer.type === 'video' && asset) videos.set(layer, new LiveVideo(asset, () => rendererRef.current?.redraw()))
     }
-    loadProjectImages(project).then((images) => {
+    Promise.all([loadProjectImages(project), loadFonts(project)]).then(([images]) => {
       if (!active || !stageRef.current) return
       rendererRef.current = new SceneRenderer(project, scene, {
         container: stageRef.current,

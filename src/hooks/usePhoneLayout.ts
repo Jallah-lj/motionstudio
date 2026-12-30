@@ -11,6 +11,3 @@ function mediaHook(condition: string): () => boolean {
 
 /** Phones held upright: every button has a name, and rarely used ones wait in the More sheet. The styles move the tools under the canvas at the same width. */
 export const usePhoneLayout = mediaHook('(max-width: 700px)')
-
-/** The top bar only has room for the project's name when the account moves into the Projects menu. */
-export const useSlimBar = mediaHook('(max-width: 430px)')

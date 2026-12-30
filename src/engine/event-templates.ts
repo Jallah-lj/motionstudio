@@ -12,10 +12,10 @@ import type { Layer } from './types'
 /** Vertical templates for celebrations and small businesses, made to be filled with the user's photos. */
 
 export const REEL = { width: 1080, height: 1920 }
-export const SERIF = 'Georgia, Times New Roman, serif'
-export const SCRIPT = 'Segoe Script, Bradley Hand, Snell Roundhand, cursive'
-const HEAVY = 'Arial Black, Arial, sans-serif'
-const TALL = 'Impact, Haettenschweiler, sans-serif'
+export const SERIF = 'Bodoni Moda Variable, Bodoni MT, Didot, Georgia, serif'
+export const SCRIPT = 'Caveat Variable, Segoe Script, Bradley Hand, cursive'
+const HEAVY = 'Archivo Black, Arial Black, Arial, sans-serif'
+const TALL = 'Anton, Impact, Haettenschweiler, sans-serif'
 
 interface Frame {
   x: number
@@ -78,10 +78,12 @@ export const birthday = () => {
   const length = 210
   const cream = '#fff3dc'
   return assemble('Birthday', length, '#c7352b', [
-    build('circle', 'Sun', { x: 140, y: 330, width: 800, height: 800, fill: '#ffb92e', outFrame: 78, animate: pop(0) }),
-    photo('Photo 1', { x: 200, y: 390, width: 680, height: 680 }, { radius: 1, outFrame: 78, strokeColor: cream, strokeWidth: 14, animate: pop(5) }),
-    text('Happy', 1160, 104, 'Happy Birthday', { fontFamily: SCRIPT, fontStyle: 'bold', fill: '#ffd98a', x: 40, width: 1000, outFrame: 78, animate: rise(1160, 14) }),
-    text('Name', 1330, 168, 'Princess', { fontFamily: HEAVY, fontStyle: 'bold', fill: cream, x: 40, width: 1000, outFrame: 78, animate: rise(1330, 22) }),
+    build('rectangle', 'Backdrop', { x: 0, y: 0, width: 1080, height: 1920, fill: '#e2503f', gradient: { type: 'radial', angle: 0, color: '#9e1f1c', startOpacity: 1, endOpacity: 1 } }),
+    ...Array.from({ length: 9 }, (_, index) => build('circle', 'Balloon', { x: [-60, 830, 40, 900, 420, 720, 150, 980, 560][index], y: 2000, width: 170 + (index % 3) * 46, height: 200 + (index % 3) * 54, fill: ['#ffd12e', cream, '#2f6fde', '#1f9d6b'][index % 4], solid: { material: 'gloss', depth: 120, edge: 60, light: 0, floor: 0 }, tiltY: index % 2 ? -18 : 18, outFrame: 146, animate: { y: [[index * 7, 2000, 'linear'], [146, -700 - index * 60]], x: [[0, [-60, 830, 40, 900, 420, 720, 150, 980, 560][index], 'easeInOut'], [70, [-60, 830, 40, 900, 420, 720, 150, 980, 560][index] + 50, 'easeInOut'], [146, [-60, 830, 40, 900, 420, 720, 150, 980, 560][index]]] } })),
+    build('circle', 'Sun', { x: 140, y: 290, width: 800, height: 800, fill: '#ffb92e', outFrame: 78, solid: { material: 'gloss', depth: 60, edge: 18, light: 0, floor: 0 }, shadow: { color: '#4a0f0a', blur: 60, offsetX: 0, offsetY: 30 }, animate: { ...pop(0), tiltY: [[0, -50, 'easeOut'], [40, 0]] } }),
+    photo('Photo 1', { x: 200, y: 350, width: 680, height: 680 }, { radius: 1, outFrame: 78, strokeColor: cream, strokeWidth: 14, animate: pop(5) }),
+    text('Happy', 1150, 150, 'Happy birthday', { fontFamily: SCRIPT, fontStyle: 'bold', fill: '#ffe3a6', x: 40, width: 1000, outFrame: 78, animate: rise(1150, 14) }),
+    text('Name', 1330, 168, 'Princess', { fontFamily: HEAVY, fontStyle: 'bold', fill: cream, x: 40, width: 1000, outFrame: 78, solid: { material: 'gloss', depth: 46, edge: 8, light: 0, floor: 0 }, shadow: { color: '#4a0f0a', blur: 40, offsetX: 0, offsetY: 24 }, tiltX: -8, animate: { ...rise(1330, 22), tiltY: [[22, -60, 'easeOut'], [56, -14]] } }),
     build('rectangle', 'Card', { x: 110, y: 230, width: 720, height: 780, fill: cream, rotation: -5, inFrame: 78, outFrame: 146, shadow: { color: '#4a0f0a', blur: 40, offsetX: 0, offsetY: 16 } }),
     photo('Photo 2', { x: 145, y: 265, width: 650, height: 620 }, { rotation: -5, inFrame: 78, outFrame: 146 }),
     build('rectangle', 'Card', { x: 260, y: 930, width: 720, height: 780, fill: cream, inFrame: 78, outFrame: 146, shadow: { color: '#4a0f0a', blur: 40, offsetX: 0, offsetY: 16 }, animate: { rotation: [[92, 14], [110, 4]], x: [[92, 1120], [110, 260]] } }),
@@ -99,10 +101,10 @@ export const graduation = () => {
   const gold = '#e8c15a'
   return assemble('Graduation', length, '#0e0e10', [
     photo('Photo 1', { x: 0, y: 0, width: 1080, height: 1920 }, { outFrame: 100, animate: drift(0, 99) }),
-    build('rectangle', 'Shade', { x: 0, y: 860, width: 1080, height: 1060, fill: '#000000', gradient: { type: 'linear', angle: 90, color: '#000000', startOpacity: 0, endOpacity: 0.92 }, outFrame: 100 }),
-    text('Class', 1130, 60, 'CLASS OF 2026', { fontStyle: 'bold', fill: gold, outFrame: 100, animate: rise(1130, 8) }),
-    text('Name', 1220, 132, 'Your Name', { fontFamily: SERIF, fontStyle: 'bold', fill: '#ffffff', x: 40, width: 1000, outFrame: 100, animate: rise(1220, 14) }),
-    text('Degree', 1410, 54, 'Bachelor of Laws', { fill: '#e9e2d0', outFrame: 100, animate: rise(1410, 22) }),
+    build('rectangle', 'Shade', { x: 0, y: 760, width: 1080, height: 1160, fill: '#000000', gradient: { type: 'linear', angle: 90, color: '#0b0a08', startOpacity: 0, endOpacity: 1 }, outFrame: 100 }),
+    text('Class', 1190, 50, 'CLASS OF 2027', { fontFamily: 'Geist Variable, Segoe UI, sans-serif', letterSpacing: 12, fontStyle: 'bold', fill: gold, outFrame: 100, animate: rise(1190, 8) }),
+    text('Name', 1270, 176, 'Your Name', { fontFamily: SERIF, fontStyle: 'bold', fill: '#ffffff', x: 40, width: 1000, outFrame: 100, animate: rise(1270, 14) }),
+    text('Degree', 1510, 54, 'Bachelor of Laws', { fill: '#e9e2d0', outFrame: 100, animate: rise(1510, 22) }),
     build('rectangle', 'Frame', { x: 150, y: 330, width: 780, height: 880, fill: gold, gradient: { type: 'linear', angle: 40, color: '#8a6420', startOpacity: 1, endOpacity: 1 }, cornerRadius: 28, inFrame: 100, animate: pop(100) }),
     photo('Photo 2', { x: 170, y: 350, width: 740, height: 840 }, { radius: 0.05, inFrame: 100, animate: pop(100) }),
     text('Thanks', 1290, 104, 'We did it!', { fontFamily: SERIF, fontStyle: 'italic bold', fill: gold, inFrame: 100, animate: rise(1290, 112) }),
@@ -127,7 +129,7 @@ export const wedding = () => {
     photo('Photo 2', { x: 0, y: 0, width: 1080, height: 1920 }, { inFrame: 110, animate: drift(110, 209) }),
     build('rectangle', 'Tint', { x: 0, y: 0, width: 1080, height: 1920, fill: '#12251b', opacity: 0.55, inFrame: 110 }),
     text('Save', 640, 116, 'Save the date', { fontFamily: SCRIPT, fill: '#f3dfae', x: 40, width: 1000, inFrame: 110, animate: rise(640, 122, 40) }),
-    text('Date', 850, 92, '12 December 2026', { fontFamily: SERIF, fontStyle: 'bold', fill: '#ffffff', x: 40, width: 1000, inFrame: 110, animate: rise(850, 132, 40) }),
+    text('Date', 850, 92, '12 December 2027', { fontFamily: SERIF, fontStyle: 'bold', fill: '#ffffff', x: 40, width: 1000, inFrame: 110, animate: rise(850, 132, 40) }),
     text('Place', 1000, 50, 'Name of the venue, city', { fontFamily: SERIF, fill: '#ffffff', inFrame: 110, animate: rise(1000, 142, 40) }),
     ...cut('fadeBlack', 110, length, '#f7f1e6'),
   ], REEL)

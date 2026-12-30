@@ -1,0 +1,450 @@
+ROLE:
+Act as a senior full-stack software engineer, frontend architect,
+UI/UX designer, and test engineer.
+
+PROJECT:
+MotionStudio – A browser-based 2D animation editor that will
+eventually support cloud projects and Windows desktop installation.
+
+OBJECTIVE:
+Build Milestone 1 end to end.
+
+The application must be a functional animation editor foundation,
+not a static dashboard or landing-page mockup.
+
+TECHNOLOGY STACK:
+- React
+- TypeScript
+- Vite
+- Konva.js
+- react-konva
+- Zustand for state management
+- Zod for runtime validation
+- CSS Modules or organized CSS
+- Vitest for unit testing
+- Playwright for browser testing
+- npm for package management
+- Cloudflare Pages for deployment
+
+Use compatible stable package versions.
+Do not introduce unnecessary dependencies.
+
+MILESTONE 1 FEATURES:
+
+1. APPLICATION SHELL
+
+Create a professional desktop-style application interface.
+
+Main layout:
+
+TOP BAR:
+- MotionStudio logo/name
+- Project name
+- New Project button
+- Save indicator
+- Undo and Redo buttons
+- Preview button
+
+LEFT SIDEBAR:
+- Selection tool
+- Rectangle tool
+- Circle tool
+- Text tool
+- Future image tool placeholder
+
+CENTER:
+- Main animation canvas
+- White or configurable canvas background
+- Canvas boundaries
+- Zoom controls
+- Fit-to-screen control
+- Selection outlines
+
+RIGHT SIDEBAR:
+- Properties panel
+- Object X and Y coordinates
+- Width and height
+- Rotation
+- Opacity
+- Fill color
+- Object visibility
+- Object locking
+
+BOTTOM PANEL:
+- Timeline placeholder
+- Frame ruler
+- Playhead
+- Layer rows
+- Current frame indicator
+
+2. CANVAS ENGINE
+
+Implement the canvas using react-konva.
+
+Required operations:
+- Create rectangles.
+- Create circles.
+- Create text objects.
+- Select objects.
+- Drag objects.
+- Resize objects.
+- Rotate objects.
+- Delete selected objects.
+- Change object colors.
+- Change object dimensions.
+- Change object position.
+- Support multiple objects.
+- Maintain correct layer ordering.
+
+Use Konva Transformer for resizing and rotation.
+
+The canvas should support a configurable logical resolution,
+initially 1280 x 720, with responsive display scaling.
+
+3. LAYER MANAGEMENT
+
+Implement a working layer manager.
+
+Each layer must have:
+- Unique ID
+- Name
+- Object type
+- Position
+- Dimensions
+- Rotation
+- Opacity
+- Visibility
+- Lock state
+- Z-index
+
+Allow users to:
+- Rename layers.
+- Delete layers.
+- Hide and show layers.
+- Lock and unlock layers.
+- Select a layer from the sidebar.
+- Change layer ordering.
+
+4. STATE MANAGEMENT
+
+Use Zustand.
+
+Create separate stores or clearly separated state slices for:
+- Project state
+- Canvas state
+- Layer state
+- Selection state
+- Editor UI state
+
+Do not put all application logic in App.tsx.
+
+Use UUIDs for object identities.
+
+Use immutable state updates.
+
+5. PROJECT PERSISTENCE
+
+For Milestone 1:
+- Save projects in browser localStorage.
+- Automatically save changes with a debounce.
+- Restore the last saved project after refreshing.
+- Add a manual Save button.
+- Add a New Project action.
+- Add basic project metadata.
+
+Do not implement cloud authentication yet.
+
+Prepare a clean persistence interface so Supabase can
+replace or extend local persistence in Milestone 3.
+
+6. PROJECT DATA STRUCTURE
+
+Use this conceptual structure:
+
+Project:
+- id
+- name
+- width
+- height
+- fps
+- createdAt
+- updatedAt
+- scenes[]
+
+Scene:
+- id
+- name
+- durationFrames
+- background
+- layers[]
+
+Layer:
+- id
+- name
+- type
+- x
+- y
+- width
+- height
+- rotation
+- opacity
+- fill
+- visible
+- locked
+- zIndex
+- text (where applicable)
+
+Validate persisted project data using Zod.
+
+Add a schema version field for future migrations.
+
+7. ANIMATION ENGINE PREPARATION
+
+Do not build the complete timeline engine yet.
+
+However:
+- Design the data model to support keyframes.
+- Separate animation logic from Konva rendering.
+- Avoid coupling project persistence to React components.
+- Keep object properties extensible.
+- Create appropriate TypeScript interfaces.
+
+8. USER EXPERIENCE
+
+Design a premium, professional desktop editing environment.
+
+Visual direction:
+- Dark professional interface.
+- Charcoal background.
+- Subtle borders.
+- Neutral text.
+- Clear active-tool indicators.
+- Consistent spacing.
+- Minimal visual clutter.
+- Smooth panel interactions.
+
+The canvas should remain the primary visual focus.
+
+Avoid excessive gradients, unnecessary animations,
+oversized cards and generic dashboard layouts.
+
+The editor must work on Windows desktop browsers
+and remain usable on smaller screens.
+
+9. FOLDER STRUCTURE
+
+Use this structure:
+
+src/
+  app/
+    App.tsx
+    routes.tsx
+
+  components/
+    layout/
+      TopBar.tsx
+      LeftToolbar.tsx
+      RightPropertiesPanel.tsx
+      BottomTimeline.tsx
+
+  editor/
+    canvas/
+      AnimationCanvas.tsx
+      CanvasObject.tsx
+      CanvasTransformer.tsx
+
+    layers/
+      LayerPanel.tsx
+      LayerItem.tsx
+
+    properties/
+      PropertiesPanel.tsx
+
+    tools/
+      SelectionTool.tsx
+      RectangleTool.tsx
+      CircleTool.tsx
+      TextTool.tsx
+
+  engine/
+    types.ts
+    project-schema.ts
+    project-serializer.ts
+
+  stores/
+    editor-store.ts
+    project-store.ts
+    selection-store.ts
+
+  services/
+    persistence/
+      local-storage.ts
+
+  hooks/
+  styles/
+  utils/
+
+tests/
+  unit/
+  e2e/
+
+10. CODING STANDARDS
+
+- Use TypeScript strict mode.
+- Avoid any unless justified.
+- Use reusable components.
+- Separate business logic from UI.
+- Follow clean code conventions.
+- Use meaningful variable and function names.
+- Handle errors explicitly.
+- Avoid unnecessary re-renders.
+- Avoid duplicated logic.
+- Document complex algorithms.
+- Do not create placeholder functionality
+  that appears operational but does nothing.
+
+11. SECURITY REQUIREMENTS
+
+- Validate all imported project JSON.
+- Handle malformed localStorage data safely.
+- Never execute imported project content.
+- Avoid unsafe HTML rendering.
+- Do not introduce hardcoded credentials.
+- Keep future Supabase secrets out of frontend code.
+- Prevent unsafe file import behavior.
+- Use safe DOM rendering.
+- Include appropriate Content Security Policy planning.
+
+12. TESTING REQUIREMENTS
+
+Write tests for:
+
+- Project creation.
+- Object creation.
+- Object deletion.
+- Object selection.
+- Property updates.
+- Layer visibility.
+- Layer locking.
+- Project serialization.
+- Project deserialization.
+- Invalid project data.
+- Local persistence.
+- Restoration after refresh.
+
+Run:
+- npm run typecheck
+- npm run lint
+- npm run test
+- npm run build
+
+Add browser E2E tests for the essential editor workflow.
+
+Fix all errors before declaring the milestone complete.
+
+13. REQUIRED PACKAGE SCRIPTS
+
+Provide:
+- npm run dev
+- npm run build
+- npm run preview
+- npm run test
+- npm run test:watch
+- npm run typecheck
+- npm run lint
+- npm run test:e2e
+
+14. DEPLOYMENT
+
+Prepare the application for Cloudflare Pages.
+
+Requirements:
+- Production build must succeed.
+- SPA routing must work.
+- No server-side secret keys.
+- Environment configuration must be documented.
+- Provide deployment instructions.
+- Connect the GitHub repository to Cloudflare Pages.
+- Use the Vite build command: npm run build.
+- Use dist as the build output directory.
+
+After deployment, provide the public URL.
+
+15. DOCUMENTATION
+
+Create:
+
+README.md
+
+Include:
+- Project overview.
+- Technology stack.
+- Prerequisites.
+- Installation instructions.
+- How to run locally.
+- How to test.
+- How to build.
+- How to deploy.
+- Current limitations.
+- Future milestone roadmap.
+
+16. GIT WORKFLOW
+
+Initialize Git if necessary.
+
+Create a meaningful .gitignore.
+
+Recommend these commits:
+
+1. chore: initialize MotionStudio application
+2. feat: build desktop editor layout
+3. feat: implement interactive canvas
+4. feat: add layer and property management
+5. feat: implement local project persistence
+6. test: add editor unit and e2e tests
+7. docs: document setup and deployment
+
+17. FINAL ACCEPTANCE CRITERIA
+
+The milestone is complete only when:
+
+- The application starts locally.
+- The editor interface is functional.
+- Users can create rectangles, circles and text.
+- Users can select, move and resize objects.
+- Users can manage layers.
+- Users can change object properties.
+- Projects persist after browser refresh.
+- TypeScript checks pass.
+- Tests pass.
+- Production build succeeds.
+- The application is accessible through a public URL.
+
+EXECUTION INSTRUCTIONS:
+
+First inspect the project directory.
+
+Then explain the proposed implementation briefly.
+
+Create the actual project files and implement the application.
+
+Do not stop after producing a plan or code snippets.
+
+Run the application, execute the tests, fix errors,
+and prepare the deployment.
+
+If credentials or account access are required,
+request them through the appropriate secure setup process.
+Never invent credentials or claim deployment succeeded
+without verifying it.
+
+At completion, report:
+1. What was implemented.
+2. Files and architecture created.
+3. Commands used.
+4. Tests and their results.
+5. Known limitations.
+6. Git commit recommendations.
+7. Public deployment URL, if deployment succeeded.
+8. The recommended next step: Milestone 2.
+

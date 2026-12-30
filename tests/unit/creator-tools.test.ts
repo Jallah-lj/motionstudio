@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { resolveLayerAtFrame, upsertKeyframe } from '../../src/engine/animation'
-import { autoEdit, liveliestStart, planCuts } from '../../src/engine/auto-edit'
+import { sourceSeconds } from '../../src/engine/clip-timing'
+import { NEUTRAL_ADJUST } from '../../src/engine/layer-looks'
+import { autoEdit, liveliestStart, planCuts, rhythmOf } from '../../src/engine/auto-edit'
 import type { EditItem } from '../../src/engine/auto-edit'
 import { createCaptionLayer, wordsToCaptions } from '../../src/engine/captions'
 import { edgeColor, keyPixels, keySettings } from '../../src/engine/chroma'
@@ -254,6 +256,54 @@ describe('auto edit', () => {
 
   it.each([['wide', 1920, 1080], ['square', 1080, 1080]] as const)('makes valid videos of every style on a %s canvas', (_, width, height) => {
     for (const { id } of EDIT_STYLES) expectValid(withEmbedded(autoEdit({ items, style: id, width, height, seconds: 30, music: null, title: 'A title with quite a few words in it', ending: 'Bye', keepSound: true })))
+  })
+
+  it('changes the speed of real clips only within what was filmed, and not when their sound is kept', () => {
+    const film = (keepSound: boolean) => autoEdit({ items: [{ kind: 'video', asset: clip('v', 12) }, { kind: 'video', asset: clip('w', 9) }], style: 'velocity', width: 1080, height: 1920, seconds: 12, music: null, title: '', ending: '', keepSound })
+    const videos = film(false).scenes[0].layers.filter((layer) => layer.type === 'video')
+    const ramped = videos.filter((layer) => layer.ramp)
+    expect(ramped.length).toBeGreaterThan(2)
+    for (const layer of ramped) {
+      const length = layer.assetId === 'v' ? 12 : 9
+      expect(sourceSeconds(layer, layer.inFrame, 30)).toBeGreaterThanOrEqual(-0.01)
+      expect(sourceSeconds(layer, layer.outFrame!, 30)).toBeLessThanOrEqual(length + 0.05)
+      expect(Math.min(...layer.ramp!.points.map(({ speed }) => speed))).toBeLessThan(0.6)
+    }
+    expect(film(true).scenes[0].layers.some((layer) => layer.type === 'video' && layer.ramp)).toBe(false)
+  })
+
+  it('holds the first and the last picture of a film longer, and lets quick edits gather speed', () => {
+    const lengths = (group: 'cinema' | 'action') => { const cuts = planCuts(8, 1.5, 12, Array.from({ length: 1500 }, (_, i) => i / 100), rhythmOf({ group, pace: 1.5 })); return cuts.slice(1).map((cut, index) => cut - cuts[index]) }
+    const film = lengths('cinema')
+    const middle = film.slice(1, -1).reduce((sum, length) => sum + length, 0) / (film.length - 2)
+    expect(film[0]).toBeGreaterThan(middle * 1.15)
+    expect(film.at(-1)).toBeGreaterThan(middle * 1.3)
+    const quick = lengths('action')
+    expect(quick.at(-2)).toBeLessThan(quick[0] * 0.75)
+  })
+
+  it('fills the screen of a film with an upright photo, but shows a very tall one whole', () => {
+    const pictures = (height: number) => autoEdit({ items: [{ kind: 'photo', asset: photo('a', 900, height) }], style: 'feature-film', width: 1920, height: 1080, seconds: 5, music: null, title: '', ending: '', keepSound: false }).scenes[0].layers.filter((layer) => layer.type === 'image')
+    const narrowest = (height: number) => Math.min(...pictures(height).map((layer) => layer.width * layer.scale))
+    expect(narrowest(1200)).toBeGreaterThanOrEqual(1919)
+    expect(narrowest(1600)).toBeLessThan(1000)
+  })
+
+  it('keeps the camera moving through a dissolve', () => {
+    const { layers } = autoEdit({ items: [items[0], { kind: 'photo', asset: photo('c', 1080, 1920) }], style: 'feature-film', width: 1080, height: 1920, seconds: 12, music: null, title: '', ending: '', keepSound: false }).scenes[0]
+    const first = layers.find((layer) => layer.type === 'image')!
+    const at = (frame: number) => resolveLayerAtFrame(first, frame).scale
+    expect(at(first.outFrame! - 1)).not.toBeCloseTo(at(first.outFrame! - 8), 4)
+  })
+
+  it('balances the light of a picture before the look goes on, and films come from black and go back to it', () => {
+    const dark = { ...NEUTRAL_ADJUST, brightness: 40, shadows: 30 }
+    const { layers, durationFrames } = autoEdit({ items: [{ ...items[0], light: dark } as EditItem, items[2]], style: 'cinematic', width: 1080, height: 1920, seconds: 10, music: null, title: 'Hi', ending: '', keepSound: false }).scenes[0]
+    const adjustOf = (id: string) => layers.find((layer) => layer.type === 'image' && layer.assetId === id && layer.adjust) as { adjust: { brightness: number } }
+    expect(adjustOf('a').adjust.brightness).toBeGreaterThan(adjustOf('b').adjust.brightness + 15)
+    expect(layers.at(-1)).toMatchObject({ name: 'Fade out', outFrame: durationFrames })
+    const finish = layers.find(({ name }) => name === 'Film finish')!
+    expect(finish.zIndex).toBeLessThan(layers.find(({ name }) => name === 'Title')!.zIndex)
   })
 
   it('works with one photo, no music and a long title', () => {

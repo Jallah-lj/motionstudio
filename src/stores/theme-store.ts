@@ -25,10 +25,8 @@ function readChoice(): ThemeChoice {
   }
 }
 
-function resolve(choice: ThemeChoice): Theme {
-  if (choice !== 'system') return choice
-  return window.matchMedia?.(LIGHT_QUERY).matches ? 'light' : 'dark'
-}
+export const systemTheme = (): Theme => (window.matchMedia?.(LIGHT_QUERY).matches ? 'light' : 'dark')
+const resolve = (choice: ThemeChoice): Theme => (choice === 'system' ? systemTheme() : choice)
 
 export const useThemeStore = create<ThemeState>()((set) => ({
   choice: readChoice(),
@@ -45,8 +43,10 @@ export const useThemeStore = create<ThemeState>()((set) => ({
 
 /** Keeps the page in step with the store, the system setting and other open tabs. */
 export function startTheme(): void {
+  const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
   const apply = (theme: Theme) => {
     document.documentElement.dataset.theme = theme
+    if (bar) bar.content = theme === 'light' ? '#f7f3eb' : '#0b0a08'
   }
   apply(useThemeStore.getState().theme)
   useThemeStore.subscribe((state) => apply(state.theme))

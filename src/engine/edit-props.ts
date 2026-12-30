@@ -23,11 +23,11 @@ interface Device {
   radius: number
 }
 const DEVICES: Record<FrameId, Device> = {
-  tv: { room: [0.66, 0.6], at: 0.46, change: 'static', sway: 0, radius: 0.42 },
-  phone: { room: [0.64, 0.8], at: 0.48, change: 'swipe', sway: 13, radius: 0.28 },
-  laptop: { room: [0.86, 0.68], at: 0.44, change: 'wipe', sway: 9, radius: 0.02 },
-  billboard: { room: [0.92, 0.62], at: 0.4, change: 'wipe', sway: 0, radius: 0 },
-  frame: { room: [0.74, 0.64], at: 0.46, change: 'fade', sway: 0, radius: 0 },
+  tv: { room: [0.66, 0.6], at: 0.46, change: 'static', sway: 7, radius: 0.42 },
+  phone: { room: [0.64, 0.8], at: 0.48, change: 'swipe', sway: 23, radius: 0.28 },
+  laptop: { room: [0.86, 0.68], at: 0.44, change: 'wipe', sway: 15, radius: 0.02 },
+  billboard: { room: [0.92, 0.62], at: 0.4, change: 'wipe', sway: 7, radius: 0 },
+  frame: { room: [0.74, 0.64], at: 0.46, change: 'fade', sway: 7, radius: 0 },
 }
 
 const whole = ({ width, height }: Canvas): Box => ({ x: 0, y: 0, width, height })

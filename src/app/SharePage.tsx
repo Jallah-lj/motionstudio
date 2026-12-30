@@ -11,7 +11,7 @@ import { Icons } from '../components/icons'
 import { MusicCredits } from '../components/ui/MusicCredits'
 import { musicCredits } from '../engine/credits'
 import { Logo } from '../components/ui/Logo'
-import { ThemeMenu } from '../components/ui/ThemeSwitch'
+import { ThemeToggle } from '../components/ui/ThemeSwitch'
 import styles from './SharePage.module.css'
 
 type LoadState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; project: Project; mode: ShareMode; maker: string }
@@ -40,6 +40,8 @@ export function SharePage({ shareId, onUse }: { shareId: string; onUse: (templat
     document.title = state.status === 'ready' ? `${state.project.name} · MotionStudio` : 'Shared animation · MotionStudio'
   }, [state])
 
+  if (state.status === 'loading') return null
+
   return (
     <div className={styles.page}>
       <header className={styles.header}>
@@ -53,14 +55,9 @@ export function SharePage({ shareId, onUse }: { shareId: string; onUse: (templat
           </h1>
         )}
         {state.status === 'ready' && <span className={styles.badge}>{state.mode === 'watch' ? 'View only' : 'Template'}</span>}
-        <ThemeMenu />
+        <ThemeToggle />
       </header>
       <main className={styles.main}>
-        {state.status === 'loading' && (
-          <div className={styles.message} role="status">
-            Loading animation…
-          </div>
-        )}
         {state.status === 'error' && (
           <div className={styles.message} role="alert" data-testid="share-error">
             {state.message}

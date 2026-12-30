@@ -1,3 +1,5 @@
+import { CircleHelp } from 'lucide-react'
+import { openHelp } from '../../app/help-navigation'
 import { MotionMark } from '../../motion-ai/MotionMark'
 import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
@@ -6,7 +8,6 @@ import { IconButton } from '../ui/IconButton'
 import { getDesktop } from '../../services/desktop'
 import { openProjectFile, saveProject, saveProjectAs } from '../../services/project-files'
 import { useDesktopUpdate } from '../../hooks/useDesktopUpdate'
-import { useSlimBar } from '../../hooks/usePhoneLayout'
 import { isApplePhone } from '../../utils/download'
 import { importProjectFile } from '../../services/project-session'
 import { useEditorStore } from '../../stores/editor-store'
@@ -19,7 +20,7 @@ import { ShareDialog } from './ShareDialog'
 import { ProjectMenu } from './ProjectMenu'
 import { UpdateDialog } from './UpdateDialog'
 import { Logo } from '../ui/Logo'
-import { ThemeMenu } from '../ui/ThemeSwitch'
+import { ThemeToggle } from '../ui/ThemeSwitch'
 import styles from './TopBar.module.css'
 
 const SAVE_LABELS: Record<SaveStatus, string> = {
@@ -49,7 +50,6 @@ export function TopBar() {
   const notify = useEditorStore((state) => state.notify)
   const setWelcomeOpen = useEditorStore((state) => state.setWelcomeOpen)
   const updateVersion = useDesktopUpdate()
-  const slim = useSlimBar()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [nameDraft, setNameDraft] = useState<string | null>(null)
   const [dialog, setDialog] = useState<'export' | 'share' | 'update' | null>(null)
@@ -186,8 +186,11 @@ export function TopBar() {
 
       <div className={styles.divider} />
 
-      <ThemeMenu className={styles.wideOnly} />
-      {!slim && <AccountMenu />}
+      <button type="button" className={styles.help} title="Help Center and problem reports" data-testid="editor-help" onClick={openHelp}>
+        <CircleHelp size={17} /><span>Help</span>
+      </button>
+      <ThemeToggle />
+      <AccountMenu />
 
       <IconButton
         label={motionOpen ? 'Show properties' : rightPanelOpen ? 'Hide side panel' : 'Show side panel'}

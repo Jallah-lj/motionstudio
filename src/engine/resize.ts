@@ -103,6 +103,7 @@ function moveTo({ layer, box }: Placed, target: Box, from: Size, to: Size, cover
     height: Math.max(1, layer.height * k),
     strokeWidth: layer.strokeWidth * k,
     ...(layer.fire ? { fire: { ...layer.fire, height: clamp(layer.fire.height * k, 1, LIMITS.maxFireHeight) } } : {}),
+    ...(layer.solid ? { solid: { ...layer.solid, depth: clamp(layer.solid.depth * k, 1, LIMITS.maxSolidDepth), edge: clamp(layer.solid.edge * k, 0, LIMITS.maxSolidDepth / 4) } } : {}),
     ...(layer.tiltAround ? { tiltAround: { x: layer.tiltAround.x * k, y: layer.tiltAround.y * k } } : {}),
     shadow: layer.shadow && { ...layer.shadow, blur: layer.shadow.blur * k, offsetX: layer.shadow.offsetX * k, offsetY: layer.shadow.offsetY * k },
     animation: { tracks: mapTracks(layer, { x, y, width: scale, height: scale }) },

@@ -6,7 +6,7 @@ const sample = (name: string) => resolve(`src/assets/samples/${name}.webp`)
 
 test('templates are sorted by kind and take a photo or a video', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByTestId('templates-all')).toHaveText('All 84')
+  await expect(page.getByTestId('templates-all')).toHaveText('All 110')
   await expect(page.getByTestId('template-boarding-pass')).toHaveCount(0)
   await page.getByTestId('templates-print').click()
   await expect(page.getByTestId('template-boarding-pass')).toBeVisible()
@@ -52,7 +52,7 @@ test('a pro animation is applied to a photo, can be undone, and plays', async ({
 
 test('an auto edit on a television brings the television with it', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByTestId('pro-edits-all')).toHaveText('See all 69')
+  await expect(page.getByTestId('pro-edits-all')).toHaveText('See all 73')
   await page.getByTestId('pro-edit-retro-tv').click()
   await page.getByTestId('auto-edit-files').setInputFiles([sample('ocean'), sample('villa'), sample('collection')])
   await expect(page.getByTestId('auto-edit-item')).toHaveCount(3)
@@ -69,7 +69,7 @@ test.describe('on a phone', () => {
   test('the gallery fits the screen', async ({ page }) => {
     await page.goto('/')
     await page.getByTestId('templates-fire').click()
-    await expect(page.getByTestId('template-hot-sale')).toBeVisible()
+    await expect(page.getByTestId('template-fire-portrait')).toBeVisible()
     expect(await page.getByTestId('welcome-dialog').evaluate((home) => home.scrollWidth - home.clientWidth)).toBeLessThanOrEqual(0)
   })
 })

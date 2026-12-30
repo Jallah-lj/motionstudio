@@ -21,8 +21,9 @@ export function Modal({ title, onClose, children, testId, locked, size = 'normal
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
-    const first = dialogRef.current?.querySelector<HTMLElement>('input, select, button:not([data-close])')
-    ;(first ?? dialogRef.current)?.focus()
+    const first = dialogRef.current?.querySelector<HTMLElement>('input, select, button:not([data-close]), textarea[data-initial-focus]')
+    const wanted = dialogRef.current?.querySelector<HTMLElement>('[data-initial-focus]')
+    ;(wanted ?? first ?? dialogRef.current)?.focus()
     return () => previous?.focus?.()
   }, [])
 

@@ -45,6 +45,7 @@ function LayerItemComponent({
 }: LayerItemProps) {
   const [editing, setEditing] = useState(false)
   const [dragOver, setDragOver] = useState(false)
+  const [dragging, setDragging] = useState(false)
 
   const finishRename = (value: string) => {
     setEditing(false)
@@ -65,6 +66,7 @@ function LayerItemComponent({
       data-grouped={layer.groupId !== null || undefined}
       data-hidden={!layer.visible || undefined}
       data-drag-over={dragOver || undefined}
+      data-dragging={dragging || undefined}
       data-testid="layer-item"
       data-layer-id={layer.id}
       aria-selected={selected}
@@ -75,7 +77,9 @@ function LayerItemComponent({
         event.dataTransfer.effectAllowed = 'move'
         event.dataTransfer.setData('text/plain', layer.id)
         onDragStart(layer.id)
+        setDragging(true)
       }}
+      onDragEnd={() => setDragging(false)}
       onDragOver={(event) => {
         event.preventDefault()
         setDragOver(true)
@@ -122,9 +126,9 @@ function LayerItemComponent({
         </span>
       )}
       <span className={styles.actions} onClick={stop}>
-        <IconButton size="sm" label="Move up" icon={<Icons.ChevronUp />} disabled={isTop} onClick={() => onMove(layer.id, 'forward')} className={styles.hoverAction} />
-        <IconButton size="sm" label="Move down" icon={<Icons.ChevronDown />} disabled={isBottom} onClick={() => onMove(layer.id, 'backward')} className={styles.hoverAction} />
-        <IconButton size="sm" label="Delete layer" icon={<Icons.Trash />} onClick={() => onDelete(layer.id)} className={styles.hoverAction} />
+        <IconButton size="sm" label="Move up" icon={<Icons.ChevronUp />} disabled={isTop} onClick={() => onMove(layer.id, 'forward')} className={styles.revealAction} />
+        <IconButton size="sm" label="Move down" icon={<Icons.ChevronDown />} disabled={isBottom} onClick={() => onMove(layer.id, 'backward')} className={styles.revealAction} />
+        <IconButton size="sm" label="Delete layer" icon={<Icons.Trash />} onClick={() => onDelete(layer.id)} className={`${styles.revealAction} ${styles.deleteAction}`} />
         <IconButton
           size="sm"
           label={layer.locked ? 'Unlock layer' : 'Lock layer'}

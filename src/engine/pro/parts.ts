@@ -9,7 +9,7 @@ import type { FrameId, PropId } from '../props'
 import { build } from '../template-parts'
 import type { LayerSpec, Tracks } from '../template-parts'
 
-import type { AnimatableProperty, EasingName, ImageLayer, Layer, TextMotion, TextMotionKind, TextUnit } from '../types'
+import type { AnimatableProperty, EasingName, ImageLayer, Layer, LayerSolid, SolidMaterial, TextMotion, TextMotionKind, TextUnit } from '../types'
 import { NEUTRAL_ADJUST as NEUTRAL } from '../layer-looks'
 import type { BezierCurve } from '../../utils/bezier'
 import { upsertKeyframe } from '../animation'
@@ -18,10 +18,11 @@ import { upsertKeyframe } from '../animation'
 
 export const WIDE = { width: 1920, height: 1080 }
 export const SQUARE = { width: 1080, height: 1080 }
-export const HEAVY = 'Arial Black, Arial, sans-serif'
-export const TALL = 'Impact, Haettenschweiler, Arial Narrow, sans-serif'
+export const HEAVY = 'Archivo Black, Arial Black, Arial, sans-serif'
+export const TALL = 'Anton, Impact, Haettenschweiler, Arial Narrow, sans-serif'
 export const DIDONE = 'Bodoni Moda Variable, Bodoni MT, Didot, Georgia, serif'
 export const CLEAN = 'Geist Variable, Segoe UI, Arial, sans-serif'
+export const CODE = 'Geist Mono Variable, Cascadia Code, Consolas, monospace'
 export const TYPED = 'Courier New, Courier, monospace'
 
 type Spec = LayerSpec & { radius?: number }
@@ -119,6 +120,14 @@ export const letters = (kind: TextMotionKind, by: TextUnit = 'letter', frames = 
 export const glow = (color: string, blur = 40) => ({ shadow: { color, blur, offsetX: 0, offsetY: 0 } })
 export const lift = (blur = 40, offsetY = 20, color = '#000000') => ({ shadow: { color, blur, offsetX: 0, offsetY } })
 export const fade = (from: string, to: string, angle = 90): LayerSpec => ({ fill: from, gradient: { type: 'linear', angle, color: to, startOpacity: 1, endOpacity: 1 } })
+/** The soft shadow under something that stands or floats above the floor, darkest in the middle. */
+export const footprint = (x: number, y: number, width: number, height: number, color = '#000000', opacity = 0.6, spec: LayerSpec = {}): Layer =>
+  circle('Contact shadow', x, y, width, color, { y: y - height / 2, height, opacity, mask: { shape: 'ellipse', x: 0.5, y: 0.5, width: 0.46, height: 0.36, rotation: 0, feather: 100, round: 0, invert: false }, ...spec })
+/** A solid object: its material, thickness and rounded edges, and how much the floor mirrors it. */
+export const solid = (material: SolidMaterial, depth: number, edge = 6, floor = 0, light = 0): { solid: LayerSolid } => ({ solid: { material, depth, edge, floor, light } })
+/** A soft pool of light on a wall. */
+export const pool = (x: number, y: number, size: number, color: string, strength: number, spec: LayerSpec = {}): Layer =>
+  circle('Light', x, y, size, color, { gradient: { type: 'radial', angle: 0, color, startOpacity: strength, endOpacity: 0 }, ...spec })
 /** Darkens towards one side so words can be read. */
 export const shade = (x: number, y: number, width: number, height: number, angle = 90, strength = 0.85, color = '#000000'): Layer =>
   rect('Shade', x, y, width, height, color, { gradient: { type: 'linear', angle, color, startOpacity: 0, endOpacity: strength } })
@@ -129,7 +138,7 @@ export const ground = (size: Pick<Box, 'width' | 'height'>, height: number, heat
 
 export const appear = (frame: number, length = 12): Tracks => ({ opacity: [[frame, 0], [frame + length, 1]] })
 export const slide = (property: 'x' | 'y', to: number, distance: number, frame: number, length = 20): Tracks => ({ [property]: [[frame, to + distance, GLIDE], [frame + length, to]], opacity: [[frame, 0], [frame + 8, 1]] })
-export const grow = (property: 'width' | 'height', to: number, frame: number, length = 20): Tracks => ({ [property]: [[frame, 1, GLIDE], [frame + length, to]] })
+export const grow = (property: 'width' | 'height', to: number, frame: number, length = 20): Tracks => ({ [property]: [[frame, 1, GLIDE], [frame + length, to]], opacity: [[Math.max(0, frame - 1), frame > 0 ? 0 : 1, 'hold'], [Math.max(1, frame), 1]] })
 
 /** Repeats something with its index. */
 export const times = <T>(count: number, make: (index: number) => T): T[] => Array.from({ length: count }, (_, index) => make(index))
@@ -150,4 +159,4 @@ export function card(x: number, y: number, width: number, height: number, turn: 
   const { fill, ...spec } = back
   return [rect('Card', x, y, width, height, fill, { rotation: turn, ...spec }), ...tilted(x, y, width, height, turn, layers).map((layer) => ({ ...layer, rotation: layer.rotation + turn }))]
 }
-export const SCRIPTED = 'Segoe Script, Bradley Hand, Snell Roundhand, cursive'
+export const SCRIPTED = 'Caveat Variable, Segoe Script, Bradley Hand, cursive'

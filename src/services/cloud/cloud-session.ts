@@ -202,9 +202,11 @@ export async function syncNow(): Promise<boolean> {
 
 /** Returns what went wrong, or null when the report was sent. */
 export async function sendReport(report: ProblemReport): Promise<string | null> {
-  if (!backend) return 'Reports cannot be sent from this version.'
   try {
-    await backend.sendReport(report)
+    // Direct Help Center visits can send a report without opening a project or starting a sync session.
+    const service = backend ?? await loadBackend()
+    if (!service) return 'Reports cannot be sent from this version.'
+    await service.sendReport(report)
     return null
   } catch (error) {
     return messageOf(error, 'The report could not be sent.')

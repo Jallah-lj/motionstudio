@@ -63,7 +63,7 @@ export interface TrackedFrame extends TrackStep {
 /** Follows what is in the box through the video, forwards and backwards from `frame`. Places are in canvas pixels. */
 export async function followBox(project: Project, video: VideoLayer, durationFrames: number, frame: number, box: Tracking['box'], onProgress: (share: number) => void, signal: AbortSignal): Promise<TrackedFrame[]> {
   // The video by itself, placed as it is, without anything that would hide what is followed.
-  const plain: VideoLayer = { ...video, visible: true, opacity: 1, enter: null, exit: null, blend: null, mask: undefined, motionBlur: undefined, followPath: undefined, tiltX: undefined, tiltY: undefined, effects: undefined, fire: undefined, smooth: false }
+  const plain: VideoLayer = { ...video, visible: true, opacity: 1, enter: null, exit: null, blend: null, mask: undefined, motionBlur: undefined, followPath: undefined, tiltX: undefined, tiltY: undefined, effects: undefined, fire: undefined, solid: undefined, smooth: false }
   const scene = { ...selectActiveScene(useProjectStore.getState()), background: '#000000', layers: [plain], audio: [] }
   const from = Math.max(0, plain.inFrame)
   const to = Math.min(durationFrames, layerEnd(plain, durationFrames)) - 1

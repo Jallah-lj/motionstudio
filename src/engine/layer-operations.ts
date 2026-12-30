@@ -7,8 +7,8 @@ import { createId } from '../utils/id'
 import { sanitizeEnhance } from './sound-settings'
 import { sanitizeMask, withoutMaskTracks } from './masks'
 import { moveSpans, sanitizeBox, sanitizeSpans, sanitizeTextMotion } from './text-format'
-import { LIMITS } from './types'
-import type { KeyframeTracks, Layer, LayerFire, LayerPatch, LayerShadow, LayerType } from './types'
+import { LIMITS, SOLID_MATERIALS } from './types'
+import type { KeyframeTracks, Layer, LayerFire, LayerPatch, LayerShadow, LayerSolid, LayerType } from './types'
 
 /**
  * Pure, immutable operations on a scene's layer list. Every function returns a
@@ -109,6 +109,7 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
   if ('tiltAround' in patch) next.tiltAround = patch.tiltAround
   if ('effects' in patch) next.effects = cleanEffects(patch.effects)
   if ('fire' in patch) next.fire = patch.fire && sanitizeFire(patch.fire)
+  if ('solid' in patch) next.solid = patch.solid && sanitizeSolid(patch.solid)
   if (patch.zIndex !== undefined) next.zIndex = Math.max(0, Math.round(finite(patch.zIndex, layer.zIndex)))
 
   if (layer.type === 'text') {
@@ -172,6 +173,16 @@ function sanitizeFire({ height, heat, color, only, down }: LayerFire): LayerFire
     color: /^#[0-9a-fA-F]{6}$/.test(color) ? color.toLowerCase() : '#ff7a1a',
     ...(only ? { only } : {}),
     ...(down ? { down } : {}),
+  }
+}
+
+function sanitizeSolid({ depth, edge, material, light, floor }: LayerSolid): LayerSolid {
+  return {
+    depth: clamp(finite(depth, 40), 1, LIMITS.maxSolidDepth),
+    edge: clamp(finite(edge, 6), 0, LIMITS.maxSolidDepth / 4),
+    material: SOLID_MATERIALS.includes(material) ? material : 'matte',
+    light: clamp(finite(light, 0), -180, 180),
+    floor: Math.round(clamp(finite(floor, 0), 0, 100)),
   }
 }
 

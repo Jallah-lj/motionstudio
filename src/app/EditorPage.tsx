@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AutoEditAgain } from '../components/layout/AutoEditAgain'
 import { AutoEditDialog } from '../components/layout/AutoEditDialog'
 import { PasteLookDialog } from '../components/layout/PasteLookDialog'
+import { SettingsDialog } from '../components/layout/SettingsDialog'
 import { ReportDialog } from '../components/layout/ReportDialog'
 import { ResizeDialog } from '../components/layout/ResizeDialog'
 import { useEditorStore } from '../stores/editor-store'
@@ -28,6 +29,8 @@ import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { usePanelSizes } from '../hooks/usePanelSizes'
 import { usePlayback } from '../hooks/usePlayback'
 import { useSelectionPruning } from '../hooks/useSelectionPruning'
+import { HelpCenter } from './HelpCenter'
+import { useHelpOpen } from './help-navigation'
 import styles from './EditorPage.module.css'
 
 /** Desktop-style editor shell: top bar, tools, canvas, inspector and timeline. */
@@ -38,6 +41,7 @@ export function EditorPage() {
   useSelectionPruning()
   const shellRef = useRef<HTMLDivElement>(null)
   usePanelSizes(shellRef)
+  const helpOpen = useHelpOpen()
   const motionOpen = useEditorStore(state => state.motionOpen)
   const projectId = useProjectStore(state => state.project.id)
   const rulers = useCanvasStore((state) => state.rulers)
@@ -54,8 +58,8 @@ export function EditorPage() {
   }, [focus])
   const canvasLabel = focus === 'canvas' ? 'Restore workspace' : 'Maximize canvas'
 
-  return (
-    <div ref={shellRef} className={styles.shell} data-motion={motionOpen || undefined} data-focus={focus ?? undefined} data-rulers={rulers || undefined} data-testid="editor">
+  return (<>
+    <div inert={helpOpen} ref={shellRef} className={styles.shell} data-motion={motionOpen || undefined} data-focus={focus ?? undefined} data-rulers={rulers || undefined} data-testid="editor">
       <div className={styles.top}>
         <TopBar />
         {!motionOpen && <TopNotice />}
@@ -92,7 +96,8 @@ export function EditorPage() {
       <AuthDialog />
       <ConflictDialog />
     </div>
-  )
+    {helpOpen && <HelpCenter />}
+  </>)
 }
 
 function ProjectDialog() {
@@ -100,6 +105,7 @@ function ProjectDialog() {
   const setDialog = useEditorStore((state) => state.setProjectDialog)
   const close = () => setDialog(null)
   if (dialog === 'auto-edit') return <AutoEditDialog onClose={close} />
+  if (dialog === 'settings') return <SettingsDialog onClose={close} />
   if (dialog === 'report') return <ReportDialog onClose={close} />
   if (dialog === 'install') return <InstallDialog onClose={close} />
   return dialog === 'resize' ? <ResizeDialog onClose={close} /> : null
