@@ -8,7 +8,7 @@ import { FROM_STORE, Updates } from './updates.js'
 import { createWebContentHandler } from './web-content.js'
 
 const ORIGIN = 'app://motionstudio'
-const WEBSITE = 'https://motionstudio-9dz.pages.dev'
+const WEBSITE = 'https://motionstudioapp.com'
 const FLUSH_TIMEOUT_MS = 4000
 const WEB_ROOT = normalize(join(import.meta.dirname, app.isPackaged ? '../web' : '../../dist'))
 /** Files the user opened are readable by the page under this path, by token. */

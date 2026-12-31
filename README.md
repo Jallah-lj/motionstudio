@@ -236,6 +236,8 @@ npm run desktop:dist   # build the installer: desktop/release/MotionStudio-Setup
 
 ## Deployment (Cloudflare Pages)
 
+The public site is https://motionstudioapp.com/. Publish both the apex and www hostnames on the same Pages project. Browser storage is per origin. Leave the original Pages address accessible so users can open and export projects saved there.
+
 The app is a static SPA. It has no server code and no secrets.
 
 ### Option A: Git integration (recommended)
@@ -285,7 +287,7 @@ Share links need the `shares` rules from the same file, published on 21 December
 
 Google sign-in is on for the production build. It needs all three of these; for another domain or Firebase project, repeat them:
 
-1. The Google provider enabled in the Firebase console (Authentication → Sign-in method), and the site's domain listed under Authentication → Settings → Authorised domains. `motionstudio-9dz.pages.dev` is listed. Cloudflare preview URLs are not, so Google sign-in fails there.
+1. Enable the Google provider in Firebase Authentication → Sign-in method. Under Settings → Authorised domains, add `motionstudioapp.com` and `www.motionstudioapp.com`. Retain the original Pages hostname so users can still sign in there and recover local projects.
 2. `public/_headers` allowing `https://apis.google.com` in `script-src` and `https://motionstudio-a0e59.firebaseapp.com` in `frame-src`.
 3. `VITE_GOOGLE_SIGN_IN=true` in `.env.production`. Remove it to hide the button.
 
@@ -388,4 +390,4 @@ The button stays hidden until the website has TikTok's keys. In the Cloudflare P
 - `TIKTOK_DIRECT`: also in `wrangler.toml`. Set to `yes` only after TikTok has approved the scope `video.publish`; asking for it earlier makes connecting fail. People can then write the caption, choose who sees the video and post it without leaving MotionStudio. Without it, videos arrive as drafts.
 - `TIKTOK_TEST_CLIENT_KEY` and `TIKTOK_TEST_CLIENT_SECRET` (optional): the Sandbox's keys, the second one as an encrypted secret. With them, the Sandbox's target users can try direct posting at `/?tiktok=post`. Everyone else keeps the normal keys.
 
-The app at TikTok needs Login Kit and Content Posting API, the scopes `user.info.basic` and `video.upload`, and the redirect address `https://<site>/api/tiktok/callback`. Locally the button is hidden, since the server part only runs on Cloudflare.
+The app at TikTok needs Login Kit and Content Posting API, the scopes `user.info.basic` and `video.upload`, and the redirect address `https://motionstudioapp.com/api/tiktok/callback`. Register `https://www.motionstudioapp.com/api/tiktok/callback` too if serving both hosts. The callback must match the host that set the login cookie. Locally the button is hidden, since the server part only runs on Cloudflare.

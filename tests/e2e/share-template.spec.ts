@@ -50,6 +50,7 @@ test('a shared edit becomes someone else’s project, without the owner’s file
   await owner.getByTestId('share-maker').fill('Studio Star')
   await owner.getByTestId('share-create').click()
   const link = await owner.getByTestId('share-link').inputValue()
+  expect(new URL(link).origin).toBe('https://motionstudioapp.com')
   expect(sharedText(cloud)).toContain('Birthday reel')
   expect(sharedText(cloud)).not.toMatch(/family|holiday|data:video/)
 

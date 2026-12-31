@@ -6,7 +6,7 @@ TikTok approved the Direct Post review on December 29, 2026.
 ## 1. General Information
 **Full Name:** Jallah Lawuobah Lawee
 **Organization name:** MotionStudio
-**Organization website:** https://motionstudio-9dz.pages.dev/
+**Organization website:** https://motionstudioapp.com/
 **Describe your organization's work as it relates to TikTok:**
 
 MotionStudio is a video and motion graphics editor that runs in the browser and is open to everyone. People edit clips, add text, effects and music, and export a finished video. With TikTok's Content Posting API they can post that video to their own TikTok account, or send it there as a draft, without saving it and uploading it again. Each user connects their own account with Login Kit, and every post is started by the user.

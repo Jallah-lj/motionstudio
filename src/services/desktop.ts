@@ -7,15 +7,15 @@ declare global {
   }
 }
 
-const WEBSITE = 'https://motionstudio-9dz.pages.dev'
+const WEBSITE = 'https://motionstudioapp.com'
 
 export function getDesktop(): DesktopBridge | null {
   return window.motionstudioDesktop ?? null
 }
 
-/** Address other people can open: the desktop app's own origin only exists on this computer. */
+/** Use one public origin for desktop, web and preview builds. Keep local development self-contained. */
 export function getPublicOrigin(): string {
-  return getDesktop() ? WEBSITE : window.location.origin
+  return import.meta.env.DEV && !getDesktop() ? window.location.origin : WEBSITE
 }
 
 /** Published installer. Update after each GitHub release (the version in desktop/package.json). */

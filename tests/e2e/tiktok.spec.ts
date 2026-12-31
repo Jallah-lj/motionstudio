@@ -202,7 +202,7 @@ for (const [name, size] of [['a computer', { width: 1366, height: 768 }], ['a ph
     for (const [label, path] of [['Privacy policy', '/privacy.html'], ['Terms of service', '/terms.html']]) {
       const link = legal.getByRole('link', { name: label })
       await expect(link).toBeInViewport({ ratio: 1 })
-      expect(new URL((await link.getAttribute('href'))!).pathname).toBe(path)
+      await expect(link).toHaveAttribute('href', 'https://motionstudioapp.com' + path)
       expect((await page.request.get(path)).ok()).toBe(true)
     }
   })

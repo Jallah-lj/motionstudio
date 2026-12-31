@@ -4,6 +4,7 @@ import { ReportDialog } from '../components/layout/ReportDialog'
 import { Logo } from '../components/ui/Logo'
 import { ThemeToggle } from '../components/ui/ThemeSwitch'
 import { useSheetFocus } from '../hooks/useSheetFocus'
+import { getPublicOrigin } from '../services/desktop'
 import { guides, topics } from './help-guides'
 import styles from './HelpCenter.module.css'
 
@@ -109,8 +110,8 @@ export function HelpCenter({ standalone = false }: { standalone?: boolean }) {
           <button type="button" onClick={openReport} data-testid="help-contact-report"><Flag size={16} />Report a problem</button>
         </section>
         <footer className={styles.footer}>
-          <a href="/privacy.html" target="_blank" rel="noreferrer">Privacy policy</a>
-          <a href="/terms.html" target="_blank" rel="noreferrer">Terms of service</a>
+          <a href={`${getPublicOrigin()}/privacy.html`} target="_blank" rel="noreferrer">Privacy policy</a>
+          <a href={`${getPublicOrigin()}/terms.html`} target="_blank" rel="noreferrer">Terms of service</a>
         </footer>
       </div>
     </div>
