@@ -4,7 +4,7 @@ import { onRequestGet as musicChart } from './functions/api/music-chart.ts'
 import type { Connect } from 'vite'
 import react from '@vitejs/plugin-react'
 import { motionDevServer } from './server/motion-dev.ts'
-import { defineConfig } from 'vite'
+import { createServer, defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 
 /**
@@ -53,6 +53,31 @@ function serviceWorker(): Plugin {
   }
 }
 
+/** Writes a page for every template and for common searches, and the sitemap. The words are in src/site. */
+function websitePages(): Plugin {
+  return {
+    name: 'motionstudio-website-pages',
+    apply: 'build',
+    enforce: 'post',
+    async generateBundle(_options, bundle) {
+      const app = bundle['index.html']
+      if (app?.type !== 'asset') throw new Error('index.html is missing from the build')
+      const font = (name: string) => {
+        const file = Object.keys(bundle).find((path) => path.startsWith(`assets/${name}`) && path.endsWith('.woff2'))
+        return file && `/${file}`
+      }
+      // The templates are app code, so Vite itself loads them.
+      const loader = await createServer({ configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } })
+      try {
+        const { sitePages } = (await loader.ssrLoadModule('/src/site/pages.ts')) as { sitePages: (app: string, fonts: { sans?: string; display?: string }) => Map<string, string> }
+        for (const [fileName, source] of sitePages(String(app.source), { sans: font('geist-latin-wght-normal'), display: font('bodoni-moda-latin-opsz-normal') })) this.emitFile({ type: 'asset', fileName, source })
+      } finally {
+        await loader.close()
+      }
+    },
+  }
+}
+
 // Match the production Pages function in local development and the production preview.
 const chartMiddleware: Connect.NextHandleFunction = async (req, res, next) => {
   const url = new URL(req.url ?? '/', 'http://localhost')
@@ -72,7 +97,7 @@ export default defineConfig({
     // Cloudflare Pages sets the commit; it tells which version a problem report is about.
     __APP_BUILD__: JSON.stringify(process.env.CF_PAGES_COMMIT_SHA?.slice(0, 7) ?? 'local'),
   },
-  plugins: [react(), serviceWorker(), motionDevServer(), {
+  plugins: [react(), serviceWorker(), websitePages(), motionDevServer(), {
     name: 'music-charts',
     configureServer(server) { server.middlewares.use(chartMiddleware) },
     configurePreviewServer(server) { server.middlewares.use(chartMiddleware) },

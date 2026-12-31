@@ -6,6 +6,10 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(self), geolocation=()
 
+# Links people made to share are for those they send them to, not for search results.
+/share/*
+  X-Robots-Tag: noindex
+
 /sw.js
   Cache-Control: no-cache
 

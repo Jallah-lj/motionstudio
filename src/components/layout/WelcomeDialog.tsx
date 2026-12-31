@@ -240,6 +240,7 @@ function Welcome() {
             ))}
           </div>
           <div className={styles.legal} data-testid="home-legal">
+            <a href={`${getPublicOrigin()}/templates`} target="_blank" rel="noreferrer">All templates</a>
             <a href={`${getPublicOrigin()}/privacy.html`} target="_blank" rel="noreferrer">Privacy policy</a>
             <a href={`${getPublicOrigin()}/terms.html`} target="_blank" rel="noreferrer">Terms of service</a>
           </div>

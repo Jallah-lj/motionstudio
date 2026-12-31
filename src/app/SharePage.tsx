@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { Project } from '../engine/types'
 import type { ProjectTemplate } from '../engine/templates'
 import { fitWords } from '../services/fit-words'
+import { templateSummary, templateTitle } from '../site/template-text'
 import { designLink } from '../services/design-link'
 import { useScenePlayer } from '../hooks/useScenePlayer'
 import { loadSharedProject } from '../services/cloud/cloud-session'
@@ -44,16 +45,23 @@ export function SharePage({ shareId, onUse }: { shareId: string; onUse: (templat
 
 /** The public gallery preview never reads the editor's project or any shared media. */
 export function GalleryPage({ item, onUse }: { item: ProjectTemplate; onUse: (project: Project) => void }) {
-  const [project] = useState<Project>(() => ({ ...item.create(), design: { kind: 'template', id: item.id } }))
-  return <Viewer state={{ status: 'ready', project, mode: 'empty', maker: '' }} onUse={() => {
-    void fitWords(project).then(onUse, () => onUse(project))
-  }} />
+  const [state, setState] = useState<LoadState>({ status: 'loading' })
+  useEffect(() => {
+    let active = true
+    const project: Project = { ...item.create(), design: { kind: 'template', id: item.id } }
+    const show = (ready: Project) => active && setState({ status: 'ready', project: ready, mode: 'empty', maker: '' })
+    void fitWords(project).then(show, () => show(project))
+    return () => {
+      active = false
+    }
+  }, [item])
+  return <Viewer state={state} item={item} onUse={onUse} />
 }
 
-function Viewer({ state, onUse }: { state: LoadState; onUse: (project: Project) => void }) {
+function Viewer({ state, item, onUse }: { state: LoadState; item?: ProjectTemplate; onUse: (project: Project) => void }) {
   useEffect(() => {
-    document.title = state.status === 'ready' ? `${state.project.name} · MotionStudio` : 'Shared animation · MotionStudio'
-  }, [state])
+    document.title = item ? templateTitle(item) : state.status === 'ready' ? `${state.project.name} · MotionStudio` : 'Shared animation · MotionStudio'
+  }, [state, item])
 
   if (state.status === 'loading') return null
 
@@ -70,6 +78,7 @@ function Viewer({ state, onUse }: { state: LoadState; onUse: (project: Project) 
           </h1>
         )}
         {state.status === 'ready' && <span className={styles.badge}>{state.mode === 'watch' ? 'View only' : 'Template'}</span>}
+        {item && <a className={styles.all} href="/templates">All templates</a>}
         <ThemeToggle />
       </header>
       <main className={styles.main}>
@@ -78,15 +87,15 @@ function Viewer({ state, onUse }: { state: LoadState; onUse: (project: Project) 
             {state.message}
           </div>
         )}
-        {state.status === 'ready' && <Shared project={state.project} mode={state.mode} maker={state.maker} onUse={onUse} />}
+        {state.status === 'ready' && <Shared project={state.project} mode={state.mode} maker={state.maker} item={item} onUse={onUse} />}
       </main>
     </div>
   )
 }
 
-function Shared({ project, mode, maker, onUse }: { project: Project; mode: ShareMode; maker: string; onUse: (template: Project) => void }) {
+function Shared({ project, mode, maker, item, onUse }: { project: Project; mode: ShareMode; maker: string; item?: ProjectTemplate; onUse: (template: Project) => void }) {
   // Empty spaces say little about how an edit looks, so the preview fills them with pictures of the app.
-  const shown = useMemo(() => (mode === 'empty' ? withSamples(project) : project), [project, mode])
+  const shown = useMemo(() => (mode === 'empty' ? withSamples(project, item?.samples) : project), [project, mode, item])
   const sampled = shown !== project
   if (mode === 'watch') return <Player project={project} />
   return (
@@ -97,6 +106,7 @@ function Shared({ project, mode, maker, onUse }: { project: Project; mode: Share
             {project.name}
           </h1>
           {maker && <p data-testid="share-maker-name">Made by {maker}</p>}
+          {item && <p>{templateSummary(item)}</p>}
         </div>
         <dl className={styles.facts} data-testid="template-facts">
           {templateFacts(project, mode).map(({ name, value, ratio }) => (

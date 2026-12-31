@@ -54,7 +54,7 @@ async function asset(request) {
 }
 
 /** Pages of their own, which the kept editor must never stand in for. */
-const OTHER_PAGES = /^\/(api\/|privacy|terms)/
+const OTHER_PAGES = /^\/(api\/|make\/|templates|privacy|terms)/
 
 self.addEventListener('fetch', (event) => {
   const { request } = event

@@ -13,7 +13,7 @@
     <link rel="preload" as="image" href="/favicon.svg" />
     <script src="/theme.js"></script>
     <link rel="stylesheet" href="/src/app/launch.css" />
-    <meta name="description" content="Turn your photos, clips and a song into a video. Free, in your browser, with no watermark. Send it straight to your TikTok." />
+    <meta name="description" content="Make videos in your browser with 100+ templates, captions, transitions, 3D text and music. Free, no watermark, no account needed. On phones and computers." />
     <!-- What Facebook, WhatsApp and others show for a shared link. They need full addresses. A changed picture needs a new file name, or they keep the old one. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="MotionStudio" />
@@ -26,7 +26,24 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="MotionStudio with three video templates: a newspaper, a phone and a burning poster" />
     <meta name="twitter:card" content="summary_large_image" />
-    <title>MotionStudio</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          { "@type": "WebSite", "name": "MotionStudio", "url": "https://motionstudioapp.com/" },
+          {
+            "@type": "WebApplication",
+            "name": "MotionStudio",
+            "url": "https://motionstudioapp.com/",
+            "applicationCategory": "MultimediaApplication",
+            "operatingSystem": "Any",
+            "description": "A free online video editor with templates, captions, transitions and music. No watermark.",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
+    <title>MotionStudio: free online video editor, no watermark</title>
   </head>
   <body>
     <div id="root"></div>
@@ -34,7 +51,7 @@
     <div class="launch" role="status" aria-label="Loading MotionStudio" data-testid="launch">
       <div class="launch-mark"><img src="/favicon.svg" width="96" height="96" alt="" /></div>
       <span aria-hidden="true">MotionStudio</span>
-      <noscript>Enable JavaScript to open MotionStudio.</noscript>
+      <noscript>Enable JavaScript to open MotionStudio, or look at <a href="/templates">the templates</a>.</noscript>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

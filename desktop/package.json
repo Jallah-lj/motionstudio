@@ -26,7 +26,8 @@
       "package.json",
       {
         "from": "../dist",
-        "to": "web"
+        "to": "web",
+        "filter": ["**/*", "!posters", "!make", "!template", "!templates.html"]
       }
     ],
     "fileAssociations": [
