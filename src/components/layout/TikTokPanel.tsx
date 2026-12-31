@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { connectTikTok, disconnectTikTok, sendToTikTok, tiktokAccount, TikTokError, watchTikTok } from '../../services/tiktok'
 import type { TikTokAccount, TikTokPost } from '../../services/tiktok'
+import { DesignLink } from './DesignLink'
 import { TikTokPostForm } from './TikTokPostForm'
 import styles from './Dialogs.module.css'
 import look from './ExportDialog.module.css'
@@ -93,6 +94,7 @@ export function TikTokPanel({ file, seconds, account: known, onBusy, onBack, onS
           Your video is ready. Connect your TikTok to send it there as a draft. MotionStudio sees your name on TikTok and can send drafts. It cannot post for you.
         </p>
       )}
+      {step.kind === 'sent' && <DesignLink />}
       {!(step.kind === 'ready' && name && direct) && (
         <div className={look.actions}>
           {step.kind === 'sent' ? (

@@ -1,7 +1,7 @@
 import {
   Ban, ChartSpline, Crosshair, SunMedium, Bold, CaseLower, CaseSensitive, CaseUpper, ClipboardPaste, FoldHorizontal, Highlighter, CirclePause, Italic, Rewind, Ruler, Grid3x3,
   AudioWaveform, Brush, Eraser, Mic, Palette, Pencil,
-  Bookmark,
+  Bookmark, Globe,
   ALargeSmall, Captions, Contrast, Gauge, Sparkles, UserRoundX,
   ArrowLeft, ArrowRight, AudioLines, Blend, Braces, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleAlert, Cloud, CloudUpload, Columns3, Copy, Diamond, Download, Eye, EyeOff, FilePlus,
   FileDown, Film, FolderOpen, Group, Image, ImagePlay, Layers2, LibraryBig, Link, Lock, LockOpen, LogOut, Magnet, Mail, Maximize, Minus, Monitor, MonitorDown, Moon, MousePointer2, Music, PanelRight,
@@ -40,6 +40,7 @@ export const Icons = {
 
   // Library sections
   Music: icon(Music),
+  Globe: icon(Globe),
   SoundEffect: icon(AudioLines),
   Transition: icon(Blend),
   Blend: icon(Blend),

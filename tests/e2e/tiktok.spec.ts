@@ -54,6 +54,7 @@ test('connects TikTok and sends the finished video as a draft', async ({ page, c
   await page.getByTestId('tiktok-send').click()
   await expect(page.getByTestId('tiktok-sent')).toContainText('in your TikTok inbox', { timeout: 15_000 })
   expect(seen.bytes).toBeGreaterThan(5000)
+  await expect(page.getByTestId('design-link').getByRole('link')).toHaveAttribute('href', /\/template\/shop-promo$/)
   await page.getByTestId('tiktok-done').click()
   await expect(page.getByTestId('export-dialog')).toHaveCount(0)
 })
@@ -124,6 +125,7 @@ test('posts straight to TikTok with only what the user chose', async ({ page, co
   expect(seen.bytes).toBe(0)
   await send.click()
   await expect(page.getByTestId('tiktok-sent')).toContainText('posted on TikTok', { timeout: 15_000 })
+  await expect(page.getByTestId('design-link').getByRole('link')).toHaveAttribute('href', /\/template\/shop-promo$/)
   expect(seen.post).toEqual({ title: 'My new shop #handmade', audience: 'PUBLIC_TO_EVERYONE', comment: true, duet: false, stitch: false, ownBrand: true, paid: false })
 })
 

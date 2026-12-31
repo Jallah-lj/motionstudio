@@ -308,6 +308,7 @@ export const sceneSchema = z.object({
 export const projectSchema: z.ZodType<Project> = z
   .object({
     schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
+    design: z.object({ kind: z.enum(['template', 'style']), id: z.string().max(100).regex(/^[a-zA-Z0-9_-]+$/) }).optional(),
     id,
     name,
     width: z.number().int().min(LIMITS.minCanvasSize).max(LIMITS.maxCanvasSize),

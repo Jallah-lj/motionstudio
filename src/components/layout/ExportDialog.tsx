@@ -25,6 +25,7 @@ import { MusicCredits } from '../ui/MusicCredits'
 import styles from './Dialogs.module.css'
 import look from './ExportDialog.module.css'
 import { ExportPreview } from './ExportPreview'
+import { DesignLink } from './DesignLink'
 import { TikTokPanel } from './TikTokPanel'
 import { tiktokAccount } from '../../services/tiktok'
 import type { TikTokAccount } from '../../services/tiktok'
@@ -405,6 +406,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         </div>
       )}
 
+      {!running && format === 'mp4' && status.kind !== 'tiktok' && <DesignLink />}
       {status.kind === 'tiktok' ? (
         <TikTokPanel file={status.file} seconds={seconds} account={tiktok ?? { name: null }} onBusy={setSending} onBack={reset} onSave={() => void saveFile(status.file)} onClose={onClose} />
       ) : (

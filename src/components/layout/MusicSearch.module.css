@@ -274,3 +274,88 @@
     height: 36px;
   }
 }
+
+.sources, .controls, .actions .add {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sources {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sources button {
+  flex: 1;
+  height: 36px;
+  border-bottom: 2px solid transparent;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.sources button[aria-pressed='true'] {
+  color: var(--color-accent-text);
+  border-color: var(--color-accent);
+}
+
+.sources svg, .actions svg, .link svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}
+
+.controls select {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  background: var(--color-input);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0 7px;
+}
+
+.controls strong, .actions {
+  overflow-wrap: anywhere;
+}
+
+.link {
+  flex: none;
+  color: var(--color-accent-text);
+  font-size: 12px;
+  font-weight: 550;
+  text-decoration: none;
+  text-align: left;
+}
+
+.link:hover { text-decoration: underline; }
+
+.rank {
+  font: 12px var(--font-mono);
+  color: var(--color-accent-text);
+}
+
+.actions {
+  display: grid;
+  gap: 8px;
+  padding: 5px 8px 10px;
+}
+
+.actions .add {
+  background: var(--color-accent-soft-solid);
+  color: var(--color-accent-text);
+  min-height: 34px;
+}
+
+.actions .add:hover { background: var(--color-hover-strong); }
+.release[aria-expanded='true'] strong, .release[aria-expanded='true'] small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .controls select, .sources button, .link, .actions .add { min-height: 40px; }
+  .actions a { display: inline-flex; gap: 4px; align-items: center; }
+}

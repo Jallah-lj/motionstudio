@@ -381,3 +381,20 @@ h3.label:first-of-type {
   color: inherit;
   font-weight: 600;
 }
+
+.design {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-input);
+}
+
+.design a { color: var(--color-text); text-decoration: none; overflow-wrap: anywhere; }
+.design a:hover { text-decoration: underline; }
+.design svg { vertical-align: middle; width: 13px; }
+.design button { color: var(--color-accent-text); font-weight: 600; min-height: 32px; }
+.design small, .design input { grid-column: 1 / -1; color: var(--color-text-muted); font-size: 12px; }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { findCurrentShare, publishCurrentShare, revokeShare, shareUrl } from '../../services/cloud/cloud-session'
+import { designLink } from '../../services/design-link'
 import { saveNow } from '../../services/project-session'
 import { MAKER_LENGTH, readMaker, readShareMode, templateSummary } from '../../services/share-template'
 import type { ShareMode } from '../../services/share-template'
@@ -170,6 +171,7 @@ const CHOICES = [
 function ModeChoice({ mode, onChange, disabled }: { mode: ShareMode; onChange: (mode: ShareMode) => void; disabled: boolean }) {
   const project = useProjectStore((state) => state.project)
   const { spaces, soundsLeftOut } = useMemo(() => templateSummary(project), [project])
+  const design = designLink(project.design)
   const chosen = mode === 'watch' ? 'watch' : 'template'
   return (
     <fieldset className={look.choices} disabled={disabled}>
@@ -184,6 +186,7 @@ function ModeChoice({ mode, onChange, disabled }: { mode: ShareMode; onChange: (
           </label>
         ))}
       </div>
+      {mode === 'watch' && design && <p className={styles.summary}>Viewers can try the original “{design.name}” {design.kind}. They cannot edit your video.</p>}
       {mode !== 'watch' && (
         <div className={look.template} data-testid="share-template-info">
           <label className={look.include}>

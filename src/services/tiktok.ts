@@ -122,6 +122,7 @@ export const tiktokCreator = (signal: AbortSignal) => call<TikTokCreator>('creat
 
 const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
+    signal.throwIfAborted()
     const stop = () => {
       clearTimeout(timer)
       reject(signal.reason as Error)
@@ -141,6 +142,13 @@ export function piecesOf(size: number, piece: number, pieces: number): { from: n
 /** Posts the video, or sends a draft when no post is given. Resolves true once it has arrived, or false when TikTok is still busy with it. */
 export async function sendToTikTok(file: File, onProgress: (share: number) => void, signal: AbortSignal, post?: TikTokPost): Promise<boolean> {
   const { id, to, piece, pieces } = await call<{ id: string; to: string; piece: number; pieces: number }>('start', { size: file.size, post }, signal)
+  // A missing API route can return the SPA's HTML with status 200.
+  // Never report that as a successful upload or skip straight to polling.
+  if (typeof id !== 'string' || !id || typeof to !== 'string' || !to.startsWith('https://') ||
+    !Number.isSafeInteger(piece) || piece < 1 || !Number.isSafeInteger(pieces) || pieces < 1 ||
+    pieces > 1000 || (pieces - 1) * piece >= file.size || file.size > piece * (pieces + 1)) {
+    throw new TikTokError('TikTok did not start the upload. No video was sent. Try again later.')
+  }
   for (const { from, to: end } of piecesOf(file.size, piece, pieces)) {
     for (let attempt = 1; ; attempt++) {
       const response = await fetch(`/api/tiktok/piece${TRY}`, {
@@ -167,7 +175,7 @@ export async function sendToTikTok(file: File, onProgress: (share: number) => vo
       if (signal.aborted || !post) throw error
       return { status: 'UNKNOWN', reason: undefined }
     })
-    if (status === 'SEND_TO_USER_INBOX' || status === 'PUBLISH_COMPLETE') return true
+    if (status === 'PUBLISH_COMPLETE' || (!post && status === 'SEND_TO_USER_INBOX')) return true
     if (status === 'FAILED') throw new TikTokError(REASONS[reason ?? ''] ?? 'TikTok could not use this video. Try again.')
     await wait(3000, signal)
   }

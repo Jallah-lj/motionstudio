@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { onRequestGet as musicChart } from './functions/api/music-chart.ts'
+import type { Connect } from 'vite'
 import react from '@vitejs/plugin-react'
 import { motionDevServer } from './server/motion-dev.ts'
 import { defineConfig } from 'vite'
@@ -51,6 +53,15 @@ function serviceWorker(): Plugin {
   }
 }
 
+// Match the production Pages function in local development and the production preview.
+const chartMiddleware: Connect.NextHandleFunction = async (req, res, next) => {
+  const url = new URL(req.url ?? '/', 'http://localhost')
+  if (req.method !== 'GET' || url.pathname !== '/api/music-chart') return next()
+  const reply = await musicChart({ request: new Request(url) })
+  res.writeHead(reply.status, Object.fromEntries(reply.headers))
+  res.end(await reply.text())
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   devtools: {
@@ -61,7 +72,11 @@ export default defineConfig({
     // Cloudflare Pages sets the commit; it tells which version a problem report is about.
     __APP_BUILD__: JSON.stringify(process.env.CF_PAGES_COMMIT_SHA?.slice(0, 7) ?? 'local'),
   },
-  plugins: [react(), serviceWorker(), motionDevServer()],
+  plugins: [react(), serviceWorker(), motionDevServer(), {
+    name: 'music-charts',
+    configureServer(server) { server.middlewares.use(chartMiddleware) },
+    configurePreviewServer(server) { server.middlewares.use(chartMiddleware) },
+  }],
   resolve: {
     alias: {
       // Speech recognition only needs the plain engine. The WebGPU one is larger than Cloudflare Pages allows for one file.

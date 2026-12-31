@@ -30,6 +30,7 @@ export interface MusicRelease {
   license: string
   licenseUrl: string
   nonCommercial: boolean
+  date?: string
 }
 
 export interface MusicTrack {
@@ -48,7 +49,7 @@ const text = z.union([z.string(), z.number().transform(String), z.array(z.union(
 const searchSchema = z.object({
   response: z.object({
     numFound: z.number(),
-    docs: z.array(z.object({ identifier: z.string().regex(/^[\w.-]+$/), title: text.optional(), creator: text.optional(), licenseurl: text.optional() })),
+    docs: z.array(z.object({ identifier: z.string().regex(/^[\w.-]+$/), title: text.optional(), creator: text.optional(), date: text.nullish(), licenseurl: text.optional() })),
   }),
 })
 const metadataSchema = z.object({
@@ -91,21 +92,23 @@ async function getJson(url: string, signal: AbortSignal): Promise<unknown> {
 
 const clip = (value: string) => value.replace(/\s+/g, ' ').trim().slice(0, LIMITS.nameLength)
 
-export async function searchMusic(terms: string, options: { includeNonCommercial: boolean; page: number }, signal: AbortSignal): Promise<{ releases: MusicRelease[]; hasMore: boolean }> {
-  const query = buildQuery(terms, options.includeNonCommercial)
+export async function searchMusic(terms: string, options: { includeNonCommercial: boolean; page: number; newest?: boolean }, signal: AbortSignal): Promise<{ releases: MusicRelease[]; hasMore: boolean }> {
+  const query = terms.trim() ? buildQuery(terms, options.includeNonCommercial)
+    : `mediatype:audio AND ${COLLECTIONS} AND ${options.includeNonCommercial ? `(${ANY_USE} OR ${NON_COMMERCIAL})` : ANY_USE}`
   if (!query) return { releases: [], hasMore: false }
-  const params = new URLSearchParams({ q: query, rows: String(PAGE_SIZE), page: String(options.page), output: 'json', 'sort[]': 'downloads desc' })
-  for (const field of ['identifier', 'title', 'creator', 'licenseurl']) params.append('fl[]', field)
+  const params = new URLSearchParams({ q: options.newest ? `${query} AND date:[1900-01-01 TO ${new Date().toISOString().slice(0, 10)}]` : query, rows: String(PAGE_SIZE), page: String(options.page), output: 'json', 'sort[]': options.newest ? 'date desc' : 'downloads desc' })
+  for (const field of ['identifier', 'title', 'creator', 'licenseurl', 'date']) params.append('fl[]', field)
   const { response } = searchSchema.parse(await getJson(`${HOST}/advancedsearch.php?${params}`, signal))
   const releases = response.docs.flatMap((doc): MusicRelease[] => {
     const license = parseLicense(doc.licenseurl ?? '')
-    if (!license || RIPPED.test(doc.title ?? '')) return []
+    if (!license || (license.nonCommercial && !options.includeNonCommercial) || RIPPED.test(doc.title ?? '')) return []
     const listed = clip(doc.title ?? '') || doc.identifier
     // Many titles are "Artist - Song", sometimes with the artist given nowhere else.
     const creator = clip(doc.creator ?? '')
     const split = listed.indexOf(' - ')
     const artist = creator || (split > 0 ? listed.slice(0, split) : 'Unknown artist')
-    return [{ id: doc.identifier, title: listed.startsWith(`${artist} - `) ? listed.slice(artist.length + 3) : listed, artist, ...license }]
+    const date = doc.date?.match(/^\d{4}-\d{2}-\d{2}/)?.[0]
+    return [{ id: doc.identifier, date, title: listed.startsWith(`${artist} - `) ? listed.slice(artist.length + 3) : listed, artist, ...license }]
   })
   return { releases, hasMore: options.page * PAGE_SIZE < response.numFound }
 }

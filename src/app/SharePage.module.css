@@ -426,3 +426,25 @@
     transition: none;
   }
 }
+
+.tryDesign {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: max-content;
+  max-width: 100%;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: 24px;
+  background: var(--color-panel);
+  color: var(--color-accent-text);
+  box-shadow: var(--shadow-float);
+  font-weight: 600;
+  text-decoration: none;
+}
+.tryDesign:hover { background: var(--color-hover); }

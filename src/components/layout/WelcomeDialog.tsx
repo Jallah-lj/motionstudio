@@ -133,7 +133,7 @@ function Welcome() {
     onFocus: () => setPlayingId(id),
     onBlur: () => setPlayingId(null),
   })
-  const open = (item: ProjectTemplate) => start(item.create(), item.posterFrame)
+  const open = (item: ProjectTemplate) => start({ ...item.create(), design: { kind: 'template', id: item.id } }, item.posterFrame)
   const card = (item: ProjectTemplate) => (
     <div key={item.id} className={styles.card}>
       <button type="button" className={styles.template} disabled={busy} onClick={() => open(item)} {...play(item.id)} data-testid={`template-${item.id}`}>

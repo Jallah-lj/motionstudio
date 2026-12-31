@@ -9,9 +9,10 @@ import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { Icons } from '../icons'
 import { IconButton } from '../ui/IconButton'
+import { Worldwide } from './Worldwide'
 import styles from './MusicSearch.module.css'
 
-const STYLES = ['Afrobeat', 'Reggae', 'Hip hop', 'Gospel', 'Latin', 'Piano', 'Jazz', 'Lofi', 'Electronic', 'Classical', 'Rock', 'Folk']
+const STYLES = ['Afrobeats', 'Amapiano', 'Afrobeat', 'K-pop', 'Dancehall', 'Bongo Flava', 'Bollywood', 'Salsa', 'Reggae', 'Hip hop', 'Gospel', 'Latin', 'Piano', 'Jazz', 'Lofi', 'Electronic', 'Classical', 'Rock', 'Folk']
 
 type Results = { status: 'idle' } | { status: 'loading' } | { status: 'error' } | { status: 'ready'; releases: MusicRelease[]; page: number; hasMore: boolean }
 
@@ -26,10 +27,25 @@ function keepSeconds(): number {
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 
 /** Finds openly licensed songs, plays them, and adds them at the playhead with their credit. */
-export function MusicSearch({ onAdded }: { onAdded: () => void }) {
+export function MusicSearch({ onAdded, chooseFile, importing }: { onAdded: () => void; chooseFile: () => void; importing: boolean }) {
+  const [world, setWorld] = useState<string | null>(null)
+  return (
+    <div className={styles.search}>
+      <div className={styles.sources} role="group" aria-label="Music source">
+        <button type="button" aria-pressed={world === null} onClick={() => setWorld(null)}>For videos</button>
+        <button type="button" aria-pressed={world !== null} onClick={() => setWorld('')}><Icons.Globe /> Worldwide</button>
+      </div>
+      {world === null ? <Archive onAdded={onAdded} discover={setWorld} /> :
+        <Worldwide initialTerms={world} chooseFile={chooseFile} importing={importing} />}
+    </div>
+  )
+}
+
+function Archive({ onAdded, discover }: { onAdded: () => void; discover: (terms: string) => void }) {
   const notify = useEditorStore((state) => state.notify)
   const [terms, setTerms] = useState('')
   const [searched, setSearched] = useState('')
+  const [newest, setNewest] = useState(false)
   const [nonCommercial, setNonCommercial] = useState(false)
   const [results, setResults] = useState<Results>({ status: 'idle' })
   const [collection, setCollection] = useState<{ id: string; tracks: MusicTrack[] } | null>(null)
@@ -44,22 +60,35 @@ export function MusicSearch({ onAdded }: { onAdded: () => void }) {
   const addRequest = useRef<AbortController | null>(null)
   const playerRef = useRef<HTMLAudioElement>(null)
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const player = playerRef.current
+    return () => {
       searchRequest.current?.abort()
       trackRequest.current?.abort()
       addRequest.current?.abort()
-    },
-    [],
-  )
+      if (player?.hasAttribute('src')) {
+        player.pause()
+        player.removeAttribute('src')
+        player.load()
+      }
+    }
+  }, [])
+
+  const cancelDownload = () => {
+    addRequest.current?.abort()
+    addRequest.current = null
+    setAdding(null)
+  }
 
   const stop = () => {
     playerRef.current?.pause()
     setPlaying(null)
   }
 
-  const search = async (query: string, includeNonCommercial: boolean) => {
-    if (!query.trim()) return
+  const search = async (query: string, includeNonCommercial: boolean, byDate = newest) => {
+    cancelDownload()
+    setNewest(byDate)
+    trackRequest.current?.abort()
     stop()
     searchRequest.current?.abort()
     const request = (searchRequest.current = new AbortController())
@@ -69,7 +98,7 @@ export function MusicSearch({ onAdded }: { onAdded: () => void }) {
     setLoadingMore(false)
     setResults({ status: 'loading' })
     try {
-      const found = await searchMusic(query, { includeNonCommercial, page: 1 }, request.signal)
+      const found = await searchMusic(query, { includeNonCommercial, page: 1, newest: byDate }, request.signal)
       if (!request.signal.aborted) setResults({ status: 'ready', page: 1, ...found })
     } catch {
       if (!request.signal.aborted) setResults({ status: 'error' })
@@ -77,6 +106,7 @@ export function MusicSearch({ onAdded }: { onAdded: () => void }) {
   }
 
   const openCollection = (chosen: SongCollection) => {
+    cancelDownload()
     stop()
     searchRequest.current?.abort()
     trackRequest.current?.abort()
@@ -93,7 +123,7 @@ export function MusicSearch({ onAdded }: { onAdded: () => void }) {
     setLoadingMore(true)
     try {
       const page = results.page + 1
-      const found = await searchMusic(searched, { includeNonCommercial: nonCommercial, page }, request.signal)
+      const found = await searchMusic(searched, { includeNonCommercial: nonCommercial, page, newest }, request.signal)
       if (!request.signal.aborted) setResults({ status: 'ready', page, releases: [...results.releases, ...found.releases], hasMore: found.hasMore })
     } catch {
       if (!request.signal.aborted) notify('error', 'More music could not be loaded. Try again.')
@@ -102,6 +132,7 @@ export function MusicSearch({ onAdded }: { onAdded: () => void }) {
   }
 
   const toggleRelease = async (release: MusicRelease) => {
+    cancelDownload()
     stop()
     trackRequest.current?.abort()
     if (openId === release.id) {
@@ -192,10 +223,7 @@ export function MusicSearch({ onAdded }: { onAdded: () => void }) {
           className={styles.cancel}
           aria-label={`Cancel adding ${track.title}`}
           title="Cancel"
-          onClick={() => {
-            addRequest.current?.abort()
-            setAdding(null)
-          }}
+          onClick={cancelDownload}
           data-testid="music-cancel"
         >
           {adding.percent}% <Icons.Close />
@@ -224,6 +252,73 @@ export function MusicSearch({ onAdded }: { onAdded: () => void }) {
           Search
         </button>
       </form>
+      <div className={styles.chips}>
+        <button type="button" aria-pressed={results.status !== 'idle' && !newest} onClick={() => void search(terms, nonCommercial, false)}>Popular</button>
+        <button type="button" aria-pressed={results.status !== 'idle' && newest} onClick={() => void search(terms, nonCommercial, true)}>Newest</button>
+        {results.status !== 'idle' && <button type="button" onClick={() => {
+          cancelDownload()
+          searchRequest.current?.abort()
+          trackRequest.current?.abort()
+          stop()
+          setOpenId(null)
+          setTerms('')
+          setSearched('')
+          setResults({ status: 'idle' })
+          setNewest(false)
+        }}>Reset</button>}
+      </div>
+      <label className={styles.option}>
+        <input
+          type="checkbox"
+          checked={nonCommercial}
+          onChange={(event) => {
+            setNonCommercial(event.target.checked)
+            if (results.status !== 'idle') void search(searched, event.target.checked)
+          }}
+          data-testid="music-non-commercial"
+        />
+        Include songs for non-commercial videos only
+      </label>
+
+      <div aria-live="polite">
+        {results.status === 'idle' && !collection && <p className={styles.note}>Browse Internet Archive releases. Check each licence before publishing. For chart hits, try Worldwide.</p>}
+        {results.status === 'loading' && <p className={styles.note}>Searching…</p>}
+        {results.status === 'error' && <p className={styles.note}>The music archive didn’t answer. Check your connection and search again.</p>}
+        {results.status === 'ready' && results.releases.length === 0 && <p className={styles.note}>{searched ? `Nothing found for “${searched}”.` : 'No matching releases on this page.'} {searched && <button type="button" className={styles.link} onClick={() => discover(searched)}>Search Worldwide</button>}</p>}
+      </div>
+
+      {results.status === 'ready' && results.releases.length > 0 && (
+        <ul className={styles.releases}>
+          {results.releases.map((release) => (
+            <li key={release.id}>
+              <button type="button" className={styles.release} aria-expanded={openId === release.id} onClick={() => void toggleRelease(release)} data-testid="music-release">
+                <span>
+                  <strong>{release.title}</strong>
+                  <small>{release.artist}{release.date && ` · ${release.date}`}</small>
+                </span>
+                <em data-limited={release.nonCommercial || undefined} title={release.nonCommercial ? 'Non-commercial videos only, with credit' : release.license === 'CC0' ? 'Any video, no credit needed' : 'Any video, with credit'}>
+                  {release.license}
+                </em>
+                <Icons.ChevronDown />
+              </button>
+              {openId === release.id && (
+                <div className={styles.tracks}>
+                  {tracks === 'loading' && <p className={styles.note}>Loading songs…</p>}
+                  {tracks === 'error' && <p className={styles.note}>These songs could not be loaded.</p>}
+                  {Array.isArray(tracks) && tracks.length === 0 && <p className={styles.note}>No MP3 songs here.</p>}
+                  {Array.isArray(tracks) &&
+                    tracks.map(trackRow)}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {results.status === 'ready' && results.hasMore && (
+        <button type="button" className={styles.more} disabled={loadingMore} onClick={() => void showMore()}>
+          {loadingMore ? 'Loading…' : 'Show more'}
+        </button>
+      )}
       <h3 className={styles.label}>Songs for an occasion</h3>
       <div className={styles.chips}>
         {SONG_COLLECTIONS.map((each) => (
@@ -254,58 +349,6 @@ export function MusicSearch({ onAdded }: { onAdded: () => void }) {
           </button>
         ))}
       </div>
-      <label className={styles.option}>
-        <input
-          type="checkbox"
-          checked={nonCommercial}
-          onChange={(event) => {
-            setNonCommercial(event.target.checked)
-            if (searched) void search(searched, event.target.checked)
-          }}
-          data-testid="music-non-commercial"
-        />
-        Include songs for non-commercial videos only
-      </label>
-
-      <div aria-live="polite">
-        {results.status === 'idle' && !collection && <p className={styles.note}>Openly licensed music from artists around the world, from the Internet Archive. Chart hits aren’t included, because they can’t be used without a paid licence.</p>}
-        {results.status === 'loading' && <p className={styles.note}>Searching…</p>}
-        {results.status === 'error' && <p className={styles.note}>The music archive didn’t answer. Check your connection and search again.</p>}
-        {results.status === 'ready' && results.releases.length === 0 && <p className={styles.note}>Nothing found for “{searched}”. Try a style, a mood or an instrument.</p>}
-      </div>
-
-      {results.status === 'ready' && results.releases.length > 0 && (
-        <ul className={styles.releases}>
-          {results.releases.map((release) => (
-            <li key={release.id}>
-              <button type="button" className={styles.release} aria-expanded={openId === release.id} onClick={() => void toggleRelease(release)} data-testid="music-release">
-                <span>
-                  <strong>{release.title}</strong>
-                  <small>{release.artist}</small>
-                </span>
-                <em data-limited={release.nonCommercial || undefined} title={release.nonCommercial ? 'Non-commercial videos only, with credit' : release.license === 'CC0' ? 'Any video, no credit needed' : 'Any video, with credit'}>
-                  {release.license}
-                </em>
-                <Icons.ChevronDown />
-              </button>
-              {openId === release.id && (
-                <div className={styles.tracks}>
-                  {tracks === 'loading' && <p className={styles.note}>Loading songs…</p>}
-                  {tracks === 'error' && <p className={styles.note}>These songs could not be loaded.</p>}
-                  {Array.isArray(tracks) && tracks.length === 0 && <p className={styles.note}>No MP3 songs here.</p>}
-                  {Array.isArray(tracks) &&
-                    tracks.map(trackRow)}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {results.status === 'ready' && results.hasMore && (
-        <button type="button" className={styles.more} disabled={loadingMore} onClick={() => void showMore()}>
-          {loadingMore ? 'Loading…' : 'Show more'}
-        </button>
-      )}
       <audio ref={playerRef} preload="none" onPlaying={() => setBuffering(false)} onWaiting={() => setBuffering(true)} onEnded={() => setPlaying(null)} />
     </section>
   )

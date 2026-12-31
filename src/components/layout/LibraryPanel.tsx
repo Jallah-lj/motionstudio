@@ -10,7 +10,7 @@ import { EFFECT_STAGE, effectPreviewLayers, PREVIEW_FPS } from '../../engine/pre
 import type { Layer } from '../../engine/types'
 import { usePhoneLayout } from '../../hooks/usePhoneLayout'
 import { useSheetFocus } from '../../hooks/useSheetFocus'
-import { AUDIO_ACCEPT_ATTRIBUTE, importAndPlaceSound, placeSound } from '../../services/audio-import'
+import { AUDIO_ACCEPT_ATTRIBUTE, importAudioFile, placeSound } from '../../services/audio-import'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
@@ -111,12 +111,6 @@ function Library() {
       )}
       <div key={tab} role={group.tabs.length > 1 ? 'tabpanel' : undefined} className={styles.panel}>
         {tab === 'media' && <ProjectMedia onAdded={handleAdded} />}
-        {tab === 'music' && (
-          <>
-            <MusicSearch onAdded={handleAdded} />
-            <h3 className={styles.heading}>Your files and built-in loops</h3>
-          </>
-        )}
         {(tab === 'music' || tab === 'effects') && <Sounds category={tab} onAdded={handleAdded} />}
         {tab === 'captions' && <AutoCaptions onAdded={handleAdded} />}
         {tab === 'text' && (
@@ -194,6 +188,21 @@ function Sounds({ category, onAdded }: { category: SoundCategory; onAdded: () =>
   const [playing, setPlaying] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
 
+  const readFile = async (file: File) => {
+    const project = useProjectStore.getState().project.id
+    setImporting(true)
+    try {
+      const result = await importAudioFile(file)
+      if (!inputRef.current || useProjectStore.getState().project.id !== project) return
+      if (!result.ok) notify('error', result.error)
+      else if (placeSound(result.asset)) onAdded()
+    } catch {
+      notify('error', 'Could not read this sound. Try a different file.')
+    } finally {
+      setImporting(false)
+    }
+  }
+
   const togglePreview = async (id: string) => {
     if (playing === id) {
       stopSoundPreview()
@@ -214,8 +223,8 @@ function Sounds({ category, onAdded }: { category: SoundCategory; onAdded: () =>
       <button type="button" className={styles.import} disabled={importing} onClick={() => inputRef.current?.click()} data-testid="import-sound">
         <Icons.Upload />
         <span>
-          {importing ? 'Reading the sound…' : 'Import your own sound'}
-          <small>Audio file, up to 100 MB</small>
+          {importing ? 'Reading the sound…' : category === 'music' ? 'Import my song' : 'Import your own sound'}
+          <small>{category === 'music' ? 'Use audio you have rights to · 100 MB max' : 'Audio file, up to 100 MB'}</small>
         </span>
       </button>
       <input
@@ -227,14 +236,15 @@ function Sounds({ category, onAdded }: { category: SoundCategory; onAdded: () =>
         onChange={(event) => {
           const file = event.target.files?.[0]
           event.target.value = ''
-          if (!file) return
-          setImporting(true)
-          void importAndPlaceSound(file).then((added) => {
-            setImporting(false)
-            if (added) onAdded()
-          })
+          if (file && !importing) void readFile(file)
         }}
       />
+      {category === 'music' && (
+        <>
+          <MusicSearch onAdded={onAdded} chooseFile={() => inputRef.current?.click()} importing={importing} />
+          <h3 className={styles.heading}>Voice and built-in loops</h3>
+        </>
+      )}
       <VoiceRecorder onAdded={onAdded} />
       <div className={styles.grid}>
         {SOUND_LIBRARY.filter((sound) => sound.category === category).map((sound) => (

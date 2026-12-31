@@ -12,7 +12,11 @@ import { HelpCenter } from './HelpCenter'
 import { EditorPage } from './EditorPage'
 import { NotFoundPage } from './NotFoundPage'
 import { matchRoute } from './routes'
-import { SharePage } from './SharePage'
+import { EDIT_STYLES } from '../engine/edit-styles'
+import type { EditStyleId } from '../engine/edit-styles'
+import { TEMPLATES } from '../engine/templates'
+import { useAutoEditStore } from '../stores/auto-edit-store'
+import { GalleryPage, SharePage } from './SharePage'
 
 const CLOUD_BOOT_TIMEOUT_MS = 4000
 const FONTS_TIMEOUT_MS = 1500
@@ -50,12 +54,20 @@ export function App() {
   if (template) return <EditorApp template={template} />
   if (route.id === 'help') return <HelpCenter standalone />
   if (route.id === 'share') return <SharePage shareId={route.shareId} onUse={use} />
+  if (route.id === 'template') {
+    const item = TEMPLATES.find(item => item.id === route.designId)
+    return item ? <GalleryPage item={item} onUse={use} /> : <NotFoundPage />
+  }
+  if (route.id === 'style') {
+    const style = EDIT_STYLES.find(item => item.id === route.designId)
+    return style ? <EditorApp styleId={style.id} /> : <NotFoundPage />
+  }
   if (route.id === 'not-found') return <NotFoundPage />
   return <EditorApp />
 }
 
 /** Boots persistence (restore last project + autosave), then renders the editor, with a copy of `template` if there is one. */
-function EditorApp({ template }: { template?: Project }) {
+function EditorApp({ template, styleId }: { template?: Project; styleId?: EditStyleId }) {
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
@@ -71,6 +83,12 @@ function EditorApp({ template }: { template?: Project }) {
       // The restored project is measured with its own fonts from the start.
       await withTimeout(loadFonts(useProjectStore.getState().project), FONTS_TIMEOUT_MS)
       if (template && active && outcome !== 'cancelled') return startFromTemplate(template)
+      if (styleId && active && outcome !== 'cancelled') {
+        window.history.replaceState(null, '', '/')
+        useAutoEditStore.getState().change({ style: styleId })
+        useEditorStore.getState().setProjectDialog('auto-edit')
+        return
+      }
       // First visit: offer templates instead of an empty canvas.
       if (outcome === 'created') setWelcomeOpen(true)
     }
@@ -84,7 +102,7 @@ function EditorApp({ template }: { template?: Project }) {
       disposeProjectSession()
       disposeCloud()
     }
-  }, [template])
+  }, [template, styleId])
 
   // The launch screen in index.html stays visible while the root is empty.
   return ready ? <EditorPage /> : null

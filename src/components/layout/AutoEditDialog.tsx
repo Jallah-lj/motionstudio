@@ -90,6 +90,7 @@ export function AutoEditDialog({ onClose }: { onClose: () => void }) {
       const asset = song === 'none' ? null : song === 'own' ? ownSong : (projectSounds.find(({ id }) => id === song) ?? builtInSound(song))
       const music = asset && (await prepareMusic(asset, seconds ?? editSeconds(chosen, style)))
       const video = autoEdit({ items: chosen, style, width: size.width, height: size.height, seconds, music, title, ending, keepSound })
+      video.design = { kind: 'style', id: style }
       // Several versions stay apart in the list of projects.
       await startNewProject(made.length > 0 ? { ...video, name: `${video.name} (${editStyle(style).name})` } : video)
       useAutoEditStore.getState().finished(useProjectStore.getState().project.id)

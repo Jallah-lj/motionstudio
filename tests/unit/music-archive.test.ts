@@ -82,3 +82,23 @@ describe('music credits', () => {
     expect(creditLine(credit)).toBe('“Sunrise” by Ama (https://archive.org/details/sun-1), CC BY 3.0: https://creativecommons.org/licenses/by/3.0/')
   })
 })
+
+it('browses newest music without keywords and checks the returned licences', async () => {
+  const docs = [
+    { identifier: 'open', date: '2026-12-25T00:00:00Z', licenseurl: 'https://creativecommons.org/licenses/by/4.0/' },
+    { identifier: 'limited', licenseurl: 'https://creativecommons.org/licenses/by-nc/4.0/' },
+  ]
+  const fetch = vi.fn(async (url: string) => {
+    expect(url).toContain('https://archive.org/advancedsearch.php')
+    return Response.json({ response: { numFound: 2, docs } })
+  })
+  vi.stubGlobal('fetch', fetch)
+  const found = await searchMusic('', { includeNonCommercial: false, newest: true, page: 1 }, signal)
+  expect(found.releases).toHaveLength(1)
+  expect(found.releases[0]).toMatchObject({ id: 'open', date: '2026-12-25' })
+  const query = new URL(fetch.mock.calls[0][0]).searchParams
+  expect(query.get('sort[]')).toBe('date desc')
+  expect(query.get('q')).toContain('collection:')
+  expect(query.get('q')).not.toContain('by-nc')
+  expect((await searchMusic('', { includeNonCommercial: true, page: 1 }, signal)).releases).toHaveLength(2)
+})

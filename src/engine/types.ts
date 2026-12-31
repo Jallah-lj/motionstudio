@@ -614,6 +614,8 @@ export interface Scene {
 }
 
 export interface Project {
+  /** A public gallery design, never a link to another person's project. */
+  design?: { kind: 'template' | 'style'; id: string }
   schemaVersion: typeof CURRENT_SCHEMA_VERSION
   id: string
   name: string

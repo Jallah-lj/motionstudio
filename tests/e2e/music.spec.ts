@@ -70,3 +70,34 @@ test('says so when nothing is found or the archive is down', async ({ page }) =>
   await page.getByTestId('music-search').click()
   await expect(page.getByText('The music archive didn’t answer')).toBeVisible()
 })
+
+test('Liberia charts and artist discovery use only the audio file selected by the editor', async ({ page }) => {
+  const headers = { 'access-control-allow-origin': '*' }
+  const listing = { id: '22', name: 'First light', artistId: '12', artistName: 'Sample artist', url: 'https://music.apple.com/lr/album/test/22' }
+  const song = { kind: 'song', trackId: 42, artistId: 12, trackName: 'Sky blue', artistName: listing.artistName, trackViewUrl: listing.url, previewUrl: 'https://invalid.example/audio.mp3' }
+  await page.route('**/api/music-chart?*', route => route.fulfill({ json: [listing] }))
+  await page.route('https://itunes.apple.com/search?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    expect(params.get('country')).toBe('LR')
+    expect(params.get('term')).toBe('JZyNO')
+    return route.fulfill({ headers, json: { results: [song] } })
+  })
+  await page.route('https://itunes.apple.com/lookup?*', route => route.fulfill({ headers, json: { results: [{ ...song, trackName: 'Second light' }] } }))
+  await page.goto('/')
+  await page.getByTestId('template-blank').click()
+  await openLibrary(page, 'music')
+  await page.getByRole('button', { name: 'Worldwide' }).click()
+  await page.getByRole('button', { name: 'Liberia' }).click()
+  await expect(page.getByLabel('Music country')).toHaveValue('LR')
+  await expect(page.getByText('First light')).toBeVisible()
+  await page.getByRole('button', { name: 'JZyNO' }).click()
+  await page.getByText('Sky blue').click()
+  await page.getByText('Latest from Sample artist').click()
+  await page.getByText('Second light').click()
+  await expect(page.getByTestId('audio-clip')).toHaveCount(0)
+  const picker = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Use my file' }).click()
+  await (await picker).setFiles({ name: 'my recording.wav', mimeType: 'audio/wav', buffer: tone() })
+  await expect(page.getByTestId('audio-row')).toHaveText('my recording')
+  await expect(page.getByTestId('music-credits')).toHaveCount(0)
+})

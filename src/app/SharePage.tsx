@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { Project } from '../engine/types'
+import type { ProjectTemplate } from '../engine/templates'
+import { fitWords } from '../services/fit-words'
+import { designLink } from '../services/design-link'
 import { useScenePlayer } from '../hooks/useScenePlayer'
 import { loadSharedProject } from '../services/cloud/cloud-session'
 import type { ShareMode } from '../services/share-template'
@@ -36,6 +39,18 @@ export function SharePage({ shareId, onUse }: { shareId: string; onUse: (templat
     }
   }, [shareId])
 
+  return <Viewer state={state} onUse={onUse} />
+}
+
+/** The public gallery preview never reads the editor's project or any shared media. */
+export function GalleryPage({ item, onUse }: { item: ProjectTemplate; onUse: (project: Project) => void }) {
+  const [project] = useState<Project>(() => ({ ...item.create(), design: { kind: 'template', id: item.id } }))
+  return <Viewer state={{ status: 'ready', project, mode: 'empty', maker: '' }} onUse={() => {
+    void fitWords(project).then(onUse, () => onUse(project))
+  }} />
+}
+
+function Viewer({ state, onUse }: { state: LoadState; onUse: (project: Project) => void }) {
   useEffect(() => {
     document.title = state.status === 'ready' ? `${state.project.name} · MotionStudio` : 'Shared animation · MotionStudio'
   }, [state])
@@ -133,6 +148,7 @@ function Player({ project, beside = false, children }: { project: Project; besid
   const [fit, setFit] = useState(1)
   const { stageRef, frame, setFrame, playing, setPlaying, soundOn, setSoundOn, hasSound, duration } = useScenePlayer(project, project.scenes[0], { autoplay: true })
 
+  const design = beside ? null : designLink(project.design)
   // Scale the full-resolution stage to fit the window.
   useEffect(() => {
     const viewport = viewportRef.current
@@ -165,6 +181,12 @@ function Player({ project, beside = false, children }: { project: Project; besid
           data-testid="share-stage"
           data-frame={frame}
         />
+        {design && (
+          <a className={styles.tryDesign} data-testid="try-design" href={design.path} title={design.name}
+            style={{ bottom: `max(8px, calc(50% - ${project.height * fit / 2}px + 12px))` }}>
+            <Icons.AutoEdit /> {design.kind === 'template' ? 'Use this template' : 'Try this style'} <Icons.ChevronRight />
+          </a>
+        )}
       </div>
       <div className={styles.controls}>
         <button
