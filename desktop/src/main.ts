@@ -173,6 +173,9 @@ function createWindow(): BrowserWindow {
     created.show()
   })
 
+  // The page's own title is written for search engines.
+  created.on('page-title-updated', (event) => event.preventDefault())
+
   // The window only ever shows the bundled app. Links to websites open in the default browser.
   created.webContents.on('will-navigate', (event) => {
     if (!event.url.startsWith(`${ORIGIN}/`)) event.preventDefault()

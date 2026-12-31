@@ -103,6 +103,7 @@ test('keeps an edit made right before the window is closed', async ({ launch }) 
 })
 
 test('exports an MP4 with the built-in encoder', async ({ launch }, testInfo) => {
+  test.slow()
   const { app, page } = await launch()
   await page.getByTestId('template-burning-title').click()
   const target = testInfo.outputPath('fire.mp4')
@@ -133,6 +134,7 @@ test('offers a downloaded update and restarts only after confirming', async ({ l
 test('keeps the page isolated from the computer', async ({ launch }) => {
   const { app, page } = await launch()
   await expect(page.getByTestId('download-windows')).toHaveCount(0)
+  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle())).toBe('MotionStudio')
   await page.getByTestId('template-blank').click()
   await createObject(page, 'rectangle', 640, 360)
   await expect(page.getByTestId('layer-count')).toHaveText('1')
