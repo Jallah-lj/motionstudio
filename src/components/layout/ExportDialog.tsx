@@ -18,11 +18,9 @@ import { downloadBlob, isPhone, saveFile, savesByShareSheet } from '../../utils/
 import { toSafeFilename } from '../../utils/format'
 import { PLAYBACK_SPEEDS } from '../../engine/slow-motion'
 import { Modal } from '../ui/Modal'
-import { musicCredits } from '../../engine/credits'
 import { soundClips } from '../../engine/video-operations'
 import { OUTPUT_SIZES, resizeProject } from '../../engine/resize'
 import type { OutputSize, PictureFit } from '../../engine/resize'
-import { MusicCredits } from '../ui/MusicCredits'
 import styles from './Dialogs.module.css'
 import look from './ExportDialog.module.css'
 import { ExportPreview } from './ExportPreview'
@@ -128,7 +126,6 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     const layers = current.scenes[sceneIndex].layers.filter((layer): layer is VideoLayer => layer.type === 'video' && review.open.includes(layer.id))
     updateLayers(new Map(layers.map((layer) => [layer.id, fillCanvas(layer, current)])))
   }
-  const credits = musicCredits({ ...project, scenes: [scene] })
 
   const start = async (forTikTok = false) => {
     setWarnings([])
@@ -403,13 +400,6 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       )}
 
       </div>
-
-      {format !== 'gif' && format !== 'lottie' && credits.length > 0 && (
-        <div className={styles.credits}>
-          <p className={styles.lead}>Show this credit where you publish the video:</p>
-          <MusicCredits credits={credits} copyable />
-        </div>
-      )}
 
       {!running && format === 'mp4' && status.kind !== 'tiktok' && <DesignLink />}
       {status.kind === 'tiktok' ? (

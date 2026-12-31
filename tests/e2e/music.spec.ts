@@ -45,13 +45,14 @@ test('a song found by search is added with its credit', async ({ page }) => {
   await expect(page.getByTestId('audio-properties')).toBeVisible()
   await expect(page.getByTestId('music-credits')).toContainText('Sunrise by Ama, CC BY 3.0')
   await page.getByTestId('export-open').click()
-  await expect(page.getByTestId('export-dialog').getByTestId('music-credits')).toContainText('Sunrise by Ama')
+  await expect(page.getByTestId('export-start')).toBeVisible()
+  await expect(page.getByTestId('export-dialog').getByTestId('music-credits')).toHaveCount(0)
   await page.keyboard.press('Escape')
 
   // The credit is saved with the project.
   await expect(page.getByTestId('save-status')).toContainText('Saved')
   await page.reload()
-  await page.getByTestId('export-open').click()
+  await page.getByTestId('audio-clip').click()
   await expect(page.getByTestId('music-credits')).toContainText('Sunrise by Ama')
   expect(problems).toEqual([])
 })

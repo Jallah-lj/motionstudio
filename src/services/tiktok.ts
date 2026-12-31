@@ -54,7 +54,7 @@ const REASONS: Record<string, string> = {
   frame_rate_check_failed: 'TikTok does not accept this frame rate. Use 24 to 60 frames per second.',
   picture_size_check_failed: 'TikTok does not accept this picture size. Choose Reel or Status with High quality.',
   reached_active_user_cap: 'Too many people posted through MotionStudio today. Try again tomorrow, or send it as a draft.',
-  unaudited_client_can_only_post_to_private_accounts: 'TikTok does not let MotionStudio post to this account yet. Send it as a draft instead.',
+  unaudited_client_can_only_post_to_private_accounts: 'TikTok is still checking MotionStudio, and until then it only accepts posts from private accounts. Choose Send as a draft, then post it in the TikTok app.',
   privacy_level_option_mismatch: 'Your TikTok settings have changed. Choose again who can see the video.',
   size: 'This video is too large for TikTok. Export it with High quality instead of a larger size.',
 }
@@ -114,7 +114,9 @@ async function call<Result>(action: string, body: object, signal?: AbortSignal):
   const result = (await response.json().catch(() => ({}))) as Result & { reason?: string }
   if (response.ok) return result
   if (response.status === 401) throw new TikTokError('TikTok needs you to connect again.', true)
-  throw new TikTokError(REASONS[result.reason ?? ''] ?? 'TikTok could not be reached. Check your internet, then try again.')
+  const { reason } = result
+  if (reason && reason !== 'network') throw new TikTokError(REASONS[reason] ?? `TikTok did not accept this. Try again in a minute. If it keeps happening, tell us this code: ${reason}`)
+  throw new TikTokError('TikTok could not be reached. Check your internet, then try again.')
 }
 
 export const disconnectTikTok = () => call('disconnect', {})

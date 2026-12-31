@@ -33,6 +33,8 @@ const STATE = 'tiktok_state'
 /** TikTok wants pieces of at least 5 MB, and the last one takes what is left over. */
 const PIECE = 10_000_000
 const LARGEST = 1_000_000_000
+/** TikTok said no or did not answer. Not a 502: on our own domain Cloudflare replaces that with its own page, and the reason is lost. */
+const REFUSED = 424
 
 const cookie = (name: string, value: string, seconds: number) => `${name}=${value}; Path=${PATH}; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`
 const readCookie = (request: Request, name: string) => request.headers.get('Cookie')?.split(/;\s*/).find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1)
@@ -172,7 +174,7 @@ export async function handleTikTok(request: Request, env: TikTokEnvironment, ask
       if (!/^bytes \d+-\d+\/\d+$/.test(range) || Number(request.headers.get('Content-Length') ?? Infinity) >= PIECE * 2) return answer(413, {})
       // A redirect is not followed and counts as a failure. Cloudflare has no 'error' mode here and refuses the whole request.
       const sent = await ask(target, { method: 'PUT', body: await request.arrayBuffer(), headers: { 'Content-Type': 'video/mp4', 'Content-Range': range }, redirect: 'manual' })
-      return sent.ok ? answer(200, {}) : answer(502, { reason: `upload_${sent.status}` })
+      return sent.ok ? answer(200, {}) : answer(REFUSED, { reason: `upload_${sent.status}` })
     }
 
     const cookies: string[] = []
@@ -188,7 +190,7 @@ export async function handleTikTok(request: Request, env: TikTokEnvironment, ask
       return { data: result?.data ?? {}, problem: response.ok && (result?.error?.code ?? 'ok') === 'ok' ? null : (result?.error?.code ?? 'unknown') }
     }
     const refuse = (problem: string) =>
-      problem === 'access_token_invalid' || problem === 'scope_not_authorized' ? answer(401, { reason: 'connect' }, [cookie(SESSION, '', 0)]) : answer(502, { reason: problem }, cookies)
+      problem === 'access_token_invalid' || problem === 'scope_not_authorized' ? answer(401, { reason: 'connect' }, [cookie(SESSION, '', 0)]) : answer(REFUSED, { reason: problem }, cookies)
     const input = (await request.json().catch(() => ({}))) as { size?: unknown; id?: unknown; post?: unknown }
 
     if (action === 'POST creator') {
@@ -220,6 +222,6 @@ export async function handleTikTok(request: Request, env: TikTokEnvironment, ask
     }
     return answer(404, {})
   } catch {
-    return answer(502, { reason: 'network' })
+    return answer(REFUSED, { reason: 'network' })
   }
 }

@@ -255,17 +255,6 @@
   font-size: 12px;
 }
 
-.credits {
-  margin-bottom: 14px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-accent-border);
-  border-radius: var(--radius-sm);
-}
-
-.credits .lead {
-  margin-bottom: 6px;
-}
-
 .format svg {
   width: 18px;
   height: 18px;

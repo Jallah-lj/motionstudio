@@ -337,7 +337,7 @@ function Archive({ onAdded, discover }: { onAdded: () => void; discover: (terms:
       {collection && (
         <div className={styles.collection} data-testid="song-collection">
           {collection.tracks.map(trackRow)}
-          <p className={styles.note}>By {COLLECTION_ARTIST}. Free for any video, also for business, as long as you credit him. The export window has the text to copy.</p>
+          <p className={styles.note}>By {COLLECTION_ARTIST}. Free for any video, also for business, as long as you credit him. Select the song in your video to copy the credit.</p>
         </div>
       )}
       <h3 className={styles.label}>Search by style</h3>

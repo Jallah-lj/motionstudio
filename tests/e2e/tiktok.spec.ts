@@ -20,15 +20,15 @@ async function fakeServer(context: BrowserContext, { testing = true, refusal = '
       const body = request.postDataJSON() as { size: number; post?: object }
       seen.size = body.size
       seen.post = body.post
-      return refusal ? route.fulfill({ status: 502, json: { reason: refusal } }) : route.fulfill({ json: { id: 'p1', to: 'https://open-upload.tiktokapis.com/x', piece: seen.size, pieces: 1 } })
+      return refusal ? route.fulfill({ status: 424, json: { reason: refusal } }) : route.fulfill({ json: { id: 'p1', to: 'https://open-upload.tiktokapis.com/x', piece: seen.size, pieces: 1 } })
     }
     if (action === 'piece') {
-      if (upload) return route.fulfill({ status: 502, json: { reason: upload } })
+      if (upload) return route.fulfill({ status: 424, json: { reason: upload } })
       expect(request.headers()['content-range']).toBe(`bytes 0-${seen.size - 1}/${seen.size}`)
       seen.bytes += seen.size
       return route.fulfill({ json: {} })
     }
-    if (action === 'check' && checkFails) return route.fulfill({ status: 502, json: { reason: 'network' } })
+    if (action === 'check' && checkFails) return route.fulfill({ status: 424, json: { reason: 'network' } })
     if (action === 'check' && seen.post) return route.fulfill({ json: { status: 'PUBLISH_COMPLETE' } })
     if (action === 'check') return route.fulfill({ json: { status: ++seen.checks < 2 ? 'PROCESSING_UPLOAD' : 'SEND_TO_USER_INBOX' } })
     return route.fulfill({ json: {} })
@@ -210,3 +210,19 @@ for (const [name, size] of [['a computer', { width: 1366, height: 768 }], ['a ph
     }
   })
 }
+
+test('says why TikTok refuses instead of blaming the internet', async ({ page, context }) => {
+  const seen = await fakeServer(context, { refusal: 'unaudited_client_can_only_post_to_private_accounts' })
+  seen.name = 'Ama Studio'
+  await exportForTikTok(page)
+  await page.getByTestId('tiktok-send').click()
+  await expect(page.getByTestId('tiktok-problem')).toContainText('still checking MotionStudio')
+})
+
+test('gives the code when TikTok refuses for a reason we do not know', async ({ page, context }) => {
+  const seen = await fakeServer(context, { refusal: 'something_new' })
+  seen.name = 'Ama Studio'
+  await exportForTikTok(page)
+  await page.getByTestId('tiktok-send').click()
+  await expect(page.getByTestId('tiktok-problem')).toContainText('something_new')
+})

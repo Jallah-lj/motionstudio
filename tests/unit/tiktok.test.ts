@@ -157,6 +157,8 @@ describe('TikTok server', () => {
   it('renews an old permission and passes on why TikTok refused', async () => {
     const { ask, asked } = tiktok({ 'oauth/token': () => json({ access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 7200 }), 'inbox/video/init': () => json({ error: { code: 'spam_risk_too_many_pending_share' } }, 403) })
     const response = await handleTikTok(post('start', { size: 5 }, { Cookie: await cookieFor({ until: 0 }) }), env, ask)
+    // Cloudflare replaces the body of a 502 or 504 on our own domain, and the reason with it.
+    expect(response.status).toBe(424)
     expect(await response.json()).toEqual({ reason: 'spam_risk_too_many_pending_share' })
     expect((asked[1].init!.headers as Record<string, string>).Authorization).toBe('Bearer access-2')
     expect(response.headers.getSetCookie()[0]).toContain('tiktok_session=')
@@ -174,7 +176,7 @@ describe('TikTok server', () => {
   it('does not follow a redirect with the video, and says what TikTok answered', async () => {
     const { ask, asked } = tiktok({ 'open-upload': () => new Response(null, { status: 302, headers: { Location: 'https://evil.example/' } }) })
     const response = await handleTikTok(new Request(`${SITE}/api/tiktok/piece`, { method: 'PUT', body: 'video', headers: { Origin: SITE, Cookie: await cookieFor(), 'Content-Length': '5', 'X-Upload-To': 'https://open-upload.tiktokapis.com/x', 'Content-Range': 'bytes 0-4/5' } }), env, ask)
-    expect(response.status).toBe(502)
+    expect(response.status).toBe(424)
     expect(await response.json()).toEqual({ reason: 'upload_302' })
     expect(asked[0].init!.redirect).toBe('manual')
   })
