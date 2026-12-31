@@ -225,7 +225,7 @@ export function sitePages(app: string, fonts: PageFonts = {}): Map<string, strin
   pages.set('templates.html', templatesPage(fonts))
   // For scripts/make-posters.mjs.
   pages.set('template/frames.json', JSON.stringify(Object.fromEntries(TEMPLATES.map(({ id, posterFrame }) => [id, posterFrame]))))
-  const addresses = ['/', '/templates', ...MAKERS.map(({ slug }) => `/make/${slug}`), ...TEMPLATES.map(({ id }) => `/template/${id}`), '/help', '/privacy', '/terms']
+  const addresses = ['/', '/templates', ...MAKERS.map(({ slug }) => `/make/${slug}`), ...TEMPLATES.map(({ id }) => `/template/${id}`), '/privacy', '/terms']
   pages.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${addresses.map((path) => `  <url><loc>${ORIGIN}${path}</loc></url>`).join('\n')}\n</urlset>\n`)
   return pages
 }
