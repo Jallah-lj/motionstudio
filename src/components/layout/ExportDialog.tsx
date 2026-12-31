@@ -1,3 +1,4 @@
+import { checkTikTokAudio } from '../../export/tiktok-audio'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CODEC_LABELS, GIF_FPS_OPTIONS, outputFrameCount, QUALITIES, qualityScale, SCALE_OPTIONS } from '../../export/export-types'
 import type { Quality, VideoCodecName, VideoFormat } from '../../export/export-types'
@@ -145,10 +146,12 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     abortRef.current = controller
     setStatus({ kind: 'running', done: 0, total: frames })
     try {
-      const { blob, warnings: notes } = await exportVideo(project, sceneIndex, { format, fps, scale, speed }, (progress) => setStatus({ kind: 'running', ...progress }), controller.signal)
+      const { blob, audio, warnings: notes } = await exportVideo(project, sceneIndex, { format, fps, scale, speed }, (progress) => setStatus({ kind: 'running', ...progress }), controller.signal)
       count('exports')
       const file = new File([blob], toSafeFilename(project.name, format), { type: blob.type })
       if (forTikTok) {
+        await checkTikTokAudio(file, audio)
+        if (controller.signal.aborted) throw new ExportCancelledError()
         setWarnings(notes)
         setStatus({ kind: 'tiktok', file })
         return
@@ -191,7 +194,9 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Export" onClose={onClose} testId="export-dialog" locked={running} size="stage" bare>
       <div className={look.layout}>
-      <ExportPreview key={project.id} project={project} scene={scene} startFrame={startFrame} speed={speed} disabled={running} />
+      {status.kind === 'tiktok'
+        ? <PostPreview file={status.file} sending={sending} />
+        : <ExportPreview key={project.id} project={project} scene={scene} startFrame={startFrame} speed={speed} disabled={running} />}
       <div className={look.settings}>
       <h2 className={look.title}>{title}</h2>
       {!running && status.kind !== 'ready' && status.kind !== 'tiktok' && review.notes.length > 0 && (
@@ -458,6 +463,30 @@ function Segments<Id extends string>({ label, value, options, disabled, onChange
           {name}
         </button>
       ))}
+    </div>
+  )
+}
+
+function PostPreview({ file, sending }: { file: File; sending: boolean }) {
+  const video = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const player = video.current!
+    const url = URL.createObjectURL(file)
+    player.src = url
+    return () => {
+      player.pause()
+      player.removeAttribute('src')
+      player.load()
+      URL.revokeObjectURL(url)
+    }
+  }, [file])
+  useEffect(() => {
+    if (sending) video.current?.pause()
+  }, [sending])
+  return (
+    <div className={look.preview}>
+      <video className={look.postPreview} ref={video} aria-label="Preview your TikTok video with sound" playsInline controls={!sending} preload="metadata" />
+      <small>Finished video · Play to check the sound.</small>
     </div>
   )
 }

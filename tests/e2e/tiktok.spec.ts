@@ -43,6 +43,7 @@ async function exportForTikTok(page: Page, address = '/?tiktok=test') {
   await page.getByTestId('export-scale').selectOption('0.25')
   await page.getByTestId('export-tiktok').click()
   await expect(page.getByTestId('tiktok-panel')).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByLabel('Preview your TikTok video with sound')).toHaveAttribute('src', /^blob:/)
 }
 
 test('connects TikTok and sends the finished video as a draft', async ({ page, context }) => {

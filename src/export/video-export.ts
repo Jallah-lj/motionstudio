@@ -1,3 +1,4 @@
+import type { ExportAudio } from './tiktok-audio'
 import { openSceneMix } from '../audio/mixer'
 import type { Project } from '../engine/types'
 import { loadProjectImages, SceneRenderer } from '../render/scene-renderer'
@@ -26,6 +27,7 @@ class EncoderError extends Error {}
 
 export interface VideoExportResult {
   blob: Blob
+  audio: ExportAudio
   codec: VideoCodecName | null
   /** Things that are missing from the file, in words for the user. */
   warnings: string[]
@@ -237,7 +239,9 @@ async function exportAtSize(
   if (!file) throw new Error('Unexpected encoder response.')
   const warnings: string[] = []
   if (unreadable.size > 0) warnings.push(`These videos could not be read and are missing: ${[...unreadable].join(', ')}.`)
-  if (audio && !made?.audioCodec) warnings.push(`This browser cannot add sound, so the video is silent. ${updateHint()}`)
-  if (silent.length > 0) warnings.push(`These sounds could not be read and are missing: ${silent.join(', ')}.`)
-  return { blob: file, codec: made?.codec ?? null, warnings }
+  const problem = audio && !made?.audioCodec
+    ? `This browser cannot add sound, so the video is silent. ${updateHint()}`
+    : silent.length ? `These sounds could not be read and are missing: ${silent.join(', ')}.` : undefined
+  if (problem) warnings.push(problem)
+  return { blob: file, codec: made?.codec ?? null, warnings, audio: { duration: sound?.duration ?? 0, problem } }
 }

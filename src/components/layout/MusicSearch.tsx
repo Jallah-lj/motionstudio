@@ -27,16 +27,23 @@ function keepSeconds(): number {
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 
 /** Finds openly licensed songs, plays them, and adds them at the playhead with their credit. */
-export function MusicSearch({ onAdded, chooseFile, importing }: { onAdded: () => void; chooseFile: () => void; importing: boolean }) {
+export function MusicSearch({ onAdded }: { onAdded: () => void }) {
   const [world, setWorld] = useState<string | null>(null)
+  const [mine, setMine] = useState(false)
+  const projectId = useProjectStore(state => state.project.id)
+  const browse = (terms: string | null, personal = false) => {
+    setMine(personal)
+    setWorld(terms)
+  }
   return (
     <div className={styles.search}>
       <div className={styles.sources} role="group" aria-label="Music source">
-        <button type="button" aria-pressed={world === null} onClick={() => setWorld(null)}>For videos</button>
-        <button type="button" aria-pressed={world !== null} onClick={() => setWorld('')}><Icons.Globe /> Worldwide</button>
+        <button type="button" aria-pressed={world === null} onClick={() => browse(null)}>For videos</button>
+        <button type="button" aria-pressed={world !== null && !mine} onClick={() => browse('')}>Worldwide</button>
+        <button type="button" aria-pressed={mine} onClick={() => browse('', true)}>My songs</button>
       </div>
-      {world === null ? <Archive onAdded={onAdded} discover={setWorld} /> :
-        <Worldwide initialTerms={world} chooseFile={chooseFile} importing={importing} />}
+      {world === null ? <Archive onAdded={onAdded} discover={browse} /> :
+        <Worldwide key={projectId} initialTerms={world} mine={mine} showMine={() => setMine(true)} onAdded={onAdded} />}
     </div>
   )
 }

@@ -241,7 +241,7 @@ function Sounds({ category, onAdded }: { category: SoundCategory; onAdded: () =>
       />
       {category === 'music' && (
         <>
-          <MusicSearch onAdded={onAdded} chooseFile={() => inputRef.current?.click()} importing={importing} />
+          <MusicSearch onAdded={onAdded} />
           <h3 className={styles.heading}>Voice and built-in loops</h3>
         </>
       )}

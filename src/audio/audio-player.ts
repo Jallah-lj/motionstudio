@@ -84,7 +84,20 @@ export class AudioPlayer {
 let previewContext: AudioContext | null = null
 let previewSource: AudioBufferSourceNode | null = null
 
+let musicPreview: HTMLAudioElement | null = null
+
+export function beginMusicPreview(audio: HTMLAudioElement) {
+  if (musicPreview === audio) return
+  stopSoundPreview()
+  musicPreview = audio
+  audio.addEventListener('pause', () => {
+    if (musicPreview === audio && audio.paused) musicPreview = null
+  }, { once: true })
+}
+
 export function stopSoundPreview(): void {
+  musicPreview?.pause()
+  musicPreview = null
   previewSource?.stop()
   previewSource = null
 }
