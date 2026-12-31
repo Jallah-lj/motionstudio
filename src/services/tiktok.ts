@@ -35,14 +35,19 @@ export interface TikTokPost {
 
 export class TikTokError extends Error {
   readonly reconnect: boolean
-  constructor(message: string, reconnect = false) {
+  /** TikTok takes no post from this account before it has checked MotionStudio, but it does take a draft. */
+  readonly draftOnly: boolean
+  constructor(message: string, reconnect = false, draftOnly = false) {
     super(message)
     this.reconnect = reconnect
+    this.draftOnly = draftOnly
   }
 }
 
 const TEST_KEY = 'motionstudio:tiktok-test'
 const CHANNEL = 'motionstudio-tiktok'
+
+const UNAUDITED = 'unaudited_client_can_only_post_to_private_accounts'
 
 const REASONS: Record<string, string> = {
   spam_risk_too_many_pending_share: 'Five drafts are already waiting in your TikTok. Post or delete one there, then try again.',
@@ -54,7 +59,7 @@ const REASONS: Record<string, string> = {
   frame_rate_check_failed: 'TikTok does not accept this frame rate. Use 24 to 60 frames per second.',
   picture_size_check_failed: 'TikTok does not accept this picture size. Choose Reel or Status with High quality.',
   reached_active_user_cap: 'Too many people posted through MotionStudio today. Try again tomorrow, or send it as a draft.',
-  unaudited_client_can_only_post_to_private_accounts: 'TikTok is still checking MotionStudio, and until then it only accepts posts from private accounts. Choose Send as a draft, then post it in the TikTok app.',
+  [UNAUDITED]: 'TikTok is still checking MotionStudio, and until then it only accepts posts from private accounts. Choose Send as a draft, then post it in the TikTok app.',
   privacy_level_option_mismatch: 'Your TikTok settings have changed. Choose again who can see the video.',
   size: 'This video is too large for TikTok. Export it with High quality instead of a larger size.',
 }
@@ -115,7 +120,7 @@ async function call<Result>(action: string, body: object, signal?: AbortSignal):
   if (response.ok) return result
   if (response.status === 401) throw new TikTokError('TikTok needs you to connect again.', true)
   const { reason } = result
-  if (reason && reason !== 'network') throw new TikTokError(REASONS[reason] ?? `TikTok did not accept this. Try again in a minute. If it keeps happening, tell us this code: ${reason}`)
+  if (reason && reason !== 'network') throw new TikTokError(REASONS[reason] ?? `TikTok did not accept this. Try again in a minute. If it keeps happening, tell us this code: ${reason}`, false, reason === UNAUDITED)
   throw new TikTokError('TikTok could not be reached. Check your internet, then try again.')
 }
 

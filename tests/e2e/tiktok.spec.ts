@@ -4,7 +4,7 @@ import type { BrowserContext, Page } from '@playwright/test'
 test.use({ serviceWorkers: 'block' })
 
 /** Stands in for the website's server and TikTok. */
-async function fakeServer(context: BrowserContext, { testing = true, refusal = '', signIn = '', upload = '', posting = false, direct = false, creator = {} as object, checkFails = false } = {}) {
+async function fakeServer(context: BrowserContext, { testing = true, refusal = '', refusePosts = '', signIn = '', upload = '', posting = false, direct = false, creator = {} as object, checkFails = false } = {}) {
   const seen = { post: undefined as object | undefined, direct, name: null as string | null, bytes: 0, size: 0, checks: 0 }
   await context.route('**/api/tiktok/*', async (route) => {
     const request = route.request()
@@ -20,6 +20,7 @@ async function fakeServer(context: BrowserContext, { testing = true, refusal = '
       const body = request.postDataJSON() as { size: number; post?: object }
       seen.size = body.size
       seen.post = body.post
+      if (refusePosts && body.post) return route.fulfill({ status: 424, json: { reason: refusePosts } })
       return refusal ? route.fulfill({ status: 424, json: { reason: refusal } }) : route.fulfill({ json: { id: 'p1', to: 'https://open-upload.tiktokapis.com/x', piece: seen.size, pieces: 1 } })
     }
     if (action === 'piece') {
@@ -226,3 +227,32 @@ test('gives the code when TikTok refuses for a reason we do not know', async ({ 
   await page.getByTestId('tiktok-send').click()
   await expect(page.getByTestId('tiktok-problem')).toContainText('something_new')
 })
+
+for (const [name, size] of [['a computer', { width: 1280, height: 800 }], ['a phone', { width: 375, height: 720 }]] as const) {
+  test(`a refused public post becomes a draft in one press on ${name}`, async ({ page, context }, info) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    const seen = await fakeServer(context, { testing: false, posting: true, direct: true, refusePosts: 'unaudited_client_can_only_post_to_private_accounts' })
+    seen.name = 'Ama Studio'
+    await exportForTikTok(page, '/')
+    await page.setViewportSize(size)
+    await page.getByTestId('tiktok-title').fill('My new shop #handmade')
+    await page.getByTestId('tiktok-audience').selectOption('PUBLIC_TO_EVERYONE')
+    await page.getByTestId('tiktok-post').click()
+
+    await expect(page.getByTestId('tiktok-draft-only')).toContainText('Nothing was posted')
+    await expect(page.getByTestId('tiktok-problem')).toHaveCount(0)
+    await expect(page.getByTestId('tiktok-post-form')).toHaveCount(0)
+    await page.getByTestId('tiktok-copy-caption').click()
+    await expect(page.getByTestId('tiktok-copy-caption')).toHaveText('Copied')
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('My new shop #handmade')
+    const send = page.getByTestId('tiktok-send')
+    await expect(send).toHaveCount(1)
+    await expect(send).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: info.outputPath('draft-only.png') })
+
+    await send.click()
+    await expect(page.getByTestId('tiktok-sent')).toContainText('in your TikTok inbox', { timeout: 15_000 })
+    expect(seen.post).toBeUndefined()
+    expect(seen.bytes).toBeGreaterThan(5000)
+  })
+}

@@ -15,6 +15,9 @@ export function TikTokPanel({ file, seconds, account: known, onBusy, onBack, onS
   const setName = (next: null) => setAccount((current) => ({ ...current, name: next, direct: false }))
   const [step, setStep] = useState<Step>({ kind: 'ready' })
   const [problem, setProblem] = useState('')
+  /** What the refused post said. A draft cannot carry it, so it is offered to copy. Null while posting is possible. */
+  const [refused, setRefused] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
   const abort = useRef<AbortController | null>(null)
 
   useEffect(
@@ -44,6 +47,7 @@ export function TikTokPanel({ file, seconds, account: known, onBusy, onBack, onS
       setStep({ kind: 'ready' })
       if (controller.signal.aborted) return
       if (error instanceof TikTokError && error.reconnect) setName(null)
+      if (post && error instanceof TikTokError && error.draftOnly) return setRefused(post.title)
       setProblem(error instanceof TikTokError ? error.message : 'The video did not get through. Check your internet, then try again.')
     } finally {
       onBusy(false)
@@ -77,6 +81,20 @@ export function TikTokPanel({ file, seconds, account: known, onBusy, onBack, onS
           </div>
           <div className={styles.status} role="status">{step.share < 1 ? 'Sending to TikTok…' : step.posting ? 'TikTok is posting your video…' : 'TikTok is preparing your draft…'}</div>
         </>
+      ) : name && refused !== null ? (
+        <>
+          <p className={look.message} role="status" data-testid="tiktok-draft-only">
+            <b>Nothing was posted. Send it as a draft instead.</b> TikTok is still checking MotionStudio, so it does not take public posts from here yet. The draft arrives in your TikTok inbox, and you post it to everyone from there.
+          </p>
+          {refused && (
+            <p className={look.message}>
+              Your caption does not travel with a draft.{' '}
+              <button type="button" className={look.inline} onClick={() => void navigator.clipboard.writeText(refused).then(() => setCopied(true), () => setProblem(`Your caption could not be copied. Here it is: ${refused}`))} data-testid="tiktok-copy-caption">
+                {copied ? 'Copied' : 'Copy your caption'}
+              </button>
+            </p>
+          )}
+        </>
       ) : name && direct ? (
         <TikTokPostForm seconds={seconds} account={name} disconnect={disconnect} onPost={(post) => void send(post)} onReconnect={() => setName(null)} />
       ) : name ? (
@@ -95,13 +113,15 @@ export function TikTokPanel({ file, seconds, account: known, onBusy, onBack, onS
         </p>
       )}
       {step.kind === 'sent' && <DesignLink />}
-      {!(step.kind === 'ready' && name && direct) && (
+      {!(step.kind === 'ready' && name && direct && refused === null) && (
         <div className={look.actions}>
           {step.kind === 'sent' ? (
             <button type="button" className={look.primary} onClick={onClose} data-testid="tiktok-done">Done</button>
           ) : sending ? (
             // Once TikTok has the whole video, a post can no longer be stopped from here.
             !(step.posting && step.share === 1) && <button type="button" className={look.secondary} onClick={() => abort.current?.abort()} data-testid="tiktok-cancel">Cancel</button>
+          ) : name && refused !== null ? (
+            <button type="button" className={look.primary} onClick={() => void send()} data-testid="tiktok-send">Send as a draft</button>
           ) : name && !direct ? (
             <>
               {posting && <button type="button" className={look.primary} onClick={connect} data-testid="tiktok-allow">Allow posting</button>}
@@ -114,7 +134,7 @@ export function TikTokPanel({ file, seconds, account: known, onBusy, onBack, onS
       )}
       {!sending && (
         <p className={look.formats}>
-          {name && direct && step.kind !== 'sent' && <button type="button" onClick={() => void send()} data-testid="tiktok-send">Send as a draft</button>}
+          {name && direct && refused === null && step.kind !== 'sent' && <button type="button" onClick={() => void send()} data-testid="tiktok-send">Send as a draft</button>}
           <button type="button" onClick={onSave} data-testid="tiktok-save">Save it to this device</button>
           {step.kind !== 'sent' && <button type="button" onClick={onBack} data-testid="tiktok-back">Change the video</button>}
         </p>
