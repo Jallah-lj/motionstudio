@@ -6,10 +6,11 @@ const photo = 'public/icons/icon-512.png'
 test('desktop imports fill the template and undo restores the warning', async ({ page }) => {
   await page.goto('/')
   await page.getByTestId('template-shop-promo').click()
+  await expect(page.getByTestId('welcome-dialog')).toHaveCount(0)
   const layers = page.getByTestId('layer-bar')
   const count = await layers.count()
   await page.getByTestId('export-open').click()
-  await expect(page.getByTestId('export-check')).toContainText('placeholder')
+  await expect(page.getByTestId('export-check')).toContainText('places still need your own photos')
   await page.keyboard.press('Escape')
   await page.getByTestId('image-input').setInputFiles([photo, photo])
   await expect(page.getByTestId('fill-photos')).toHaveCount(0)

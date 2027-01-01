@@ -70,7 +70,7 @@ describe('sharing an edit as a template', () => {
   it('fills a photo and its blurred copy with one picture', () => {
     const template = withoutOwnMedia(edit())
     const [scene] = template.scenes
-    expect(checkExport(template, scene, () => true).notes).toContain('4 photo placeholders are still empty.')
+    expect(checkExport(template, scene, () => true).notes).toContain('4 places still need your own photos or videos.')
     const [first] = photoSlots(scene.layers)
     expect(first.zIndex).toBe(1)
     expect(scene.layers.some(({ locked }) => locked)).toBe(false)

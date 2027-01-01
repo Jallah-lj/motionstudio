@@ -6,8 +6,8 @@ export function GalleryPlayback() {
   const playing = useGalleryPlayback()
   const Icon = playing ? Pause : Play
   return (
-    <button className={styles.playback} type="button" onClick={() => setGalleryPlayback(!playing)}>
-      <Icon size={13} fill="currentColor" />{playing ? 'Pause previews' : 'Play previews'}
+    <button className={styles.playback} type="button" onClick={() => setGalleryPlayback(!playing)} aria-label={playing ? 'Pause previews' : 'Play previews'} title={playing ? 'Pause all previews' : 'Play all previews'}>
+      <Icon size={16} fill="currentColor" />
     </button>
   )
 }

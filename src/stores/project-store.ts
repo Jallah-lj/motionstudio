@@ -172,6 +172,8 @@ export interface ProjectStoreState {
   splitLayers: (ids: readonly string[], frame: number) => string[]
   /** Adds a layer already set up by the caller, above everything else. */
   addPreparedLayer: (layer: Layer) => Layer
+  /** Adds several layers as one step. Returns their ids. */
+  addPreparedLayers: (layers: readonly Layer[]) => string[]
   /** Adds shapes that cover and uncover the canvas, fully covering it at `frame`. */
   addTransition: (id: TransitionId, frame: number) => string[]
   addEffect: (id: EffectId, frame: number) => string[]
@@ -672,6 +674,11 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
     addPreparedLayer: (layer) => {
       insertLayers([layer])
       return selectLayers(get()).find((candidate) => candidate.id === layer.id) ?? layer
+    },
+
+    addPreparedLayers: (layers) => {
+      insertLayers(layers)
+      return layers.map(({ id }) => id)
     },
 
     addTransition: (id, frame) => {

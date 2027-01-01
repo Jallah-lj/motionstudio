@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { cubeLength, LARGEST_CUBE, MOST_CURVE_POINTS } from './colour-grade'
-import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, BLEND_MODES, CAPTION_MOTIONS, MASK_SHAPES, CURRENT_SCHEMA_VERSION, EASINGS, FADE_SIDES, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES, SHAPE_IDS, SOLID_MATERIALS, TEXT_BOX_FITS, TEXT_CASES, TEXT_MOTIONS, TEXT_ORDERS, TEXT_UNITS, TRANSITION_CURVES, TRANSITION_KINDS } from './types'
+import { ANIMATABLE_PROPERTIES, AUDIO_MIME_TYPES, BLEND_MODES, CAPTION_MOTIONS, MASK_SHAPES, CURRENT_SCHEMA_VERSION, EASINGS, FADE_SIDES, IMAGE_MIME_TYPES, LIMITS, VIDEO_MIME_TYPES, RETOUCH_KINDS, SHAPE_IDS, SOLID_MATERIALS, SOUND_EFFECTS, TEXT_BOX_FITS, TEXT_CASES, TEXT_MOTIONS, TEXT_ORDERS, TEXT_UNITS, TRANSITION_CURVES, TRANSITION_KINDS } from './types'
 import { MOST_EFFECT_SPEED, MOST_EFFECTS, PRO_EFFECT_IDS } from './pro-effects'
 import { DIRECTIONS } from './pro-transitions'
 import type { AudioAsset, AudioClip, ImageAsset, KeyframeTracks, Layer, Project, ProjectSummary, VideoAsset } from './types'
@@ -35,7 +35,7 @@ export const gradeSchema = z.object({
     .refine(({ size, data }) => data.length === cubeLength(size), 'The LUT is damaged')
     .optional(),
 })
-export const adjustSchema = z.object({ brightness: signedPercent, contrast: signedPercent, saturation: signedPercent, warmth: signedPercent, vignette: percent, blur: percent, highlights: signedPercent.default(0), shadows: signedPercent.default(0), tint: signedPercent.default(0), tone: percent.default(0), glow: percent.default(0), fade: percent.default(0), grain: percent.default(0), skin: percent.default(0), grade: gradeSchema.optional() })
+export const adjustSchema = z.object({ brightness: signedPercent, contrast: signedPercent, saturation: signedPercent, warmth: signedPercent, vignette: percent, blur: percent, highlights: signedPercent.default(0), shadows: signedPercent.default(0), tint: signedPercent.default(0), tone: percent.default(0), glow: percent.default(0), fade: percent.default(0), grain: percent.default(0), skin: percent.default(0), skinLight: percent.default(0), skinTone: signedPercent.default(0), sharpness: percent.default(0), clarity: percent.default(0), denoise: percent.default(0), dehaze: signedPercent.default(0), vibrance: signedPercent.default(0), whites: signedPercent.default(0), blacks: signedPercent.default(0), grade: gradeSchema.optional() })
 
 const keyframeSchema = z.object({
   id,
@@ -147,6 +147,22 @@ const baseLayerShape = {
     .optional(),
   fire: z.object({ height: z.number().min(1).max(LIMITS.maxFireHeight), heat: z.number().min(1).max(100), color: colour, only: z.boolean().optional(), down: z.boolean().optional() }).optional(),
   solid: z.object({ depth: z.number().min(1).max(LIMITS.maxSolidDepth), edge: z.number().min(0).max(LIMITS.maxSolidDepth / 4), material: z.enum(SOLID_MATERIALS), light: z.number().min(-180).max(180), floor: percent }).optional(),
+  retouch: z
+    .array(
+      z.object({
+        id,
+        kind: z.enum(RETOUCH_KINDS),
+        x: z.number().min(-0.5).max(1.5),
+        y: z.number().min(-0.5).max(1.5),
+        width: z.number().min(0.005).max(3),
+        height: z.number().min(0.005).max(3),
+        rotation: z.number().min(-36_000).max(36_000),
+        amount: signedPercent,
+        path: z.array(z.object({ at: z.number(), x: z.number().min(-10).max(10), y: z.number().min(-10).max(10), scale: z.number().min(0.05).max(20) })).max(LIMITS.retouchPoints).optional(),
+      }),
+    )
+    .max(LIMITS.retouchSpots)
+    .optional(),
 }
 
 const enhanceSchema = z.object({
@@ -157,6 +173,8 @@ const enhanceSchema = z.object({
   treble: z.number().min(-LIMITS.maxEqGain).max(LIMITS.maxEqGain),
   pitch: z.number().min(-LIMITS.maxPitch).max(LIMITS.maxPitch),
   level: z.number().min(-LIMITS.maxLevelGain).max(LIMITS.maxLevelGain),
+  effect: z.enum(SOUND_EFFECTS).optional(),
+  effectAmount: z.number().min(1).max(100).optional(),
 })
 
 export const layerSchema: z.ZodType<Layer> = z.discriminatedUnion('type', [
@@ -303,6 +321,12 @@ export const sceneSchema = z.object({
   layers: z.array(layerSchema).max(LIMITS.layersPerScene),
   audio: z.array(audioClipSchema).max(LIMITS.audioClipsPerScene),
   markers: z.array(frameNumber).max(LIMITS.markersPerScene),
+  plan: z
+    .object({
+      chapters: z.array(z.object({ id, name, frame: frameNumber, aim: z.string().max(LIMITS.planTextLength).optional() })).max(LIMITS.chaptersPerScene),
+      shots: z.array(z.object({ layerId: id, size: z.string().max(40), what: z.string().max(LIMITS.planTextLength) })).max(LIMITS.layersPerScene),
+    })
+    .optional(),
 })
 
 export const projectSchema: z.ZodType<Project> = z

@@ -1,6 +1,7 @@
-import { BookOpen, Expand, Flag, Search, Settings, X } from 'lucide-react'
+import { CircleHelp, Expand, Search, Settings, X } from 'lucide-react'
 import { openHelp } from '../../app/help-navigation'
 import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { EDIT_STYLES, editStyle } from '../../engine/edit-styles'
 import type { EditStyleId } from '../../engine/edit-styles'
 import { BLANK_SIZES, TEMPLATE_CATEGORIES, TEMPLATES } from '../../engine/templates'
@@ -9,7 +10,9 @@ import type { SummaryWithLocation } from '../../services/persistence/synced-repo
 import { createProject } from '../../engine/project-factory'
 import type { Project } from '../../engine/types'
 import { listProjects, openProject, startNewProject } from '../../services/project-session'
+import { withExamples } from '../../services/example-pictures'
 import { fitWords } from '../../services/fit-words'
+import { photoSlots } from '../../engine/picture-frames'
 import { useAutoEditStore } from '../../stores/auto-edit-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { useSelectionStore } from '../../stores/selection-store'
@@ -48,6 +51,15 @@ type Shelf = TemplateCategory | 'popular' | 'all'
 const shelfOf = (shelf: Shelf) => (shelf === 'popular' ? popular() : shelf === 'all' ? TEMPLATES : TEMPLATES.filter(({ category }) => category === shelf))
 /** One of each kind, to show how different they are. */
 const PRO_EDITS: readonly EditStyleId[] = ['epic-trailer', 'retro-tv', 'feature-film', 'up-in-flames', 'music-video']
+const ratios = new Map<string, number>()
+/** Width against height, which decides how much of a row a template takes. */
+function ratioOf(item: ProjectTemplate): number {
+  if (!ratios.has(item.id)) {
+    const { width, height } = item.create()
+    ratios.set(item.id, width / height)
+  }
+  return ratios.get(item.id)!
+}
 const SHORT_NAMES: Record<string, string> = { Landscape: 'Wide', Square: 'Square', Portrait: 'Tall' }
 
 const isHolidaySeason = () => [10, 11, 0].includes(new Date().getMonth())
@@ -133,9 +145,16 @@ function Welcome() {
     onFocus: () => setPlayingId(id),
     onBlur: () => setPlayingId(null),
   })
-  const open = (item: ProjectTemplate) => start({ ...item.create(), design: { kind: 'template', id: item.id } }, item.posterFrame)
+  const open = (item: ProjectTemplate) =>
+    void run(async () => {
+      const project = await withExamples(await fitWords({ ...item.create(), design: { kind: 'template', id: item.id } }), item.samples)
+      await startNewProject(project)
+      useEditorStore.getState().setFrame(item.posterFrame, project.scenes[0].durationFrames)
+      const places = photoSlots(project.scenes[0].layers).length
+      if (places > 0) useEditorStore.getState().notify('info', places === 1 ? 'The photo is an example. Double-click it to use your own.' : `The ${places} photos are examples. Double-click one to use your own.`)
+    })
   const card = (item: ProjectTemplate) => (
-    <div key={item.id} className={styles.card}>
+    <div key={item.id} className={styles.card} style={{ '--ratio': ratioOf(item) } as CSSProperties}>
       <button type="button" className={styles.template} disabled={busy} onClick={() => open(item)} {...play(item.id)} data-testid={`template-${item.id}`}>
         <TemplatePoster template={item} playing={playback(item.id)} />
         <strong>{item.name}</strong>
@@ -200,10 +219,10 @@ function Welcome() {
         </nav>
         <span className={styles.spacer} />
         <div className={styles.support}>
-          <button type="button" data-testid="home-settings" disabled={busy} onClick={() => setProjectDialog('settings')}><Settings size={16} /> Settings</button>
-          <button type="button" data-testid="home-help" disabled={busy} onClick={openHelp}><BookOpen size={16} /> Help Center</button>
-          <button type="button" data-testid="home-report" disabled={busy} onClick={() => setProjectDialog('report')}><Flag size={15} /> Report a problem</button>
+          <button type="button" data-testid="home-settings" disabled={busy} onClick={() => setProjectDialog('settings')} aria-label="Settings" title="Settings"><Settings size={18} /></button>
+          <button type="button" data-testid="home-help" disabled={busy} onClick={openHelp} aria-label="Help Center" title="Help Center"><CircleHelp size={18} /></button>
         </div>
+        <GalleryPlayback />
         <ThemeToggle />
         <AccountMenu />
         <button type="button" className={styles.close} onClick={close} disabled={busy} aria-label="Close" title="Back to the editor">
@@ -222,6 +241,13 @@ function Welcome() {
           <button type="button" className={styles.autoEdit} disabled={busy} onClick={() => setProjectDialog('auto-edit')} data-testid="welcome-auto-edit">
             Start with my photos
             <Icons.ArrowRight />
+          </button>
+          <button type="button" className={styles.produce} disabled={busy} onClick={() => setProjectDialog('production')} data-testid="welcome-production">
+            <Icons.Production />
+            <span>
+              <b>Produce a full film</b>
+              <small>Shot plan, titles, colour, music and credits for 19 kinds of video</small>
+            </span>
           </button>
           <div className={styles.blanks} role="group" aria-label="Blank canvas">
             <span>Blank canvas</span>
@@ -283,7 +309,6 @@ function Welcome() {
       <section className={styles.section} data-section="pro-edits">
         <header>
           <h2>Pro edits</h2>
-          <GalleryPlayback />
           <p>Pick one, add your photos and clips, and it cuts them to the beat</p>
           <button type="button" className={styles.seeAll} disabled={busy} onClick={() => setProjectDialog('auto-edit')} data-testid="pro-edits-all">
             See all {EDIT_STYLES.length}
@@ -303,7 +328,6 @@ function Welcome() {
       <section className={styles.section} data-section="templates">
         <header>
           <h2>Templates</h2>
-          <GalleryPlayback />
           <p>Put in your own photos, videos and words</p>
         </header>
         <div className={styles.finder}>
@@ -356,7 +380,6 @@ function Welcome() {
       <section className={styles.section} data-section="tools">
         <header>
           <h2>Made with the same tools you get</h2>
-          <GalleryPlayback />
           <p>Open any of these and see how it is built</p>
         </header>
         <FeatureDemos templates={TEMPLATES} busy={busy} playback={playback} hover={play} onOpen={open} />
@@ -376,20 +399,46 @@ function Welcome() {
         </div>
       </section>
 
-      {canInstallDesktopApp() && (
-        <footer className={styles.download}>
-          <a href={MICROSOFT_STORE_URL} target="_blank" rel="noopener" data-testid="windows-store">
-            <Icons.Monitor />
-            Get it from the Microsoft Store
-          </a>
-          <p>
-            The same editor as a Windows app. It’s free, and the Store keeps it up to date. On a phone, open this website there and choose <b>Install</b>.
-            <small>
-              Can’t use the Store? <a href={WINDOWS_INSTALLER.url} rel="noopener" data-testid="download-windows">Download version {WINDOWS_INSTALLER.version}</a> (125 MB). Windows will warn about an unknown publisher: choose <b>More info</b>, then <b>Run anyway</b>.
-            </small>
-          </p>
-        </footer>
-      )}
+      <footer className={styles.footer}>
+        <div className={styles.footerBrand}>
+          <Logo size={36} />
+          <strong>MotionStudio</strong>
+          <p>Video editing that runs on your own device. No watermark on anything you make.</p>
+        </div>
+        <nav aria-label="Create">
+          <h3>Create</h3>
+          <button type="button" disabled={busy} onClick={() => setProjectDialog('auto-edit')}>Auto edit</button>
+          <button type="button" onClick={() => goTo('templates')}>Templates</button>
+          <button type="button" onClick={() => goTo('depth')}>3D words</button>
+          <button type="button" onClick={() => { close(); useEditorStore.getState().openLibrary('brand') }}>My brand</button>
+        </nav>
+        <nav aria-label="Support">
+          <h3>Support</h3>
+          <button type="button" disabled={busy} onClick={openHelp}>Help Center</button>
+          <button type="button" disabled={busy} onClick={() => setProjectDialog('report')} data-testid="home-report">Report a problem</button>
+          <button type="button" disabled={busy} onClick={() => setProjectDialog('settings')}>Settings</button>
+        </nav>
+        <nav aria-label="MotionStudio">
+          <h3>MotionStudio</h3>
+          <a href={`${getPublicOrigin()}/templates`} target="_blank" rel="noreferrer">All templates</a>
+          <a href={`${getPublicOrigin()}/privacy.html`} target="_blank" rel="noreferrer">Privacy policy</a>
+          <a href={`${getPublicOrigin()}/terms.html`} target="_blank" rel="noreferrer">Terms of service</a>
+        </nav>
+        {canInstallDesktopApp() && (
+          <div className={styles.download}>
+            <a href={MICROSOFT_STORE_URL} target="_blank" rel="noopener" data-testid="windows-store">
+              <Icons.Monitor />
+              Get it from the Microsoft Store
+            </a>
+            <p>
+              The same editor as a Windows app. It’s free, and the Store keeps it up to date. On a phone, open this website there and choose <b>Install</b>.
+              <small>
+                Can’t use the Store? <a href={WINDOWS_INSTALLER.url} rel="noopener" data-testid="download-windows">Download version {WINDOWS_INSTALLER.version}</a> (125 MB). Windows will warn about an unknown publisher: choose <b>More info</b>, then <b>Run anyway</b>.
+              </small>
+            </p>
+          </div>
+        )}
+      </footer>
     </div>
     {detailsOf && <TemplateDetails template={detailsOf} onClose={() => setDetailsOf(null)} onUse={() => { setDetailsOf(null); open(detailsOf) }} />}
     </>

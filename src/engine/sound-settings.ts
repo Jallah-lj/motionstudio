@@ -17,13 +17,14 @@ export function sanitizeEnhance(enhance: SoundEnhance): SoundEnhance | undefined
     treble: number(enhance.treble, LIMITS.maxEqGain),
     pitch: number(enhance.pitch, LIMITS.maxPitch),
     level: number(enhance.level, LIMITS.maxLevelGain),
+    ...(enhance.effect ? { effect: enhance.effect, effectAmount: Math.round(clamp(Number.isFinite(enhance.effectAmount) ? enhance.effectAmount! : 60, 1, 100)) } : {}),
   }
-  return (Object.keys(NO_ENHANCE) as (keyof SoundEnhance)[]).some((key) => next[key] !== NO_ENHANCE[key]) ? next : undefined
+  return next.effect || (Object.keys(NO_ENHANCE) as (keyof SoundEnhance)[]).some((key) => next[key] !== NO_ENHANCE[key]) ? next : undefined
 }
 
 /** Whether the samples themselves change. A different level is only a different volume. */
 export function changesSamples(enhance: SoundEnhance | undefined): enhance is SoundEnhance {
-  return enhance !== undefined && (enhance.clean > 0 || enhance.voice || enhance.bass !== 0 || enhance.mid !== 0 || enhance.treble !== 0 || enhance.pitch !== 0)
+  return enhance !== undefined && (enhance.clean > 0 || enhance.voice || enhance.bass !== 0 || enhance.mid !== 0 || enhance.treble !== 0 || enhance.pitch !== 0 || enhance.effect !== undefined)
 }
 
 /** In order, one for each moment, or undefined when there are none. */

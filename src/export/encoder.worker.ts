@@ -3,7 +3,7 @@
 // import this one back, and Safari then runs it a second time.
 import { GIFEncoder, applyPalette, quantize } from 'gifenc'
 import { AudioSample, AudioSampleSource, BlobSource, BufferTarget, canEncodeAudio, canEncodeVideo, CanvasSource, EncodedPacketSink, EncodedVideoPacketSource, Input, MP4, Mp4OutputFormat, Output, QUALITY_HIGH, StreamTarget } from 'mediabunny'
-import { VIDEO_CODECS } from './export-types'
+import { masterBitrate, VIDEO_CODECS } from './export-types'
 import type { AudioFormat, EncoderChoice, EncoderRequest, EncoderResponse, VideoCodecName } from './export-types'
 
 /**
@@ -83,14 +83,14 @@ async function works(trial: () => Promise<void>): Promise<boolean> {
 }
 
 /** Browsers may promise a format and then fail to encode it, so a few real frames are encoded first. */
-async function findWorkingVideo(canvas: OffscreenCanvas, fps: number) {
+async function findWorkingVideo(canvas: OffscreenCanvas, fps: number, bitrate: number | typeof QUALITY_HIGH = QUALITY_HIGH) {
   const { width, height } = canvas
   for (const codec of VIDEO_CODECS) {
     for (const hardwareAcceleration of ACCELERATION) {
-      if (!(await canEncodeVideo(codec, { width, height, bitrate: QUALITY_HIGH, hardwareAcceleration }))) continue
+      if (!(await canEncodeVideo(codec, { width, height, bitrate, hardwareAcceleration }))) continue
       const ok = await works(async () => {
         const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() })
-        const source = new CanvasSource(canvas, { codec, bitrate: QUALITY_HIGH, hardwareAcceleration })
+        const source = new CanvasSource(canvas, { codec, bitrate, hardwareAcceleration })
         output.addVideoTrack(source, { frameRate: fps })
         await output.start()
         for (let index = 0; index < 3; index += 1) await source.add(index / fps, 1 / fps)
@@ -153,11 +153,14 @@ class BlobCollector {
   }
 }
 
-async function chooseEncoder(width: number, height: number, fps: number, audio: AudioFormat | null): Promise<EncoderChoice> {
+async function chooseEncoder(width: number, height: number, fps: number, audio: AudioFormat | null, master = false): Promise<EncoderChoice> {
   const canvas = new OffscreenCanvas(width, height)
   // Without a context a canvas has no picture to try the encoder with.
   if (!canvas.getContext('2d', { willReadFrequently: true })) throw new Error('2D canvas is not available in this browser.')
-  const video = await findWorkingVideo(canvas, fps)
+  const videoBitrate = masterBitrate(width, height, fps)
+  const rich = master ? await findWorkingVideo(canvas, fps, videoBitrate) : null
+  // A device that cannot manage a master still makes the usual file.
+  const video = rich ? { ...rich, videoBitrate } : await findWorkingVideo(canvas, fps)
   if (!video) throw new Error(`This device could not make a ${width} × ${height} video${failure ? ` (${failure})` : ''}.`)
   const audioCodec = audio && (await findWorkingAudio(audio))
   failure = null
@@ -165,7 +168,7 @@ async function chooseEncoder(width: number, height: number, fps: number, audio: 
 }
 
 /** Encodes the pictures into short MP4s without sound, each of which can be played on its own. */
-function createPartEncoder(width: number, height: number, fps: number, { codec, hardwareAcceleration }: EncoderChoice): Encoder {
+function createPartEncoder(width: number, height: number, fps: number, { codec, hardwareAcceleration, videoBitrate }: EncoderChoice): Encoder {
   const canvas = new OffscreenCanvas(width, height)
   if (!canvas.getContext('2d', { willReadFrequently: true })) throw new Error('2D canvas is not available in this browser.')
   let part: { output: Output; target: BufferTarget; source: CanvasSource; from: number } | null = null
@@ -175,7 +178,7 @@ function createPartEncoder(width: number, height: number, fps: number, { codec, 
       if (!part) {
         const target = new BufferTarget()
         const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target })
-        const source = new CanvasSource(canvas, { codec, bitrate: QUALITY_HIGH, keyFrameInterval: 2, hardwareAcceleration })
+        const source = new CanvasSource(canvas, { codec, bitrate: videoBitrate ?? QUALITY_HIGH, keyFrameInterval: 2, hardwareAcceleration })
         output.addVideoTrack(source, { frameRate: fps })
         part = { output, target, source, from: index }
         await output.start()
@@ -280,7 +283,7 @@ async function handle(event: MessageEvent<EncoderRequest>): Promise<void> {
         encoder = createGifEncoder(width, height, fps)
         post({ type: 'ready', choice: null })
       } else {
-        const choice = message.choice ?? (await chooseEncoder(width, height, fps, message.audio))
+        const choice = message.choice ?? (await chooseEncoder(width, height, fps, message.audio, message.master))
         encoder = createPartEncoder(width, height, fps, choice)
         post({ type: 'ready', choice })
       }

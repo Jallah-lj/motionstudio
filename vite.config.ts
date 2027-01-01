@@ -66,6 +66,11 @@ function websitePages(): Plugin {
         const file = Object.keys(bundle).find((path) => path.startsWith(`assets/${name}`) && path.endsWith('.woff2'))
         return file && `/${file}`
       }
+      // public/terms.html and public/privacy.html cannot know a hashed name.
+      for (const [name, file] of [['text', font('geist-latin-wght-normal')], ['title', font('bodoni-moda-latin-opsz-normal')]]) {
+        const asset = file && bundle[file.slice(1)]
+        if (asset && asset.type === 'asset') this.emitFile({ type: 'asset', fileName: `fonts/${name}.woff2`, source: asset.source })
+      }
       // The templates are app code, so Vite itself loads them.
       const loader = await createServer({ configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } })
       try {

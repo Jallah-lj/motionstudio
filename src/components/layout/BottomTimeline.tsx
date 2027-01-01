@@ -6,7 +6,7 @@ import { foldLayers } from '../../engine/layer-rows'
 import type { LayerRow } from '../../engine/layer-rows'
 import { listKeyframes } from '../../engine/keyframe-operations'
 import { DEFAULT_BEZIER, EASINGS } from '../../engine/types'
-import type { AnimatableProperty, EasingName, KeyframeRef, Layer } from '../../engine/types'
+import type { Chapter, AnimatableProperty, EasingName, KeyframeRef, Layer } from '../../engine/types'
 import { selectShownFrame, useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
@@ -63,6 +63,7 @@ type TimelineKey = KeyframeRef & { frame: number; easing: EasingName; bezier?: B
 
 /** Keyframes closer than this can't be told apart by a fingertip. */
 const TOUCH_WIDTH = 24
+const NO_CHAPTERS: readonly Chapter[] = []
 
 const refKey = (ref: KeyframeRef) => `${ref.layerId}:${ref.property}:${ref.keyframeId}`
 
@@ -144,6 +145,7 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
     for (let frame = Math.floor(view.left / scale / step) * step; frame < end; frame += step) result.push(frame)
     return result
   }, [duration, step, scale, view])
+  const chapters = scene.plan?.chapters.filter(({ frame }) => frame < duration) ?? NO_CHAPTERS
   const markers = useMemo(() => scene.markers.filter((frame) => frame < duration && frame * scale >= view.left && frame * scale <= view.left + view.width), [scene.markers, duration, scale, view])
 
   const selectedKeySet = useMemo(() => new Set(selectedKeyframes.map(refKey)), [selectedKeyframes])
@@ -468,9 +470,7 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
               }}
             />
           </div>
-        ) : (
-          <span className={styles.hint}>Click ◇ next to a property to animate it</span>
-        )}
+        ) : null}
         <PlaybackSpeed seconds={duration / fps} />
         <div className={`${styles.zoom} ${styles.inMore}`} role="group" aria-label="Timeline zoom">
           <IconButton label="Zoom timeline out (Ctrl + scroll)" icon={<Icons.Minus />} onClick={() => zoomBy(1 / 1.6)} data-testid="timeline-zoom-out" />
@@ -492,7 +492,7 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
                   <button type="button" title="Jump to audio" aria-label="Jump to audio" onClick={() => {
                     const panel = scrollerRef.current
                     const audio = panel?.querySelector<HTMLElement>('[data-kind=audio] > :first-child')
-                    if (panel && audio) panel.scrollTop += audio.getBoundingClientRect().top - panel.getBoundingClientRect().top - 30
+                    if (panel && audio) panel.scrollTop += audio.getBoundingClientRect().top - panel.getBoundingClientRect().top - (chapters.length > 0 ? 52 : 30)
                   }}><AudioLines size={15} /></button>
                 </>
               )}
@@ -503,6 +503,7 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
             </div>
             <div
               className={styles.ruler}
+              data-chapters={chapters.length > 0 || undefined}
               style={{ width: trackWidth }}
               onPointerDown={handleScrubStart}
               onPointerMove={handleScrubMove}
@@ -526,6 +527,21 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
                 <span key={frame} className={styles.rulerLabel} style={{ left: frame * scale }}>
                   {frame % fps === 0 ? formatClock(frame / fps) : `${frame % fps}f`}
                 </span>
+              ))}
+              {chapters.map(({ id, name, frame }, index) => (
+                <button
+                  key={id}
+                  type="button"
+                  tabIndex={-1}
+                  className={styles.chapter}
+                  style={{ left: frame * scale, width: Math.max(0, ((chapters[index + 1]?.frame ?? duration) - frame) * scale - 2) }}
+                  title={name}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={() => setFrame(frame, duration)}
+                  data-testid="timeline-chapter"
+                >
+                  {name}
+                </button>
               ))}
               {markers.map((frame) => (
                 <span key={`marker-${frame}`} className={styles.marker} style={{ left: frame * scale }} data-testid="timeline-marker" data-frame={frame} />

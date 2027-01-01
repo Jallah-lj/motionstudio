@@ -1,3 +1,4 @@
+import { showCanvas } from '../../services/show-section'
 import { Icons } from '../../components/icons'
 import { NumberField } from '../../components/ui/NumberField'
 import { Section } from '../../components/ui/Section'
@@ -25,11 +26,6 @@ interface Props {
 
 const PREVIEWS = PATH_PRESETS.map((preset) => ({ ...preset, line: pathPresetPreview(preset.id) }))
 
-/** On a small screen the panel lies over the canvas, so it makes room for what is drawn there. */
-function showCanvas() {
-  const { rightPanelOpen, toggleRightPanel } = useEditorStore.getState()
-  if (window.innerWidth <= 900 && rightPanelOpen) toggleRightPanel()
-}
 
 /** Moving along a line: ready-made, drawn, or following something in a video. */
 export function PathProperties({ layer, onUpdate }: Props) {

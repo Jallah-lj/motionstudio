@@ -23,23 +23,26 @@ export function sniffAudioType(bytes: Uint8Array): AudioMimeType | null {
   return null
 }
 
-/** 16-bit mono WAV. */
-export function encodeWav(samples: Float32Array, sampleRate: number): Uint8Array {
-  const bytes = new Uint8Array(44 + samples.length * 2)
+/** 16-bit WAV. More than one channel gives a stereo sound. */
+export function encodeWav(samples: Float32Array | readonly Float32Array[], sampleRate: number): Uint8Array {
+  const channels = samples instanceof Float32Array ? [samples] : samples
+  const frame = channels.length * 2
+  const size = channels[0].length * frame
+  const bytes = new Uint8Array(44 + size)
   const view = new DataView(bytes.buffer)
   const write = (offset: number, text: string) => [...text].forEach((char, i) => view.setUint8(offset + i, char.charCodeAt(0)))
   write(0, 'RIFF')
-  view.setUint32(4, 36 + samples.length * 2, true)
+  view.setUint32(4, 36 + size, true)
   write(8, 'WAVEfmt ')
   view.setUint32(16, 16, true)
   view.setUint16(20, 1, true)
-  view.setUint16(22, 1, true)
+  view.setUint16(22, channels.length, true)
   view.setUint32(24, sampleRate, true)
-  view.setUint32(28, sampleRate * 2, true)
-  view.setUint16(32, 2, true)
+  view.setUint32(28, sampleRate * frame, true)
+  view.setUint16(32, frame, true)
   view.setUint16(34, 16, true)
   write(36, 'data')
-  view.setUint32(40, samples.length * 2, true)
-  samples.forEach((sample, i) => view.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, sample)) * 32767), true))
+  view.setUint32(40, size, true)
+  channels.forEach((channel, index) => channel.forEach((sample, i) => view.setInt16(44 + i * frame + index * 2, Math.round(Math.max(-1, Math.min(1, sample)) * 32767), true)))
   return bytes
 }

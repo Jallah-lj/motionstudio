@@ -6,7 +6,10 @@ import { editStyle } from '../../engine/edit-styles'
 import { isSlotAsset } from '../../engine/picture-frames'
 import { OUTPUT_SIZES } from '../../engine/resize'
 import { AUDIO_ACCEPT_ATTRIBUTE, importAudioFile } from '../../services/audio-import'
-import { importEditItems, prepareMusic } from '../../services/auto-edit'
+import { GENRES } from '../../audio/music/genres'
+import type { GenreId } from '../../audio/music/genres'
+import { editSounds, importEditItems, prepareMusic } from '../../services/auto-edit'
+import { freshSong, makeSong } from '../../services/music/made-songs'
 import { chooseWell, describeLeftOut } from '../../services/picture-insight'
 import { MEDIA_ACCEPT_ATTRIBUTE } from '../../services/media-import'
 import { startNewProject } from '../../services/project-session'
@@ -23,17 +26,19 @@ import { StylePicker } from './StylePicker'
 const LOOPS = SOUND_LIBRARY.filter(({ category }) => category === 'music')
 const MAX_ITEMS = 60
 const LENGTHS = [15, 30, 60]
+/** The kind of the last song, so that two videos in a row sound different. */
+let lastGenre: GenreId | undefined
 
 /** Turns photos, clips and a song into a finished, fully editable video. */
 export function AutoEditDialog({ onClose }: { onClose: () => void }) {
   const notify = useEditorStore((state) => state.notify)
   const project = useProjectStore((state) => state.project)
-  const { items, style, sizeId, seconds, ownSong, title, ending, keepSound, smart, made, change, addItems } = useAutoEditStore()
+  const { items, style, sizeId, seconds, ownSong, title, ending, keepSound, smart, effects, made, change, addItems } = useAutoEditStore()
   const projectSounds = project.audioAssets.filter((asset) => asset.durationSeconds >= 5 && !isBuiltInSound(asset) && asset.id !== ownSong?.id)
   const chosenSong = useAutoEditStore((state) => state.song)
   // A song of another project may be gone by now.
-  const known = chosenSong === 'none' || (chosenSong === 'own' && ownSong) || LOOPS.some(({ id }) => id === chosenSong) || projectSounds.some(({ id }) => id === chosenSong)
-  const song = known && chosenSong ? chosenSong : (LOOPS[1] ?? LOOPS[0]).id
+  const known = chosenSong === 'none' || chosenSong?.startsWith('new') || (chosenSong === 'own' && ownSong) || LOOPS.some(({ id }) => id === chosenSong) || projectSounds.some(({ id }) => id === chosenSong)
+  const song = known && chosenSong ? chosenSong : 'new'
   const fromProject: EditItem[] = [
     ...project.assets.filter(({ id }) => !isSlotAsset(id)).map((asset) => ({ kind: 'photo' as const, asset })),
     ...project.videoAssets.map((asset) => ({ kind: 'video' as const, asset })),
@@ -87,9 +92,20 @@ export function AutoEditDialog({ onClose }: { onClose: () => void }) {
       const all = items.map(({ item }) => item)
       const { items: chosen, leftOut } = smart ? await chooseWell(all, (done) => setBusy(`Looking at your pictures… ${done} of ${all.length}`)) : { items: all, leftOut: [] }
       setBusy('Finding the beat and putting it together…')
-      const asset = song === 'none' ? null : song === 'own' ? ownSong : (projectSounds.find(({ id }) => id === song) ?? builtInSound(song))
-      const music = asset && (await prepareMusic(asset, seconds ?? editSeconds(chosen, style)))
-      const video = autoEdit({ items: chosen, style, width: size.width, height: size.height, seconds, music, title, ending, keepSound })
+      const length = seconds ?? editSeconds(chosen, style)
+      const chooseMusic = async () => {
+        if (song.startsWith('new')) {
+          const pick = freshSong(style, song.split(':')[1] as GenreId | undefined, lastGenre)
+          lastGenre = pick.genre
+          setBusy('Writing a song for this video…')
+          return makeSong(pick, length + 2)
+        }
+        const asset = song === 'none' ? null : song === 'own' ? ownSong : (projectSounds.find(({ id }) => id === song) ?? builtInSound(song))
+        return asset && prepareMusic(asset, length)
+      }
+      const music = await chooseMusic()
+      setBusy('Finding the beat and putting it together…')
+      const video = autoEdit({ items: chosen, style, width: size.width, height: size.height, seconds, music, title, ending, keepSound, effects: effects ? editSounds(style) : null })
       video.design = { kind: 'style', id: style }
       // Several versions stay apart in the list of projects.
       await startNewProject(made.length > 0 ? { ...video, name: `${video.name} (${editStyle(style).name})` } : video)
@@ -97,7 +113,7 @@ export function AutoEditDialog({ onClose }: { onClose: () => void }) {
       useEditorStore.getState().setWelcomeOpen(false)
       count('autoEdits')
       onClose()
-      notify('success', `Your video is ready. ${leftOut.length > 0 ? `Left out ${describeLeftOut(leftOut)}; turn off Smart choice to use everything. ` : ''}Press Play to watch it, or try another style with the same pictures.`)
+      notify('success', `Your video is ready. ${leftOut.length > 0 ? `Left out ${describeLeftOut(leftOut)}; turn off Smart choice to use everything. ` : ''}${music && song.startsWith('new') ? `The song “${music.asset.name}” was written for it. ` : ''}Press Play to watch it, or try another style with the same pictures.`)
     } catch (problem) {
       console.error('Auto edit failed', problem)
       setError(problem instanceof Error ? problem.message : 'The video could not be made.')
@@ -184,24 +200,35 @@ export function AutoEditDialog({ onClose }: { onClose: () => void }) {
         <label className={dialogStyles.stacked}>
           Song
           <span className={styles.song}>
-            <select className={dialogStyles.select} value={song} onChange={(event) => change({ song: event.target.value })} data-testid="auto-edit-song">
+            <select className={dialogStyles.select} aria-describedby="song-note" value={song} onChange={(event) => change({ song: event.target.value })} data-testid="auto-edit-song">
+              <option value="new">New song that fits the style</option>
               {ownSong && <option value="own">{ownSong.name}</option>}
               {projectSounds.map((asset) => (
                 <option key={asset.id} value={asset.id}>
                   {asset.name} (open project)
                 </option>
               ))}
-              {LOOPS.map(({ id, label }) => (
-                <option key={id} value={id}>
-                  {label} (built in)
-                </option>
-              ))}
+              <optgroup label="New song of a kind">
+                {GENRES.map(({ id, name }) => (
+                  <option key={id} value={`new:${id}`}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Short loops">
+                {LOOPS.map(({ id, label }) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </optgroup>
               <option value="none">No music</option>
             </select>
             <button type="button" className={dialogStyles.secondary} disabled={busy !== null} onClick={() => songInput.current?.click()}>
               Use my own
             </button>
           </span>
+          {song.startsWith('new') && <small id="song-note" className={styles.songNote}>Written on this device when you press the button. No two videos get the same one.</small>}
         </label>
         <label className={dialogStyles.stacked}>
           Size
@@ -237,6 +264,13 @@ export function AutoEditDialog({ onClose }: { onClose: () => void }) {
           <span>
             <b>Smart choice</b>
             <small>Uses the best part of each clip, keeps the subject in view, and skips blurred photos and near-copies</small>
+          </span>
+        </label>
+        <label className={styles.smart}>
+          <input type="checkbox" checked={effects} onChange={(event) => change({ effects: event.target.checked })} data-testid="auto-edit-effects" />
+          <span>
+            <b>Sound effects</b>
+            <small>Soft whooshes on some cuts and a hit under the title, chosen for the style</small>
           </span>
         </label>
         {hasVideo && (

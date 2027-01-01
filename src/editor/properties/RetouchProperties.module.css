@@ -1,0 +1,85 @@
+.quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.quick button {
+  display: grid;
+  gap: 2px;
+  padding: 9px 8px;
+  background: var(--color-input);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  text-align: left;
+}
+
+.quick button:hover {
+  border-color: var(--color-accent);
+}
+
+.quick button[aria-pressed='true'] {
+  background: var(--color-accent-soft-solid);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-text);
+}
+
+.quick b,
+.spotHead b {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.quick small,
+.spotHead small {
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.spots {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spots li {
+  padding: 4px 8px;
+  background: var(--color-input);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.spots li[data-open] {
+  padding-bottom: 10px;
+  border-color: var(--color-accent-border);
+}
+
+.spotHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.spotHead > button:first-child {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  margin: -2px 0 8px;
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+}

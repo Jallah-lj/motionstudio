@@ -8,6 +8,8 @@ const start = async (page: Page, template = 'shop-promo') => {
   await page.getByTestId(`template-${template}`).tap()
   await expect(page.getByTestId('welcome-dialog')).toHaveCount(0)
   while (await page.getByTestId('tips-next').count()) await page.getByTestId('tips-next').tap()
+  // The notice about example photos lies over the top bar.
+  while (await page.getByRole('button', { name: 'Dismiss' }).count()) await page.getByRole('button', { name: 'Dismiss' }).first().tap()
 }
 const focused = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.getAttribute('aria-label'))
 

@@ -15,12 +15,14 @@ interface Draft {
   sizeId: string
   /** Null lets the number of pictures decide. */
   seconds: number | null
-  /** Id of a built-in loop or of a song in the project, 'own' or 'none'. Null until something is chosen. */
+  /** 'new' or 'new:' and a kind of music for a song written for this video, the id of a built-in loop or of a song in the project, 'own' or 'none'. Null until something is chosen. */
   song: string | null
   ownSong: AudioAsset | null
   title: string
   ending: string
   keepSound: boolean
+  /** Sound effects on the cuts. */
+  effects: boolean
   /** Looks at the pictures first, to choose the best and to keep people in view. */
   smart: boolean
 }
@@ -44,6 +46,7 @@ const EMPTY = { items: [], ownSong: null, song: null, title: '', ending: '', kee
 export const useAutoEditStore = create<AutoEditState>()((set) => ({
   ...EMPTY,
   smart: true,
+  effects: true,
   style: 'celebration',
   sizeId: 'reel',
   seconds: null,

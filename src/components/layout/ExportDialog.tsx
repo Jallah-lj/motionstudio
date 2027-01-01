@@ -73,6 +73,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [speed, setSpeed] = useState(() => useEditorStore.getState().playbackSpeed)
   const speeds = [...new Set<number>([...PLAYBACK_SPEEDS, speed])].sort((a, b) => b - a)
   const [gifFps, setGifFps] = useState<number>(Math.min(20, project.fps))
+  const [videoFps, setVideoFps] = useState<number | null>(null)
+  const [master, setMaster] = useState(false)
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [warnings, setWarnings] = useState<string[]>([])
   const abortRef = useRef<AbortController | null>(null)
@@ -90,7 +92,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     }
   }, [])
 
-  const fps = format === 'gif' ? gifFps : project.fps
+  const fps = format === 'gif' ? gifFps : (videoFps ?? project.fps)
   const outScale = format === 'lottie' ? 1 : effectiveScale(project, { format, fps, scale })
   const { width: outWidth, height: outHeight } = outputSize(project, outScale)
   const sizes = [
@@ -143,7 +145,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     abortRef.current = controller
     setStatus({ kind: 'running', done: 0, total: frames })
     try {
-      const { blob, audio, warnings: notes } = await exportVideo(project, sceneIndex, { format, fps, scale, speed }, (progress) => setStatus({ kind: 'running', ...progress }), controller.signal)
+      const { blob, audio, warnings: notes } = await exportVideo(project, sceneIndex, { format, fps, scale, speed, master: master && !forTikTok }, (progress) => setStatus({ kind: 'running', ...progress }), controller.signal)
       count('exports')
       const file = new File([blob], toSafeFilename(project.name, format), { type: blob.type })
       if (forTikTok) {
@@ -304,6 +306,45 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
                 ))}
               </select>
             </label>
+          )}
+          {format === 'mp4' && (
+            <>
+              <label className={look.labelRow}>
+                Frame rate
+                <select
+                  className={look.exact}
+                  value={fps}
+                  onChange={(event) => {
+                    setVideoFps(Number(event.target.value))
+                    reset()
+                  }}
+                  disabled={running}
+                  data-testid="export-video-fps"
+                >
+                  {[...new Set([24, 25, 30, 50, 60, project.fps])].sort((a, b) => a - b).map((option) => (
+                    <option key={option} value={option}>
+                      {option} fps{option === project.fps ? ', as edited' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={look.labelRow}>
+                <span>
+                  Master file
+                  <small className={look.masterNote}>For cinema, TV or another editor. Very large.</small>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={master}
+                  onChange={(event) => {
+                    setMaster(event.target.checked)
+                    reset()
+                  }}
+                  disabled={running}
+                  data-testid="export-master"
+                />
+              </label>
+            </>
           )}
       <label className={look.labelRow}>
         Speed

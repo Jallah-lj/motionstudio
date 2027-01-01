@@ -42,6 +42,18 @@ export interface EditOptions {
   ending: string
   /** Keeps the sound of the clips under the music. */
   keepSound: boolean
+  /** Sound effects on the cuts, chosen by the caller. */
+  effects?: EditSounds | null
+}
+
+/** Sounds that make cuts and titles felt. */
+export interface EditSounds {
+  /** With the camera's move into a new shot. `peak` is the share of the sound at which it is loudest. */
+  move: { asset: AudioAsset; peak: number }
+  /** Under the title and the ending. */
+  hit: AudioAsset | null
+  /** Leads up to the ending. */
+  rise: AudioAsset | null
 }
 
 const FPS = 30
@@ -191,12 +203,40 @@ export function autoEdit(options: EditOptions): Project {
     }
   }
 
+  const sounds: AudioAsset[] = []
+  if (options.effects) {
+    const { move, hit, rise } = options.effects
+    const play = (asset: AudioAsset, from: number, volume: number) => {
+      // Begins before the video does: the first part is left out.
+      const offset = Math.max(0, -from)
+      const start = Math.max(0, from)
+      const duration = Math.min(asset.durationSeconds - offset, durationFrames / FPS - start)
+      if (duration < 0.1) return
+      audio.push({ ...createAudioClip(asset, start * FPS), offset, duration, volume, fadeOut: Math.min(0.08, duration / 2) })
+      sounds.push(asset)
+    }
+    const ends = ending ? (cuts.findLast((cut) => cut <= durationFrames - lengthOf(TITLE_SECONDS)) ?? 0) / FPS : null
+    if (hit && title) play(hit, 0, 0.42)
+    // Not on every cut, and never two at once: an effect that is always there is noise.
+    const apart = Math.max(2.2, move.asset.durationSeconds + 0.4)
+    let last = title ? 0 : -apart
+    for (const cut of cuts.slice(1, -1).map((frame) => frame / FPS)) {
+      if (cut - last < apart || (ends !== null && Math.abs(cut - ends) < 0.1)) continue
+      play(move.asset, cut - move.asset.durationSeconds * move.peak, 0.3)
+      last = cut
+    }
+    if (ends !== null && ends > 0) {
+      if (rise && ends > rise.durationSeconds + 1) play(rise, ends - rise.durationSeconds, 0.22)
+      if (hit) play(hit, ends, 0.42)
+    }
+  }
+
   const unique = <T extends { id: string }>(assets: T[]) => [...new Map(assets.map((asset) => [asset.id, asset])).values()]
   return {
     ...project,
     assets: unique([...items.flatMap((item) => (item.kind === 'photo' ? [item.asset] : [])), ...propAssetsOf(layers)]),
     videoAssets: unique(items.flatMap((item) => (item.kind === 'video' ? [item.asset] : []))),
-    audioAssets: music ? [music.asset] : [],
+    audioAssets: unique([...(music ? [music.asset] : []), ...sounds]),
     scenes: [
       {
         ...project.scenes[0],

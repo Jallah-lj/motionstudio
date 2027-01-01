@@ -31,6 +31,8 @@ import { CanvasOverlays } from './CanvasOverlays'
 import { StageTools } from './StageTools'
 import { effectsAt } from '../../render/layer-effects'
 import { useTimelineStore } from '../../stores/timeline-store'
+import { useThemeStore } from '../../stores/theme-store'
+import { choosePhotoFor } from '../../services/choose-photo'
 import { useStageStore } from '../../stores/stage-store'
 import { hasSafeZones, SAFE_ZONES, safeBox } from '../../engine/safe-zones'
 import { OnionSkin } from './OnionSkin'
@@ -125,7 +127,7 @@ export function AnimationCanvas() {
   )
   const uncoloured = useCanvasStore((state) => state.uncoloured)
   const resolvedLayers = useMemo(
-    () => [...restingLayers.values()].map((layer) => withTransitions(layer.id === uncoloured ? { ...layer, adjust: null } : layer, currentFrame, scene.durationFrames)),
+    () => [...restingLayers.values()].map((layer) => withTransitions(layer.id === uncoloured ? { ...layer, adjust: null, retouch: undefined } : layer, currentFrame, scene.durationFrames)),
     [restingLayers, currentFrame, scene.durationFrames, uncoloured],
   )
   /** Masks, blur and adjustments. Fewer moments are mixed while playing, so playback keeps up. */
@@ -135,6 +137,8 @@ export function AnimationCanvas() {
   }, [scene.layers, resolvedLayers, currentFrame, scene.durationFrames, canvasSize, isPlaying])
   const stageTool = useStageStore((state) => state.tool)
   const editingMask = useStageStore((state) => state.editingMask)
+  // What hangs over the edge is only hinted at, so that the video is what one sees.
+  const pasteboard = useThemeStore((state) => state.theme) === 'light' ? 'rgba(247,243,235,0.86)' : 'rgba(11,10,8,0.84)'
   const layersById = useMemo(() => new Map(resolvedLayers.map((layer) => [layer.id, layer])), [resolvedLayers])
 
   const transformableIds = useMemo(
@@ -301,6 +305,7 @@ export function AnimationCanvas() {
       // Double-click reaches a single object inside a group.
       if (layer.groupId || layer.type === 'text') setSelection([layer.id])
       if (layer.type === 'text') editSelectedText()
+      if (isPhotoSlot(layer) && !layer.locked) choosePhotoFor(layer.id)
     },
     [setSelection],
   )
@@ -499,7 +504,7 @@ export function AnimationCanvas() {
               <Rect
                 x={-origin.x / scale} y={-origin.y / scale}
                 width={viewport.width / scale} height={viewport.height / scale}
-                fill="rgba(8,10,16,0.45)" listening={false}
+                fill={pasteboard} listening={false}
                 sceneFunc={(ctx, shape) => {
                   const x = origin.x / scale
                   const y = origin.y / scale

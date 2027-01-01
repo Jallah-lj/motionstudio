@@ -88,6 +88,23 @@ export interface PictureAdjust {
   grain: number
   /** Evens out skin on faces and bodies; everything else stays sharp. */
   skin: number
+  /** Light on skin only. */
+  skinLight: number
+  /** Warmer or cooler skin, with everything else left as it is. */
+  skinTone: number
+  /** Crisper edges. */
+  sharpness: number
+  /** Depth in the middle tones: texture of cloth, clouds and faces. */
+  clarity: number
+  /** Takes away the speckles of dark pictures. */
+  denoise: number
+  /** Clears mist and flat light; below 0 adds some. */
+  dehaze: number
+  /** Stronger pale colours, with skin and strong colours left alone. */
+  vibrance: number
+  /** The very brightest and the very darkest parts. */
+  whites: number
+  blacks: number
   /** Curves, single colours, colour wheels and a LUT. Absent when none is used. */
   grade?: ColourGrade
 }
@@ -256,6 +273,34 @@ export interface LayerSolid {
   floor: number
 }
 
+export const RETOUCH_KINDS = ['smooth', 'heal', 'light', 'tone', 'eyes', 'teeth', 'slim', 'size', 'length', 'detail', 'blur'] as const
+export type RetouchKind = (typeof RETOUCH_KINDS)[number]
+
+/** Where a retouched place is at a moment: frames since the clip's first picture, shares of the layer's box and size against the start. */
+export interface RetouchPoint {
+  at: number
+  x: number
+  y: number
+  scale: number
+}
+
+/** One retouched place of a photo or video, see retouch.ts. */
+export interface RetouchSpot {
+  id: string
+  kind: RetouchKind
+  /** Middle and size, as shares of the layer's box. */
+  x: number
+  y: number
+  width: number
+  height: number
+  /** Degrees. */
+  rotation: number
+  /** 0..100, or from -100 for those that go both ways. */
+  amount: number
+  /** Follows something in the video. */
+  path?: RetouchPoint[]
+}
+
 export interface LayerAnimation {
   tracks: KeyframeTracks
 }
@@ -322,6 +367,8 @@ export interface BaseLayer {
   fire?: LayerFire
   /** Thickness and material; absent for flat layers. */
   solid?: LayerSolid
+  /** Retouched places. Photos and videos only. */
+  retouch?: RetouchSpot[]
 }
 
 export interface RectangleLayer extends BaseLayer {
@@ -339,6 +386,7 @@ export interface CircleLayer extends BaseLayer {
 export const SHAPE_IDS = [
   'triangle', 'right-triangle', 'diamond', 'pentagon', 'hexagon', 'octagon', 'parallelogram', 'star', 'sparkle', 'burst', 'heart', 'arrow', 'double-arrow',
   'chevron', 'plus', 'check', 'speech', 'cloud', 'half-circle', 'drop', 'moon', 'bolt', 'ribbon', 'flower',
+  'play', 'trapezoid', 'shield', 'house', 'crown', 'gem', 'tag', 'leaf', 'egg', 'cross', 'star-4', 'star-6', 'gear', 'seal', 'clover', 'pin', 'hourglass', 'banner', 'flag', 'tooltip',
 ] as const
 export type ShapeId = (typeof SHAPE_IDS)[number]
 
@@ -486,6 +534,9 @@ export interface SpeedPoint {
 }
 
 /** Improvements to a sound, made while it is decoded so playback and export are the same. */
+export const SOUND_EFFECTS = ['room', 'hall', 'echo', 'phone', 'radio', 'megaphone', 'robot', 'underwater', 'double'] as const
+export type SoundEffect = (typeof SOUND_EFFECTS)[number]
+
 export interface SoundEnhance {
   /** How much background noise is removed, 0..100. */
   clean: number
@@ -499,6 +550,10 @@ export interface SoundEnhance {
   pitch: number
   /** Decibels added so that sounds are equally loud. */
   level: number
+  /** Makes it sound as if heard somewhere else. Absent means none. */
+  effect?: SoundEffect
+  /** How much of the effect, 1..100. */
+  effectAmount?: number
 }
 
 export type Layer = RectangleLayer | CircleLayer | OutlineLayer | TextLayer | ImageLayer | VideoLayer
@@ -601,6 +656,28 @@ export type RectangleLayerPatch = Partial<Pick<RectangleLayer, 'cornerRadius'>>
 export type VideoLayerPatch = Partial<Pick<VideoLayer, 'volume' | 'muted' | 'speed' | 'smooth' | 'enhance'>>
 export type LayerPatch = BaseLayerPatch & TextLayerPatch & RectangleLayerPatch & VideoLayerPatch
 
+/** A part of a film, from its frame until the next part begins. */
+export interface Chapter {
+  id: string
+  name: string
+  frame: number
+  /** What it has to do for the person watching. */
+  aim?: string
+}
+
+export interface PlannedShot {
+  /** The layer that shows it; the shot is gone when the layer is. */
+  layerId: string
+  size: string
+  what: string
+}
+
+export interface ScenePlan {
+  /** In order. */
+  chapters: Chapter[]
+  shots: PlannedShot[]
+}
+
 export interface Scene {
   id: string
   name: string
@@ -611,6 +688,8 @@ export interface Scene {
   audio: AudioClip[]
   /** Frames marked on the ruler, usually the beats of the music. In order, without repeats. */
   markers: number[]
+  /** What was planned for this film: its parts and the shots that tell them. */
+  plan?: ScenePlan
 }
 
 export interface Project {
@@ -681,6 +760,8 @@ export const LIMITS = {
   maxShadowOffset: 1000,
   audioClipsPerScene: 1000,
   audioAssetsPerProject: 1000,
+  retouchSpots: 16,
+  retouchPoints: 6000,
   maxImportAudioBytes: 100 * 1024 * 1024,
   maxAudioDataUrlLength: 140_000_000,
   maxAudioSeconds: 4 * 3600,
@@ -696,6 +777,8 @@ export const LIMITS = {
   captionLength: 500,
   captionsPerLayer: 20_000,
   markersPerScene: 20_000,
+  chaptersPerScene: 200,
+  planTextLength: 300,
   guidesPerAxis: 50,
   minRampSpeed: 0.1,
   maxRampSpeed: 8,

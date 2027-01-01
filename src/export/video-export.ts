@@ -192,7 +192,7 @@ async function exportAtSize(
       for (const name of videos.failed) unreadable.add(name)
       renderer = new SceneRenderer(project, scene, { scale: effectiveScale(project, settings), images, videos: videos.pictures })
       const { width, height } = renderer
-      choice = (await watch.guard(encoder.send({ type: 'start', format, width, height, fps, audio, choice }, 'ready'))).choice
+      choice = (await watch.guard(encoder.send({ type: 'start', format, width, height, fps, audio, choice, master: settings.master }, 'ready'))).choice
       for (let index = first; index < total; index += 1) {
         await watch.guard(videos.advance(index - first))
         const bitmap = await watch.guard(createImageBitmap(renderer.renderFrame(frames[index - first])))

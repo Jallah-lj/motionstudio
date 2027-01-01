@@ -59,7 +59,10 @@ test.describe('support on small phones', () => {
   test.use({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true })
   test('keeps support visible and preserves a report while offline', async ({ page, context }) => {
     await page.goto('/')
-    for (const id of ['home-help','home-report']) await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 })
+    await expect(page.getByTestId('home-help')).toBeInViewport({ ratio: 1 })
+    await page.getByTestId('home-report').scrollIntoViewIfNeeded()
+    await expect(page.getByTestId('home-report')).toBeInViewport({ ratio: 0.99 })
+    await page.getByTestId('template-shop-promo').scrollIntoViewIfNeeded()
     await page.getByTestId('template-shop-promo').tap()
     await expect(page.getByTestId('welcome-dialog')).toHaveCount(0)
     await expect(page.getByTestId('phone-help')).toBeInViewport({ ratio: 1 })

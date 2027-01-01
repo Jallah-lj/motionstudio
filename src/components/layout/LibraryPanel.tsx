@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { decodeAsset } from '../../audio/audio-buffers'
 import { previewSound, stopSoundPreview } from '../../audio/audio-player'
-import { builtInSound, SOUND_LIBRARY } from '../../audio/sound-library'
-import type { SoundCategory } from '../../audio/sound-library'
-import { createStyledText, createSticker, STICKERS, TEXT_STYLES } from '../../engine/text-styles'
+import { builtInSound, EFFECT_GROUPS, SOUND_LIBRARY } from '../../audio/sound-library'
+import type { EffectGroup, SoundCategory } from '../../audio/sound-library'
 import { EFFECTS } from '../../engine/effects'
 import { createAdjustmentLayer } from '../../engine/project-factory'
 import { EFFECT_STAGE, effectPreviewLayers, PREVIEW_FPS } from '../../engine/preset-previews'
@@ -22,10 +21,13 @@ import { ProjectMedia } from './ProjectMedia'
 import { MusicSearch } from './MusicSearch'
 import { AutoCaptions } from './AutoCaptions'
 import { BrandPanel } from './BrandPanel'
+import { EmojiGallery, SetGallery, TextGallery } from './LibraryGalleries'
+import { FinishPanel, ShotsPanel } from './ProductionPanel'
 import { ShapeGrid } from './ShapeGrid'
 import { EffectGallery } from './EffectGallery'
 import { TransitionGallery } from './TransitionGallery'
 import { VoiceRecorder } from './VoiceRecorder'
+import { Chips, FindBox } from './LibraryFind'
 import styles from './LibraryPanel.module.css'
 
 const EFFECT_PREVIEWS = Object.fromEntries(EFFECTS.map((effect) => [effect.id, effectPreviewLayers(effect.id)]))
@@ -113,28 +115,9 @@ function Library() {
         {tab === 'media' && <ProjectMedia onAdded={handleAdded} />}
         {(tab === 'music' || tab === 'effects') && <Sounds category={tab} onAdded={handleAdded} />}
         {tab === 'captions' && <AutoCaptions onAdded={handleAdded} />}
-        {tab === 'text' && (
-          <div className={styles.grid}>
-            {TEXT_STYLES.map((style) => (
-              <button key={style.id} type="button" className={styles.textStyle} onClick={() => addLayer((canvas) => createStyledText(style, canvas))} data-testid={`text-style-${style.id}`}>
-                <span
-                  style={{
-                    color: style.patch.fill,
-                    fontWeight: style.patch.fontStyle === 'bold' ? 700 : 400,
-                    WebkitTextStroke: style.patch.strokeWidth > 0 ? `${style.patch.strokeWidth}px ${style.patch.strokeColor}` : undefined,
-                    paintOrder: 'stroke fill',
-                    textShadow: style.patch.shadow
-                      ? `${style.patch.shadow.offsetX / 2}px ${style.patch.shadow.offsetY / 2}px ${style.patch.shadow.blur / 2}px ${style.patch.shadow.color}`
-                      : undefined,
-                  }}
-                >
-                  Aa
-                </span>
-                {style.label}
-              </button>
-            ))}
-          </div>
-        )}
+        {tab === 'text' && <TextGallery addLayer={addLayer} />}
+        {tab === 'titles' && <SetGallery kind="title" add={add} />}
+        {tab === 'graphics' && <SetGallery kind="graphic" add={add} />}
         {tab === 'shapes' && <ShapeGrid onAdded={handleAdded} />}
         {tab === 'pro-effects' && <EffectGallery />}
         {tab === 'decor' && (
@@ -165,18 +148,9 @@ function Library() {
         )}
         {tab === 'transitions' && <TransitionGallery onScreenShapes={(id) => add(() => useProjectStore.getState().addTransition(id, useEditorStore.getState().currentFrame))} />}
         {tab === 'brand' && <BrandPanel add={add} />}
-        {tab === 'stickers' && (
-          <>
-            <div className={styles.stickers}>
-              {STICKERS.map((emoji) => (
-                <button key={emoji} type="button" onClick={() => addLayer((canvas) => createSticker(emoji, canvas))} aria-label={`Add ${emoji}`}>
-                  {emoji}
-                </button>
-              ))}
-            </div>
-            <p className={styles.lead}>Stickers use the emoji font of the device showing them, so they can look different elsewhere. In an exported GIF or MP4 they stay as you see them.</p>
-          </>
-        )}
+        {tab === 'shots' && <ShotsPanel />}
+        {tab === 'finish' && <FinishPanel />}
+        {tab === 'stickers' && <EmojiGallery add={add} />}
       </div>
     </aside>
   )
@@ -187,6 +161,10 @@ function Sounds({ category, onAdded }: { category: SoundCategory; onAdded: () =>
   const notify = useEditorStore((state) => state.notify)
   const [playing, setPlaying] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
+  const [group, setGroup] = useState<EffectGroup | null>(null)
+  const [words, setWords] = useState('')
+  const wanted = words.trim().toLowerCase()
+  const sounds = SOUND_LIBRARY.filter((sound) => sound.category === category && (!group || sound.group === group) && (!wanted || sound.label.toLowerCase().includes(wanted) || EFFECT_GROUPS.some(({ id, name }) => id === sound.group && name.toLowerCase().includes(wanted))))
 
   const readFile = async (file: File) => {
     const project = useProjectStore.getState().project.id
@@ -246,8 +224,15 @@ function Sounds({ category, onAdded }: { category: SoundCategory; onAdded: () =>
         </>
       )}
       <VoiceRecorder onAdded={onAdded} />
+      {category === 'effects' && (
+        <>
+          <FindBox value={words} onChange={setWords} label="Search sound effects" placeholder="Whoosh, boom, rain…" testId="effect-query" />
+          <Chips items={EFFECT_GROUPS} value={group} onChange={setGroup} label="Kind of sound" testId="effect-group" />
+          {sounds.length === 0 && <p className={styles.lead}>Nothing called “{words.trim()}”. Try a shorter word.</p>}
+        </>
+      )}
       <div className={styles.grid}>
-        {SOUND_LIBRARY.filter((sound) => sound.category === category).map((sound) => (
+        {sounds.map((sound) => (
           <div key={sound.id} className={styles.sound}>
             <button type="button" className={styles.preview} onClick={() => void togglePreview(sound.id)} aria-label={playing === sound.id ? `Stop ${sound.label}` : `Listen to ${sound.label}`} data-testid={`preview-${sound.id}`}>
               {playing === sound.id ? <Icons.Stop /> : <Icons.Play />}

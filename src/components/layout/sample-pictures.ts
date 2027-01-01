@@ -50,6 +50,9 @@ export function stylePictures(style: EditStyleId) {
 
 const MIXED: readonly SampleId[] = ['ocean', 'city', 'desert', 'collection', 'lake', 'villa']
 
+/** The example for the place with this number. */
+export const sampleFor = (index: number, ids: readonly SampleId[] = MIXED): ImageAsset => sample(ids[index % ids.length])
+
 /** The project as it looks with pictures in its photo spots. For previews only. */
 export function withSamples(project: Project, ids: readonly SampleId[] = MIXED): Project {
   const [scene] = project.scenes

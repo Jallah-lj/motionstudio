@@ -93,6 +93,7 @@ test('an occasion shows songs that can be added with their credit', async ({ pag
   await page.route('https://archive.org/download/**', (route) => route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } }))
   await openEditor(page)
   await openLibrary(page, 'music')
+  await page.getByRole('button', { name: 'For videos' }).click()
   await page.getByTestId('songs-wedding').click()
   await expect(page.getByTestId('song-collection')).toContainText('Canon in D Major')
   await expect(page.getByTestId('music-add')).toHaveCount(6)

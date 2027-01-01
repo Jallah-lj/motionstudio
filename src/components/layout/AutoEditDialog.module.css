@@ -382,3 +382,5 @@
 .smart input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--color-accent); }
 .smart b { display: block; font-weight: 600; }
 .smart small { color: var(--color-text-muted); font-size: 12px; line-height: 1.45; }
+
+.songNote { display: block; margin-top: 6px; color: var(--color-text-muted); font-size: 12px; font-weight: 400; line-height: 1.45; }

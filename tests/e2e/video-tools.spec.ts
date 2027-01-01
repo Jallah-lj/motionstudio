@@ -1,3 +1,4 @@
+import { LOOKS } from '../../src/engine/layer-looks'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { encodeWav } from '../../src/audio/audio-data'
@@ -72,7 +73,7 @@ test('fixes the light and smooths only skin', async ({ page }) => {
   await page.getByTestId('adjust-shadows').press('Enter')
   await expect.poll(async () => (await pixel(page, 640, 360))[0]).toBeGreaterThan(dark[0] + 8)
   // Every look shows the photo itself.
-  await expect(page.locator('[data-testid^=look-] canvas')).toHaveCount(16)
+  await expect(page.locator('[data-testid^=look-] canvas')).toHaveCount(LOOKS.length)
 
   const patches = await page.evaluate(async () => {
     const load = async (paint: (x: number, y: number) => string) => {

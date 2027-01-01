@@ -211,12 +211,63 @@ function drawWith(node: Konva.Shape, effects: LayerEffects, target: SceneCanvas)
     if (effects.cut) area = passed(ghost, effects.cut, picture, area, base)
     if (!area) return
     if (effects.solid && effects.tilt && drawSolid(node, effects.tilt, effects.solid, picture, area, paint, base, mode)) return
-    if (!effects.tilt || !drawTilted(node, effects.tilt, picture, area, paint, base, mode)) copy(paint, bitmapOf(picture), area, node.getAbsoluteOpacity(), mode)
+    if (effects.tilt && drawTilted(node, effects.tilt, picture, area, paint, base, mode)) return
+    if (effects.tilt) drawFolded(node, effects.tilt, effects.solid, picture, area, paint, mode)
+    else copy(paint, bitmapOf(picture), area, node.getAbsoluteOpacity(), mode)
   } finally {
     ghost.parent = null
     ghost.destroy()
     Konva.autoDrawEnabled = before
   }
+}
+
+/** How many slices give an object its thickness where there is no graphics card. */
+const MOST_SLICES = 48
+const METALS: Partial<Record<LayerSolid['material'], readonly string[]>> = { gold: ['#fff3c4', '#e9c25a', '#a97716', '#f3d57e', '#8d5f10'], chrome: ['#ffffff', '#b9c3cf', '#4d5866', '#e8eef5', '#78838f'] }
+
+/** Depth on devices without a graphics card: pressed together instead of in perspective, and thick by laying darker copies behind it. */
+function drawFolded(node: Konva.Shape, tilt: NonNullable<LayerEffects['tilt']>, solid: LayerSolid | null, picture: SceneCanvas, area: Area, paint: Paint, mode: GlobalCompositeOperation): void {
+  const matrix = new DOMMatrix(node.getAbsoluteTransform().getMatrix())
+  const ratio = picture.getPixelRatio()
+  const middle = matrix.transformPoint({ x: node.width() / 2 + tilt.around.x, y: node.height() / 2 + tilt.around.y })
+  const [x, y] = [middle.x * ratio, middle.y * ratio]
+  const [level, upright] = [(tilt.x * Math.PI) / 180, (tilt.y * Math.PI) / 180]
+  const [wide, high] = [Math.max(0.02, Math.abs(Math.cos(upright))), Math.max(0.02, Math.abs(Math.cos(level)))]
+  const front = cutFrom(picture, area)
+  const metal = solid && METALS[solid.material]
+  if (metal) {
+    // The bands of light and dark that a room leaves on polished metal.
+    const onto = front.getContext('2d')!
+    const height = node.height() * Math.hypot(matrix.c, matrix.d) * ratio
+    const shine = onto.createLinearGradient(0, y - area.y - height / 2, 0, y - area.y + height / 2)
+    metal.forEach((colour, index) => shine.addColorStop(index / (metal.length - 1), colour))
+    onto.globalCompositeOperation = 'source-atop'
+    onto.fillStyle = shine
+    onto.fillRect(0, 0, front.width, front.height)
+  }
+  const lay = (from: HTMLCanvasElement, dx: number, dy: number) => {
+    paint.setTransform(wide, 0, 0, high, x + dx - x * wide, y + dy - y * high)
+    paint.drawImage(from, area.x, area.y)
+  }
+  paint.save()
+  paint.globalAlpha = node.getAbsoluteOpacity()
+  paint.globalCompositeOperation = mode
+  paint.imageSmoothingQuality = 'high'
+  if (solid) {
+    const depth = solid.depth * Math.hypot(matrix.a, matrix.b) * ratio
+    const [dx, dy] = [-Math.sin(upright) * depth, -Math.sin(level) * depth]
+    const side = document.createElement('canvas')
+    Object.assign(side, { width: front.width, height: front.height })
+    const shade = side.getContext('2d')!
+    shade.drawImage(front, 0, 0)
+    shade.globalCompositeOperation = 'source-atop'
+    shade.fillStyle = 'rgb(20 14 6 / 0.3)'
+    shade.fillRect(0, 0, side.width, side.height)
+    const slices = Math.min(MOST_SLICES, Math.ceil(Math.hypot(dx, dy) / 1.5))
+    for (let slice = slices; slice > 0; slice -= 1) lay(side, (dx * slice) / slices, (dy * slice) / slices)
+  }
+  lay(front, 0, 0)
+  paint.restore()
 }
 
 /** What a transition or effect is laid over: the canvas, or the object by itself. */

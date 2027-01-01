@@ -19,3 +19,9 @@ export function showSection(id: string): void {
     body.scrollTo({ top, behavior: calm ? 'auto' : 'smooth' })
   })
 }
+
+/** On a small screen the panel lies over the canvas, so it makes room for what is drawn there. */
+export function showCanvas() {
+  const { rightPanelOpen, toggleRightPanel } = useEditorStore.getState()
+  if (window.innerWidth <= 900 && rightPanelOpen) toggleRightPanel()
+}

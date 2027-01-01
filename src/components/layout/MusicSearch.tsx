@@ -9,6 +9,7 @@ import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { Icons } from '../icons'
 import { IconButton } from '../ui/IconButton'
+import { SongLibrary } from './SongLibrary'
 import { Worldwide } from './Worldwide'
 import styles from './MusicSearch.module.css'
 
@@ -30,19 +31,22 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.fl
 export function MusicSearch({ onAdded }: { onAdded: () => void }) {
   const [world, setWorld] = useState<string | null>(null)
   const [mine, setMine] = useState(false)
+  const [studio, setStudio] = useState(true)
   const projectId = useProjectStore(state => state.project.id)
   const browse = (terms: string | null, personal = false) => {
+    setStudio(false)
     setMine(personal)
     setWorld(terms)
   }
   return (
     <div className={styles.search}>
       <div className={styles.sources} role="group" aria-label="Music source">
-        <button type="button" aria-pressed={world === null} onClick={() => browse(null)}>For videos</button>
-        <button type="button" aria-pressed={world !== null && !mine} onClick={() => browse('')}>Worldwide</button>
-        <button type="button" aria-pressed={mine} onClick={() => browse('', true)}>My songs</button>
+        <button type="button" aria-pressed={studio} onClick={() => setStudio(true)} data-testid="music-studio">Studio</button>
+        <button type="button" aria-pressed={!studio && world === null} onClick={() => browse(null)}>For videos</button>
+        <button type="button" aria-pressed={!studio && world !== null && !mine} onClick={() => browse('')}>Worldwide</button>
+        <button type="button" aria-pressed={!studio && mine} onClick={() => browse('', true)}>My songs</button>
       </div>
-      {world === null ? <Archive onAdded={onAdded} discover={browse} /> :
+      {studio ? <SongLibrary onAdded={onAdded} /> : world === null ? <Archive onAdded={onAdded} discover={browse} /> :
         <Worldwide key={projectId} initialTerms={world} mine={mine} showMine={() => setMine(true)} onAdded={onAdded} />}
     </div>
   )

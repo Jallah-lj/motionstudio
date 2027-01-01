@@ -10,6 +10,7 @@ const PARTS = {
   speed: { name: 'Speed', icon: Icons.Speed },
   audio: { name: 'Audio', icon: Icons.Sound },
   look: { name: 'Look', icon: Icons.Look },
+  retouch: { name: 'Retouch', icon: Icons.Retouch },
   cutout: { name: 'Cut out', icon: Icons.CutOut },
   motion: { name: 'Motion', icon: Icons.Curve },
 } as const satisfies Record<PropertyPart, { name: string; icon: unknown }>

@@ -25,7 +25,7 @@ export function checkExport(project: Project, scene: Scene, hasVideo: (id: strin
   const slots = photoSlots(visible).length
   const notes = []
   if (!visible.length) notes.push('No visible layers. Only the background will appear.')
-  if (slots) notes.push(slots === 1 ? '1 photo placeholder is still empty.' : slots + ' photo placeholders are still empty.')
+  if (slots) notes.push(slots === 1 ? '1 place still needs your own photo or video.' : slots + ' places still need your own photos or videos.')
   if (outside.length) notes.push('Outside the canvas: ' + outside.join(', ') + '. Select the layer and choose Move into canvas.')
   if (missing.size) notes.unshift('Missing media: ' + [...missing].join(', ') + '. Restore or remove these clips to export.')
   const open = visible.filter((layer): layer is VideoLayer => layer.type === 'video' && !layer.locked && croppedOpen(layer, project))

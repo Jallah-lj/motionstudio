@@ -133,13 +133,13 @@
   display: grid;
   grid-template-columns: var(--label-width) max-content;
   grid-auto-rows: minmax(42px, auto);
-  grid-template-rows: 30px;
+  grid-template-rows: var(--ruler, 30px);
   align-content: start;
   min-height: 100%;
 }
 
 /* One tall row that fills what there is. */
-.grid[data-graph] { grid-template-rows: 30px 1fr; }
+.grid[data-graph] { grid-template-rows: var(--ruler, 30px) 1fr; }
 
 .cornerCell {
   position: sticky;
@@ -159,11 +159,42 @@
   position: sticky;
   top: 0;
   z-index: 4;
-  height: 30px;
+  height: var(--ruler, 30px);
   background: var(--color-panel);
   border-bottom: 1px solid var(--color-border);
   cursor: ew-resize;
   outline: none;
+}
+
+.grid:has(.ruler[data-chapters]) {
+  --ruler: 52px;
+}
+
+.ruler[data-chapters] .rulerLabel {
+  top: 26px;
+}
+
+.chapter {
+  position: absolute;
+  top: 3px;
+  height: 19px;
+  padding: 0 7px;
+  overflow: hidden;
+  background: var(--color-accent-soft);
+  border-left: 2px solid var(--color-accent);
+  border-radius: 3px;
+  color: var(--color-accent-text);
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 550;
+  line-height: 19px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chapter:hover {
+  background: var(--color-accent-soft-solid);
 }
 
 .ruler:focus-visible {
@@ -232,25 +263,30 @@
 /* What a clip holds decides its colour. */
 .rowContents {
   --clip: var(--track-shape);
+  --clip-edge: var(--edge-shape);
   --clip-ink: var(--track-shape-ink);
 }
 
 .rowContents[data-kind='text'] {
   --clip: var(--track-text);
+  --clip-edge: var(--edge-text);
   --clip-ink: var(--track-text-ink);
 }
 
 .rowContents[data-kind='effect'] {
   --clip: var(--track-effect);
+  --clip-edge: var(--edge-effect);
   --clip-ink: var(--track-effect-ink);
 }
 
 .rowContents[data-kind='image'] {
   --clip: var(--track-media);
+  --clip-edge: var(--edge-media);
 }
 
 .rowContents[data-kind='audio'] {
   --clip: var(--track-audio);
+  --clip-edge: var(--edge-audio);
   --clip-ink: var(--track-audio-ink);
 }
 
@@ -259,7 +295,7 @@
   width: 3px;
   height: 18px;
   margin: 0 9px 0 4px;
-  background: var(--clip);
+  background: var(--clip-edge);
   border-radius: 3px;
 }
 
@@ -292,7 +328,8 @@
   bottom: 4px;
   overflow: clip;
   background-color: var(--clip);
-  border-radius: 8px;
+  box-shadow: inset 3px 0 0 var(--clip-edge), inset 0 0 0 1px color-mix(in srgb, var(--clip-edge) 32%, transparent);
+  border-radius: 7px;
   color: var(--clip-ink);
   cursor: grab;
 }
@@ -366,7 +403,7 @@
 
 .markerLine {
   position: absolute;
-  top: 30px;
+  top: var(--ruler, 30px);
   bottom: 0;
   z-index: 1;
   width: 1px;
@@ -683,7 +720,7 @@
   }
 }
 
-.rowContents[data-kind='video'] { --clip: #529eea; }
+.rowContents[data-kind='video'] { --clip: var(--track-effect); --clip-edge: var(--edge-effect); }
 .timeline[data-expanded] .grid { grid-auto-rows: minmax(56px, auto); }
 .cornerCell {
   justify-content: flex-end;
@@ -758,7 +795,7 @@
 /* Where a dragged edge has snapped, and where a clip will be put between the others. */
 .dragGuide {
   position: absolute;
-  top: 30px;
+  top: var(--ruler, 30px);
   bottom: 0;
   z-index: 5;
   width: 1px;

@@ -1,5 +1,6 @@
 import { GLIDE, WHIP } from '../edit-parts'
 import { REEL } from '../event-templates'
+import { NEUTRAL_ADJUST } from '../layer-looks'
 import { assemble } from '../template-parts'
 import type { Layer } from '../types'
 import type { ProTemplate } from './types'
@@ -78,7 +79,7 @@ const solidWords = () => {
 const epicTitle = () => {
   const length = 180
   return assemble('Epic 3D title', length, '#050608', [
-    slot('Landscape', 0, 0, 1920, 1080, { adjust: { brightness: -46, contrast: 26, saturation: -30, warmth: 10, vignette: 70, blur: 10, highlights: 0, shadows: 0, tint: 0, tone: 50, glow: 10, fade: 0, grain: 12, skin: 0 }, animate: { scale: [[0, 1.18, 'linear'], [length - 1, 1.04]] } }),
+    slot('Landscape', 0, 0, 1920, 1080, { adjust: { ...NEUTRAL_ADJUST, brightness: -46, contrast: 26, saturation: -30, warmth: 10, vignette: 70, blur: 10, tone: 50, glow: 10, grain: 12 }, animate: { scale: [[0, 1.18, 'linear'], [length - 1, 1.04]] } }),
     ...times(5, (index) => rect('Light ray', 960, -200, 130 + index * 40, 1500, '#ffdca0', { opacity: 0.16, pivot: 'topLeft', gradient: { type: 'linear', angle: 90, color: '#ffdca0', startOpacity: 1, endOpacity: 0 }, animate: { rotation: [[0, 36 - index * 17, 'easeInOut'], [length - 1, 24 - index * 13]] } })),
     pool(960, 560, 1700, '#ffb347', 0.3, { animate: appear(10, 40) }),
     words('Title', 0, 350, 1920, 320, 'EMPIRE', { align: 'center', fontFamily: DIDONE, fontStyle: 'bold', letterSpacing: 16, fill: '#ffffff', strokeColor: '#ffffff', strokeWidth: 6, ...solid('gold', 90, 10, 80), ...lift(80, 30), tiltX: -9, animate: { opacity: [[10, 0], [34, 1]], scale: [[10, 0.72, [0.1, 0.7, 0.2, 1]], [length - 1, 1]], tiltY: [[10, -38, [0.1, 0.7, 0.2, 1]], [length - 1, 12]] } }),

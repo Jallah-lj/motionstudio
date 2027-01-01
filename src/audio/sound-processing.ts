@@ -1,4 +1,4 @@
-import type { SoundEnhance } from '../engine/types'
+import type { SoundEffect, SoundEnhance } from '../engine/types'
 
 /**
  * Improving a sound, sample by sample. Plain arithmetic without Web Audio, so it
@@ -240,6 +240,66 @@ function evenOut(channels: readonly Float32Array[], sampleRate: number): void {
   }
 }
 
+/** Echoes come back within this time, so that pieces of a long sound join up. */
+const LONGEST_ECHO = 0.9
+
+/** As if heard in a room, through a telephone and so on. `share` is 0..1. */
+function applyEffect(samples: Float32Array, effect: SoundEffect, share: number, sampleRate: number, side: number): void {
+  const dry = samples.slice()
+  const through = (...filters: Filter[]) => filters.forEach((each) => filter(samples, each))
+  const narrow = (low: number, high: number) => through(design('cut', low, 0, sampleRate), design('cut', low, 0, sampleRate), design('high', high, -30, sampleRate), design('high', high, -30, sampleRate))
+  /** Goes from the plain sound to the changed one. */
+  const blend = (gain = 1) => {
+    for (let i = 0; i < samples.length; i += 1) samples[i] = dry[i] * (1 - share) + samples[i] * share * gain
+  }
+  if (effect === 'room' || effect === 'hall') {
+    const [size, keep] = effect === 'hall' ? [1, 0.8] : [0.45, 0.62]
+    const wet = new Float32Array(samples.length)
+    for (const milliseconds of [29.7, 37.1, 41.1, 43.7, 53.3, 61.7]) {
+      const line = new Float32Array(Math.max(1, Math.round((milliseconds * size + side * 0.7) * 0.001 * sampleRate)))
+      let [at, low] = [0, 0]
+      for (let i = 0; i < samples.length; i += 1) {
+        const value = line[at]
+        low = value * 0.62 + low * 0.38
+        line[at] = dry[i] + low * keep
+        at = (at + 1) % line.length
+        wet[i] += value
+      }
+    }
+    for (let i = 0; i < samples.length; i += 1) samples[i] = dry[i] * (1 - share * 0.35) + wet[i] * share * 0.2
+  } else if (effect === 'echo') {
+    for (const [index, seconds] of [LONGEST_ECHO / 3, (LONGEST_ECHO * 2) / 3, LONGEST_ECHO].entries()) {
+      const gap = Math.round(seconds * sampleRate)
+      const gain = 0.62 * share * 0.55 ** index
+      for (let i = gap; i < samples.length; i += 1) samples[i] += dry[i - gap] * gain
+    }
+  } else if (effect === 'phone' || effect === 'radio' || effect === 'megaphone') {
+    if (effect === 'phone') narrow(420, 3200)
+    else if (effect === 'radio') narrow(260, 4600)
+    else narrow(520, 4200)
+    if (effect !== 'phone') through(design('peak', 1700, effect === 'radio' ? 5 : 9, sampleRate))
+    const drive = effect === 'megaphone' ? 6 : effect === 'radio' ? 3.2 : 1.8
+    for (let i = 0; i < samples.length; i += 1) samples[i] = Math.tanh(samples[i] * drive) / Math.tanh(drive) * 0.75
+    blend()
+  } else if (effect === 'robot') {
+    // The voice switched on and off fast by a tone, once more an octave up.
+    for (let i = 0; i < samples.length; i += 1) samples[i] *= 0.6 * Math.sign(Math.sin((2 * Math.PI * 62 * i) / sampleRate)) + 0.6 * Math.sin((2 * Math.PI * 124 * i) / sampleRate)
+    blend(1.1)
+  } else if (effect === 'underwater') {
+    through(design('high', 480, -24, sampleRate), design('high', 700, -24, sampleRate), design('peak', 300, 5, sampleRate))
+    for (let i = 0; i < samples.length; i += 1) samples[i] *= 0.8 + 0.2 * Math.sin((2 * Math.PI * 2.3 * i) / sampleRate + side)
+    blend()
+  } else {
+    // A second voice right behind, slightly out of tune, as in a studio.
+    const reach = sampleRate * 0.004
+    for (let i = 0; i < samples.length; i += 1) {
+      const place = i - sampleRate * 0.021 - reach * (1 + Math.sin((2 * Math.PI * (0.7 + side * 0.13) * i) / sampleRate + side * 2))
+      const at = Math.floor(place)
+      if (at >= 0) samples[i] = dry[i] * (1 - share * 0.15) + (dry[at] * (1 - place + at) + dry[at + 1] * (place - at)) * share * 0.7
+    }
+  }
+}
+
 export function enhanceSamples(channels: readonly Float32Array[], sampleRate: number, enhance: SoundEnhance): Samples[] {
   const { clean, voice, bass, mid, treble, pitch } = enhance
   const filters = [
@@ -254,5 +314,6 @@ export function enhanceSamples(channels: readonly Float32Array[], sampleRate: nu
     return samples
   })
   if (voice && result.length > 0) evenOut(result, sampleRate)
+  if (enhance.effect) result.forEach((samples, side) => applyEffect(samples, enhance.effect!, (enhance.effectAmount ?? 60) / 100, sampleRate, side))
   return result
 }

@@ -6,8 +6,8 @@ import type { PropertyPart } from '../../stores/section-store'
 function partsOf(layer: Layer, hasSound: boolean): PropertyPart[] {
   if (layer.type === 'rectangle' && layer.adjustment) return ['look', 'basic', 'motion']
   if (layer.type === 'text') return ['text', 'basic', 'look', 'motion']
-  if (layer.type === 'image') return ['basic', 'look', 'cutout', 'motion']
-  if (layer.type === 'video') return ['basic', 'speed', ...(hasSound ? (['audio'] as const) : []), 'look', 'cutout', 'motion']
+  if (layer.type === 'image') return ['basic', 'look', 'retouch', 'cutout', 'motion']
+  if (layer.type === 'video') return ['basic', 'speed', ...(hasSound ? (['audio'] as const) : []), 'look', 'retouch', 'cutout', 'motion']
   return ['basic', 'look', 'motion']
 }
 

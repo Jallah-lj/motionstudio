@@ -1,4 +1,4 @@
-import { isBuiltInSound } from '../audio/sound-library'
+import { isMadeHere } from '../audio/sound-library'
 import { layerEnd } from '../engine/layer-transitions'
 import { PHOTO_SLOT } from '../engine/photo-slot'
 import { isSlotAsset, PHOTO_SLOT_ID, photoSlots, replaceMedia } from '../engine/picture-frames'
@@ -56,7 +56,7 @@ export function withoutOwnMedia(project: Project): Project {
       return { ...replaceMedia(layer, slot, { durationFrames: scene.durationFrames, fps: project.fps }), key: null, locked: false }
     })
   }
-  const sounds = new Set(project.audioAssets.filter((asset) => isBuiltInSound(asset) || asset.credit).map(({ id }) => id))
+  const sounds = new Set(project.audioAssets.filter((asset) => isMadeHere(asset) || asset.credit).map(({ id }) => id))
   const scenes = project.scenes.map((scene) => ({ ...scene, layers: emptied(scene), audio: scene.audio.filter((clip) => sounds.has(clip.assetId)) }))
   const known = project.assets.filter(({ id }) => !slots.some((slot) => slot.id === id))
   return mediaForShare({ ...project, scenes, assets: [...known, ...slots], guides: undefined })

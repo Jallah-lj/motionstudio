@@ -1,69 +1,13 @@
 import type { AudioAsset } from '../engine/types'
 import { bytesToBase64, encodeWav } from './audio-data'
+import { MORE_EFFECTS } from './sound-effects'
+import { bell, decay, hump, level, LOOP_RATE, noise, RATE, render, sweep, TAU, windNoise } from './sound-parts'
+import type { Voice } from './sound-parts'
 
 /**
  * Built-in sounds, computed from formulas when first used. Nothing is
  * downloaded and there is no recording to license.
  */
-
-const RATE = 44_100
-const MUSIC_RATE = 22_050
-const TAU = Math.PI * 2
-
-/** Repeatable noise, so a built-in sound is identical on every device. */
-function noise(seed = 1): () => number {
-  let state = seed
-  return () => {
-    state = (Math.imul(state, 1_664_525) + 1_013_904_223) | 0
-    return state / 2 ** 31
-  }
-}
-
-type Voice = (t: number) => number
-
-function render(seconds: number, voice: Voice, rate = RATE): Float32Array {
-  const samples = new Float32Array(Math.round(seconds * rate))
-  const edge = Math.round(rate * 0.004)
-  for (let i = 0; i < samples.length; i += 1) {
-    // Short ramps at both ends avoid clicks.
-    samples[i] = voice(i / rate) * Math.min(1, i / edge, (samples.length - i) / edge)
-  }
-  return samples
-}
-
-/** Scales to a common loudness peak. */
-function level(samples: Float32Array, peak = 0.8): Float32Array {
-  const loudest = samples.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0)
-  return loudest === 0 ? samples : samples.map((sample) => (sample * peak) / loudest)
-}
-
-/** Sine whose pitch follows `frequency(t)`. */
-function sweep(frequency: Voice, rate = RATE): Voice {
-  let phase = 0
-  return (t) => {
-    phase += (TAU * frequency(t)) / rate
-    return Math.sin(phase)
-  }
-}
-
-/** Noise through a moving two-pole band-pass filter. */
-function windNoise(center: Voice, width: number, seed: number, rate = RATE): Voice {
-  const next = noise(seed)
-  let low = 0
-  let band = 0
-  return (t) => {
-    const f = 2 * Math.sin((Math.PI * Math.min(center(t), rate / 6)) / rate)
-    low += f * band
-    band += f * (next() - low - width * band)
-    return band
-  }
-}
-
-const decay = (t: number, time: number) => Math.exp(-t / time)
-const hump = (t: number, length: number, peakAt: number) =>
-  t < peakAt * length ? (t / (peakAt * length)) ** 2 : ((length - t) / ((1 - peakAt) * length)) ** 2
-const bell = (t: number, frequency: number, time: number) =>
-  t < 0 ? 0 : Math.sin(TAU * frequency * t) * decay(t, time) + 0.35 * Math.sin(TAU * frequency * 2.76 * t) * decay(t, time * 0.4)
 
 const NOTE = (semitonesFromA4: number) => 440 * 2 ** (semitonesFromA4 / 12)
 
@@ -83,13 +27,13 @@ interface MusicPattern {
 function music({ beatsPerMinute, chords, bass, kick, snare, hat, pluck }: MusicPattern): Float32Array {
   const step = 30 / beatsPerMinute
   const bar = step * 8
-  const out = new Float32Array(Math.round(bar * chords.length * MUSIC_RATE))
+  const out = new Float32Array(Math.round(bar * chords.length * LOOP_RATE))
   const add = (at: number, seconds: number, voice: Voice, gain: number) => {
-    const start = Math.round(at * MUSIC_RATE)
-    const length = Math.round(seconds * MUSIC_RATE)
+    const start = Math.round(at * LOOP_RATE)
+    const length = Math.round(seconds * LOOP_RATE)
     for (let i = 0; i < length; i += 1) {
       const edge = Math.min(1, i / 60, (length - i) / 60)
-      out[(start + i) % out.length] += voice(i / MUSIC_RATE) * gain * edge
+      out[(start + i) % out.length] += voice(i / LOOP_RATE) * gain * edge
     }
   }
   chords.forEach((chord, index) => {
@@ -126,16 +70,29 @@ function music({ beatsPerMinute, chords, bass, kick, snare, hat, pluck }: MusicP
 }
 
 function bindSweep(frequency: Voice, time: number): Voice {
-  const tone = sweep(frequency, MUSIC_RATE)
+  const tone = sweep(frequency, LOOP_RATE)
   return (t) => tone(t) * decay(t, time)
 }
 
 export type SoundCategory = 'music' | 'effects'
 
-interface SoundDefinition {
+/** What a sound effect is for. */
+export const EFFECT_GROUPS = [
+  { id: 'move', name: 'Moves' },
+  { id: 'hit', name: 'Hits' },
+  { id: 'film', name: 'Film' },
+  { id: 'tap', name: 'Taps' },
+  { id: 'magic', name: 'Magic' },
+  { id: 'fun', name: 'Fun' },
+  { id: 'nature', name: 'Nature' },
+] as const
+export type EffectGroup = (typeof EFFECT_GROUPS)[number]['id']
+
+export interface SoundDefinition {
   id: string
   label: string
   category: SoundCategory
+  group?: EffectGroup
   rate?: number
   make: () => Float32Array
 }
@@ -145,34 +102,34 @@ const SOUNDS: readonly SoundDefinition[] = [
     id: 'chill',
     label: 'Chill',
     category: 'music',
-    rate: MUSIC_RATE,
+    rate: LOOP_RATE,
     make: () => music({ beatsPerMinute: 84, chords: [[-12, -8, -5, -1], [-15, -12, -8, -5], [-19, -15, -12, -8], [-14, -10, -7, -3]], bass: [-36, -39, -43, -38], kick: [0, 5], snare: [2, 6], hat: [1, 3, 5, 7], pluck: false }),
   },
   {
     id: 'upbeat',
     label: 'Upbeat',
     category: 'music',
-    rate: MUSIC_RATE,
+    rate: LOOP_RATE,
     make: () => music({ beatsPerMinute: 124, chords: [[-9, -5, -2], [-14, -10, -7], [-12, -9, -5], [-16, -12, -9]], bass: [-33, -38, -36, -40], kick: [0, 2, 4, 6], snare: [2, 6], hat: [1, 3, 5, 7], pluck: true }),
   },
   {
     id: 'dreamy',
     label: 'Dreamy',
     category: 'music',
-    rate: MUSIC_RATE,
+    rate: LOOP_RATE,
     make: () => music({ beatsPerMinute: 90, chords: [[-9, -5, -2, 2], [-12, -9, -5, -2], [-16, -12, -9, -5], [-14, -10, -7, -2]], bass: [-33, -36, -40, -38], kick: [], snare: [], hat: [], pluck: true }),
   },
   {
     id: 'driving',
     label: 'Driving',
     category: 'music',
-    rate: MUSIC_RATE,
+    rate: LOOP_RATE,
     make: () => music({ beatsPerMinute: 140, chords: [[-12, -9, -5], [-12, -9, -5], [-16, -12, -9], [-14, -10, -7]], bass: [-36, -36, -40, -38], kick: [0, 3, 4, 7], snare: [2, 6], hat: [0, 1, 2, 3, 4, 5, 6, 7], pluck: false }),
   },
   {
     id: 'whoosh',
     label: 'Whoosh',
-    category: 'effects',
+    category: 'effects', group: 'move',
     make: () => {
       const wind = windNoise((t) => 300 + 2600 * hump(t, 0.7, 0.55), 0.5, 3)
       return render(0.7, (t) => wind(t) * hump(t, 0.7, 0.55))
@@ -181,7 +138,7 @@ const SOUNDS: readonly SoundDefinition[] = [
   {
     id: 'swipe',
     label: 'Swipe',
-    category: 'effects',
+    category: 'effects', group: 'move',
     make: () => {
       const wind = windNoise((t) => 1200 + 12_000 * t, 0.7, 11)
       return render(0.28, (t) => wind(t) * hump(t, 0.28, 0.4))
@@ -190,7 +147,7 @@ const SOUNDS: readonly SoundDefinition[] = [
   {
     id: 'pop',
     label: 'Pop',
-    category: 'effects',
+    category: 'effects', group: 'tap',
     make: () => {
       const tone = sweep((t) => 380 + 900 * Math.min(1, t / 0.05))
       return render(0.14, (t) => tone(t) * decay(t, 0.035))
@@ -199,7 +156,7 @@ const SOUNDS: readonly SoundDefinition[] = [
   {
     id: 'click',
     label: 'Click',
-    category: 'effects',
+    category: 'effects', group: 'tap',
     make: () => {
       const next = noise(5)
       return render(0.06, (t) => (Math.sin(TAU * 1900 * t) + next() * 0.5) * decay(t, 0.007))
@@ -208,7 +165,7 @@ const SOUNDS: readonly SoundDefinition[] = [
   {
     id: 'typing',
     label: 'Typing',
-    category: 'effects',
+    category: 'effects', group: 'tap',
     make: () => {
       const next = noise(17)
       const taps = [0, 0.11, 0.21, 0.35, 0.44, 0.56, 0.69, 0.78, 0.9, 1.03]
@@ -218,35 +175,35 @@ const SOUNDS: readonly SoundDefinition[] = [
       })
     },
   },
-  { id: 'ding', label: 'Ding', category: 'effects', make: () => render(1.3, (t) => bell(t, 1318, 0.35)) },
+  { id: 'ding', label: 'Ding', category: 'effects', group: 'magic', make: () => render(1.3, (t) => bell(t, 1318, 0.35)) },
   {
     id: 'sparkle',
     label: 'Sparkle',
-    category: 'effects',
+    category: 'effects', group: 'magic',
     make: () => render(1.5, (t) => [1568, 1976, 2349, 3136, 3951].reduce((sum, f, i) => sum + bell(t - i * 0.08, f, 0.25), 0)),
   },
   {
     id: 'success',
     label: 'Success',
-    category: 'effects',
+    category: 'effects', group: 'magic',
     make: () => render(1.2, (t) => [523, 659, 784, 1047].reduce((sum, f, i) => sum + bell(t - i * 0.1, f, 0.3), 0)),
   },
   {
     id: 'error',
     label: 'Error',
-    category: 'effects',
+    category: 'effects', group: 'fun',
     make: () => render(0.5, (t) => (t % 0.25 < 0.18 ? Math.tanh(3 * Math.sin(TAU * (t < 0.25 ? 196 : 147) * t)) : 0)),
   },
   {
     id: 'coin',
     label: 'Coin',
-    category: 'effects',
+    category: 'effects', group: 'fun',
     make: () => render(0.7, (t) => Math.tanh(2 * Math.sin(TAU * (t < 0.08 ? 988 : 1319) * t)) * (t < 0.08 ? 1 : decay(t - 0.08, 0.2))),
   },
   {
     id: 'laser',
     label: 'Laser',
-    category: 'effects',
+    category: 'effects', group: 'fun',
     make: () => {
       const tone = sweep((t) => 180 + 2400 * decay(t, 0.09))
       return render(0.45, (t) => Math.tanh(2 * tone(t)) * decay(t, 0.16))
@@ -255,7 +212,7 @@ const SOUNDS: readonly SoundDefinition[] = [
   {
     id: 'shutter',
     label: 'Camera',
-    category: 'effects',
+    category: 'effects', group: 'film',
     make: () => {
       const next = noise(23)
       return render(0.26, (t) => next() * (decay(t, 0.012) + (t > 0.12 ? 0.8 * decay(t - 0.12, 0.02) : 0)))
@@ -264,7 +221,7 @@ const SOUNDS: readonly SoundDefinition[] = [
   {
     id: 'impact',
     label: 'Impact',
-    category: 'effects',
+    category: 'effects', group: 'hit',
     make: () => {
       const tone = sweep((t) => 38 + 120 * decay(t, 0.06))
       const rumble = windNoise(() => 220, 0.8, 9)
@@ -274,18 +231,21 @@ const SOUNDS: readonly SoundDefinition[] = [
   {
     id: 'riser',
     label: 'Riser',
-    category: 'effects',
+    category: 'effects', group: 'film',
     make: () => {
       const tone = sweep((t) => 120 * 2 ** (t * 1.6))
       const wind = windNoise((t) => 300 + 2200 * (t / 2), 0.6, 13)
       return render(2, (t) => (tone(t) * 0.35 + wind(t)) * (t / 2) ** 2)
     },
   },
+  ...MORE_EFFECTS,
 ]
 
-export const SOUND_LIBRARY: readonly { id: string; label: string; category: SoundCategory }[] = SOUNDS
+export const SOUND_LIBRARY: readonly { id: string; label: string; category: SoundCategory; group?: EffectGroup }[] = SOUNDS
 
 export const isBuiltInSound = (asset: AudioAsset) => asset.id.startsWith('builtin-')
+/** Sounds and songs the app made itself, which anyone may pass on. */
+export const isMadeHere = (asset: AudioAsset) => isBuiltInSound(asset) || asset.id.startsWith('song-')
 
 const made = new Map<string, AudioAsset>()
 

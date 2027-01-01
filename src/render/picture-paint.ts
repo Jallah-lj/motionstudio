@@ -1,7 +1,7 @@
 import type Konva from 'konva'
 import { keyPicture } from './chroma-key'
 import { gradePicture } from './picture-grade'
-import { cropBox } from '../engine/layer-looks'
+import { cropBox, NEUTRAL_ADJUST } from '../engine/layer-looks'
 import type { ImageLayer, PictureAdjust, PictureBlend, VideoLayer } from '../engine/types'
 
 /**
@@ -72,7 +72,7 @@ export function drawRepeatedly(draw: () => void): void {
   }
 }
 
-const sameLook = (a: ImageLayer | VideoLayer, b: ImageLayer | VideoLayer) => a.adjust === b.adjust && a.crop === b.crop && a.key === b.key && a.blend === b.blend && a.width === b.width && a.height === b.height
+const sameLook = (a: ImageLayer | VideoLayer, b: ImageLayer | VideoLayer) => a.adjust === b.adjust && a.retouch === b.retouch && a.crop === b.crop && a.key === b.key && a.blend === b.blend && a.width === b.width && a.height === b.height
 
 /** `width`/`height` are the picture's size on the output, in real pixels; `density` is how many of them one project pixel gets. */
 function prepare(source: Picture, layer: ImageLayer | VideoLayer, width: number, height: number, density: number): HTMLCanvasElement | null {
@@ -87,7 +87,7 @@ function prepare(source: Picture, layer: ImageLayer | VideoLayer, width: number,
   canvas.height = Math.max(1, Math.round(box.height))
   const context = canvas.getContext('2d')
   if (!context) return null
-  const graded = adjust && gradePicture(picture, adjust, width, height, density)
+  const graded = adjust || layer.retouch?.length ? gradePicture(picture, adjust ?? NEUTRAL_ADJUST, width, height, density, layer.retouch) : null
   // Without a graphics card the browser's own filters have to do, with the plain settings only.
   const blur = adjust && !graded ? (adjust.blur / 100) * MOST_BLUR * Math.min(width, height) : 0
   // A blurred picture fades out at its edges, so it is drawn a little larger.
@@ -137,7 +137,7 @@ const MAX_SIDE = 8192
 
 /** Konva drawing functions for a picture layer; undefined keeps Konva's own, which is faster. */
 export function pictureAttrs(layer: ImageLayer | VideoLayer): Pick<Konva.ShapeConfig, 'sceneFunc' | 'hitFunc'> {
-  if (!layer.crop && !layer.adjust && !layer.key && !layer.blend?.amount) return { sceneFunc: undefined, hitFunc: undefined }
+  if (!layer.crop && !layer.adjust && !layer.retouch?.length && !layer.key && !layer.blend?.amount) return { sceneFunc: undefined, hitFunc: undefined }
   return {
     sceneFunc(context, shape) {
       if (shape.hasStroke()) outline(context, shape, layer)

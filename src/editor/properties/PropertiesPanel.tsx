@@ -12,7 +12,7 @@ import { PRESET_STAGE, PREVIEW_FPS, presetPreviewLayer } from '../../engine/pres
 import { PRESET_GROUPS, PRESETS, presetSupports } from '../../engine/presets'
 import type { PresetId } from '../../engine/presets'
 import { layerTypeLabel } from '../../engine/layer-operations'
-import { FONTS, TEXT_STYLES } from '../../engine/text-styles'
+import { fontOf, FONTS, styledFor, TEXT_STYLES } from '../../engine/text-styles'
 import { LIMITS, SOLID_MATERIALS } from '../../engine/types'
 import { AudioProperties } from './AudioProperties'
 import type { AnimatableProperty, Layer, LayerFire, LayerPatch, LayerSolid, SolidMaterial, TextLayer } from '../../engine/types'
@@ -31,6 +31,7 @@ import { ProAnimations } from './ProAnimations'
 import { fillPhotoSlots, replacePhotos } from '../../services/replace-photos'
 import { BackgroundProperties } from './BackgroundProperties'
 import { BlendProperties } from './BlendProperties'
+import { RetouchProperties } from './RetouchProperties'
 import { SectionTabs } from './SectionTabs'
 import { usePart } from './use-part'
 import { useSectionStore } from '../../stores/section-store'
@@ -334,6 +335,8 @@ function LayerProperties({ layer }: { layer: Layer }) {
         </>
       )}
 
+      {part === 'retouch' && picture && <RetouchProperties key={layer.id} layer={picture} onUpdate={update} />}
+
       {part === 'cutout' && picture && (
         <>
           <BackgroundProperties key={picture.assetId} layer={picture} onUpdate={update} />
@@ -583,7 +586,7 @@ function TextProperties({ layer, onUpdate }: { layer: TextLayer; onUpdate: (patc
           data-testid="text-style"
           onChange={(event) => {
             const style = TEXT_STYLES.find((candidate) => candidate.id === event.target.value)
-            if (style) onUpdate(style.patch)
+            if (style) onUpdate(styledFor(style, layer.fontSize))
           }}
         >
           <option value="" disabled>
@@ -597,10 +600,10 @@ function TextProperties({ layer, onUpdate }: { layer: TextLayer; onUpdate: (patc
         </select>
       </Row>
       <Row label="Font">
-        <select className={styles.select} value={layer.fontFamily} aria-label="Font" data-testid="text-font" onChange={(event) => onUpdate({ fontFamily: event.target.value })}>
-          {!FONTS.some((font) => font.family === layer.fontFamily) && <option value={layer.fontFamily}>{layer.fontFamily.split(',')[0]}</option>}
+        <select className={styles.select} value={fontOf(layer.fontFamily)} style={{ fontFamily: layer.fontFamily }} aria-label="Font" data-testid="text-font" onChange={(event) => onUpdate({ fontFamily: event.target.value })}>
+          {!FONTS.some((font) => font.family === fontOf(layer.fontFamily)) && <option value={layer.fontFamily}>{layer.fontFamily.split(',')[0]}</option>}
           {FONTS.map((font) => (
-            <option key={font.label} value={font.family}>
+            <option key={font.label} value={font.family} style={{ fontFamily: font.family, fontSize: 15 }}>
               {font.label}
             </option>
           ))}

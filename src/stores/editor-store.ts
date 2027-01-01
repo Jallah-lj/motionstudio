@@ -6,7 +6,7 @@ import { createId } from '../utils/id'
 
 export type ToolId = 'select' | 'rectangle' | 'circle' | 'text'
 
-export type LibraryTab = 'media' | 'music' | 'effects' | 'text' | 'captions' | 'shapes' | 'pro-effects' | 'decor' | 'transitions' | 'stickers' | 'brand'
+export type LibraryTab = 'media' | 'music' | 'effects' | 'text' | 'titles' | 'graphics' | 'shots' | 'finish' | 'captions' | 'shapes' | 'pro-effects' | 'decor' | 'transitions' | 'stickers' | 'brand'
 
 export type NotificationKind = 'info' | 'success' | 'error'
 export interface EditorNotification {
@@ -37,7 +37,7 @@ export interface EditorStoreState {
   /** Start screen with templates and recent projects. */
   welcomeOpen: boolean
   /** A tool that works on or makes a whole project. */
-  projectDialog: 'auto-edit' | 'resize' | 'install' | 'settings' | 'report' | null
+  projectDialog: 'auto-edit' | 'production' | 'resize' | 'install' | 'settings' | 'report' | null
   /** Sounds, text styles, stickers and transitions to add. */
   libraryOpen: boolean
   libraryTab: LibraryTab

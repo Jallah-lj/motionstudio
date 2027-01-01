@@ -13,6 +13,8 @@ export interface VideoExportSettings {
   scale: number
   /** Below 1 the scene plays in slow motion. */
   speed?: number
+  /** Hardly any compression, for handing over to a cinema, a TV station or another editor. */
+  master?: boolean
 }
 
 export interface AudioFormat {
@@ -25,7 +27,13 @@ export interface EncoderChoice {
   codec: VideoCodecName
   hardwareAcceleration: 'no-preference' | 'prefer-software' | 'prefer-hardware'
   audioCodec: 'aac' | 'opus' | null
+  /** Bits per second of the pictures, where a master asked for more than the usual. */
+  videoBitrate?: number
 }
+
+/** Enough that no step between colours shows; above 120 Mbit/s hardly any player keeps up. */
+export const masterBitrate = (width: number, height: number, fps: number): number => Math.round(Math.min(120_000_000, Math.max(12_000_000, width * height * fps * 0.55)))
+
 
 /**
  * Messages from the page to the encoder worker. An MP4 is made in parts, which
@@ -33,7 +41,7 @@ export interface EncoderChoice {
  * worker can then `join` them, with the sound, into the finished file.
  */
 export type EncoderRequest =
-  | { type: 'start'; format: VideoFormat; width: number; height: number; fps: number; audio: AudioFormat | null; choice: EncoderChoice | null }
+  | { type: 'start'; format: VideoFormat; width: number; height: number; fps: number; audio: AudioFormat | null; choice: EncoderChoice | null; master?: boolean }
   /** The next piece of sound, sent ahead of the pictures it belongs to. */
   | { type: 'audio'; channels: Float32Array<ArrayBuffer>[] }
   /** Asks which codec, if any, can encode this size. */

@@ -1,6 +1,7 @@
 import { cubeBytes, gradeTable, TABLE_WIDTH } from '../engine/colour-grade'
 import type { ColourGrade, ColourTable } from '../engine/colour-grade'
-import type { PictureAdjust } from '../engine/types'
+import type { PictureAdjust, RetouchSpot } from '../engine/types'
+import { RETOUCH, spotUniforms } from './retouch-shader'
 
 /**
  * Light, colour, glow and blur of a picture, worked out on the graphics card.
@@ -40,7 +41,7 @@ void main() {
 /** Brightness, contrast, saturation, warmth and vignette follow the usual CSS and canvas formulas. */
 const GRADE = `precision highp float;
 varying vec2 at; uniform sampler2D picture; uniform sampler2D soft; uniform sampler2D even; uniform float skin; uniform vec2 size; uniform float seed; uniform float grainSize;
-uniform vec4 light; uniform vec4 colour; uniform vec4 finish;
+uniform vec4 light; uniform vec4 colour; uniform vec4 finish; uniform vec4 detail; uniform vec4 tones; uniform vec2 complexion; uniform vec2 fine; uniform sampler2D calm;
 uniform sampler2D table; uniform sampler2D cube; uniform float cubeSize; uniform float cubeStrength; uniform float graded; uniform float mixed;
 vec3 row(float place, float line) { return texture2D(table, vec2((clamp(place, 0.0, 1.0) * 255.0 + 0.5) / 256.0, line)).rgb; }
 /** The cube lies flat: one square of red by green for each step of blue. */
@@ -85,18 +86,49 @@ void main() {
   vec4 pixel = texture2D(picture, at);
   if (pixel.a <= 0.0) { gl_FragColor = vec4(0.0); return; }
   vec3 c = pixel.rgb / pixel.a;
+  if (detail.z > 0.0) { vec4 quiet = texture2D(calm, at); c = mix(c, quiet.rgb / max(quiet.a, 0.001), detail.z); }
+  if (detail.x > 0.0) {
+    vec4 near = texture2D(picture, at + vec2(fine.x, 0.0)) + texture2D(picture, at - vec2(fine.x, 0.0)) + texture2D(picture, at + vec2(0.0, fine.y)) + texture2D(picture, at - vec2(0.0, fine.y));
+    near = near * 0.17 + (texture2D(picture, at + fine) + texture2D(picture, at - fine) + texture2D(picture, at + vec2(fine.x, -fine.y)) + texture2D(picture, at + vec2(-fine.x, fine.y))) * 0.08;
+    // Edges in brightness only, so no coloured rims; what is as faint as noise is left alone.
+    float edge = luma(pixel.rgb / pixel.a) - luma(near.rgb / max(near.a, 0.001));
+    c += clamp(edge * smoothstep(0.004, 0.02, abs(edge)) * detail.x * 2.2, -0.22, 0.22);
+  }
+  if (detail.y > 0.0 || detail.w != 0.0) {
+    vec4 wide = texture2D(soft, at); vec3 around = wide.rgb / max(wide.a, 0.001);
+    float level = luma(c);
+    c += (level - luma(around)) * detail.y * 0.75 * (1.0 - abs(2.0 * clamp(level, 0.0, 1.0) - 1.0) * 0.7);
+    if (detail.w > 0.0) {
+      // Mist lifts even the darkest of the three colours; that much of it is taken away.
+      float mist = min(around.r, min(around.g, around.b)) * detail.w * 0.82;
+      c = (c - mist) / max(1.0 - mist, 0.25);
+      c = mix(vec3(luma(c)), c, 1.0 + 0.16 * detail.w);
+    } else c = mix(c, vec3(0.8, 0.82, 0.85), -detail.w * 0.5);
+  }
+  c = clamp(c, 0.0, 1.0);
   if (skin > 0.0) {
     vec4 flat_ = texture2D(even, at); vec3 smooth_ = flat_.rgb / max(flat_.a, 0.001);
     // Lashes, brows and lips differ too much from the skin around them to be touched. Some of the texture stays, or it looks like plastic.
     float keep = 1.0 - smoothstep(0.07, 0.2, distance(c, smooth_));
     c = mix(c, smooth_, skinTone(smooth_) * keep * skin * 0.85);
   }
+  if (complexion.x > 0.0 || complexion.y != 0.0) {
+    vec4 flat_ = texture2D(even, at); float is = skinTone(flat_.rgb / max(flat_.a, 0.001));
+    vec3 lit = 1.0 - (1.0 - c) * (1.0 - 0.3 * complexion.x * (1.0 - luma(c) * 0.6));
+    vec3 warm = lit * vec3(1.0 + 0.08 * complexion.y, 1.0, 1.0 - 0.13 * complexion.y);
+    c = clamp(mix(c, warm * (luma(lit) / max(luma(warm), 0.001)), is), 0.0, 1.0);
+  }
   c = clamp(c * (1.0 + light.x * 0.8), 0.0, 1.0);
   c = clamp((c - 0.5) * (1.0 + light.y * 0.8) + 0.5, 0.0, 1.0);
   float l = luma(c);
   c = mix(c, pow(c, vec3(exp2(-light.w * 1.1))), 1.0 - smoothstep(0.05, 0.65, l));
   c = clamp(c * (1.0 + light.z * 0.32 * smoothstep(0.4, 0.95, l)), 0.0, 1.0);
+  c = clamp(c * (1.0 + tones.y * 0.28 * smoothstep(0.6, 1.0, l)) + tones.z * 0.22 * (1.0 - smoothstep(0.0, 0.4, l)), 0.0, 1.0);
   c = clamp(mix(vec3(luma(c)), c, 1.0 + colour.x), 0.0, 1.0);
+  if (tones.x != 0.0) {
+    float most = max(c.r, max(c.g, c.b)); float strength = most > 0.0 ? (most - min(c.r, min(c.g, c.b))) / most : 0.0;
+    c = clamp(mix(vec3(luma(c)), c, 1.0 + tones.x * (1.0 - strength) * (1.0 - 0.6 * skinTone(c))), 0.0, 1.0);
+  }
   c = mix(c, softLight(c, colour.y > 0.0 ? vec3(1.0, 0.604, 0.122) : vec3(0.122, 0.545, 1.0)), abs(colour.y) / 1.3);
   c *= vec3(1.0 + colour.z * 0.06, 1.0 - colour.z * 0.12, 1.0 + colour.z * 0.06);
   c += colour.w * mix(vec3(-0.07, 0.025, 0.075), vec3(0.08, 0.02, -0.07), smoothstep(0.18, 0.75, l));
@@ -136,7 +168,9 @@ interface Card {
   smooth: Program
   grade: Program
   live: WebGLTexture
-  targets: Record<'glow' | 'skin', [Target, Target]>
+  targets: Record<'glow' | 'skin' | 'calm', [Target, Target]>
+  retouch: Program | null
+  retouched: Target
   /** Photos stay on the card, as sending one of several megapixels takes longer than a frame. */
   photos: Map<object, WebGLTexture>
   /** The curves and colours of the grade that was used last. */
@@ -207,7 +241,7 @@ function openCard(): Card | null {
   const target = (): Target => ({ texture: newTexture(gl), frame: gl.createFramebuffer() as WebGLFramebuffer, width: 0, height: 0 })
   // The card can be taken away, for example when the computer sleeps; the next picture opens it again.
   canvas.addEventListener('webglcontextlost', () => (card = undefined), { once: true })
-  return { canvas, gl, mipmaps: modern !== null, most: gl.getParameter(gl.MAX_TEXTURE_SIZE) as number, blur, smooth, grade, live: newTexture(gl), targets: { glow: [target(), target()], skin: [target(), target()] }, photos: new Map(), table, tableOf: null, cubes: new Map() }
+  return { canvas, gl, mipmaps: modern !== null, most: gl.getParameter(gl.MAX_TEXTURE_SIZE) as number, blur, smooth, grade, live: newTexture(gl), targets: { glow: [target(), target()], skin: [target(), target()], calm: [target(), target()] }, retouch: compile(gl, RETOUCH), retouched: target(), photos: new Map(), table, tableOf: null, cubes: new Map() }
 }
 
 function sendBytes(gl: WebGLRenderingContext, texture: WebGLTexture, width: number, height: number, bytes: Uint8Array) {
@@ -301,8 +335,41 @@ function drawTo({ gl }: Card, program: Program, target: Target | null, width: nu
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
 }
 
+function fit(gl: WebGLRenderingContext, target: Target, width: number, height: number) {
+  if (target.width === width && target.height === height) return
+  gl.bindTexture(gl.TEXTURE_2D, target.texture)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.texture, 0)
+  Object.assign(target, { width, height })
+}
+
+/** The picture with its retouched places, before any colours change. */
+function retouch(open: Card, source: WebGLTexture, spots: readonly RetouchSpot[], width: number, height: number): WebGLTexture {
+  const { gl, retouch: program, retouched } = open
+  const { count, place, how } = spotUniforms(spots, width, height)
+  if (!program || count === 0) return source
+  const short = Math.min(width, height)
+  const even = soften(open, source, short * 0.011, width, height, 'skin')
+  const wide = soften(open, source, short * 0.03, width, height, 'glow')
+  gl.activeTexture(gl.TEXTURE0)
+  fit(gl, retouched, width, height)
+  program.use()
+  for (const [unit, name, texture] of [[2, 'soft', wide], [1, 'even', even], [0, 'picture', source]] as const) {
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.uniform1i(program.uniform(name), unit)
+  }
+  gl.uniform2f(program.uniform('size'), width, height)
+  gl.uniform1f(program.uniform('count'), count)
+  gl.uniform4fv(program.uniform('place[0]'), place)
+  gl.uniform4fv(program.uniform('how[0]'), how)
+  drawTo(open, program, retouched, width, height)
+  return retouched.texture
+}
+
 /** Blurs with the given deviation in pixels, on a smaller copy when it is large. */
-function soften(open: Card, source: WebGLTexture, deviation: number, width: number, height: number, kind: 'glow' | 'skin' = 'glow'): WebGLTexture {
+function soften(open: Card, source: WebGLTexture, deviation: number, width: number, height: number, kind: 'glow' | 'skin' | 'calm' = 'glow'): WebGLTexture {
   const { gl } = open
   const blur = kind === 'glow' ? open.blur : open.smooth
   const targets = open.targets[kind]
@@ -314,13 +381,7 @@ function soften(open: Card, source: WebGLTexture, deviation: number, width: numb
   gl.uniform1i(blur.uniform('picture'), 0)
   gl.uniform1f(blur.uniform('spread'), Math.max(0.3, deviation * scale))
   targets.forEach((target, index) => {
-    if (target.width !== w || target.height !== h) {
-      gl.bindTexture(gl.TEXTURE_2D, target.texture)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame)
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.texture, 0)
-      Object.assign(target, { width: w, height: h })
-    }
+    fit(gl, target, w, h)
     gl.bindTexture(gl.TEXTURE_2D, index === 0 ? source : targets[0].texture)
     gl.uniform2f(blur.uniform('step'), index === 0 ? 1 / w : 0, index === 0 ? 0 : 1 / h)
     drawTo(open, blur, target, w, h)
@@ -333,7 +394,7 @@ function soften(open: Card, source: WebGLTexture, deviation: number, width: numb
  * without a graphics card. The result is only valid until the next call.
  * `density` is the number of output pixels for one project pixel.
  */
-export function gradePicture(picture: Picture, adjust: PictureAdjust, width: number, height: number, density = 1): HTMLCanvasElement | null {
+export function gradePicture(picture: Picture, adjust: PictureAdjust, width: number, height: number, density = 1, spots?: readonly RetouchSpot[]): HTMLCanvasElement | null {
   if (card === undefined) card = openCard()
   const w = Math.max(1, Math.round(width))
   const h = Math.max(1, Math.round(height))
@@ -344,11 +405,14 @@ export function gradePicture(picture: Picture, adjust: PictureAdjust, width: num
     gl.activeTexture(gl.TEXTURE0)
     let texture = textureOf(card, picture)
     const short = Math.min(w, h)
+    if (spots?.length) texture = retouch(card, texture, spots, w, h)
     // Something blurred has no fine light to glow, so one blur is enough.
     if (adjust.blur > 0) texture = soften(card, texture, (adjust.blur / 100) * MOST_BLUR * short, w, h)
-    const glowing = adjust.glow > 0
+    const sharp = adjust.blur === 0
+    const glowing = adjust.glow > 0 || adjust.clarity > 0 || adjust.dehaze !== 0
     const halo = glowing && adjust.blur === 0 ? soften(card, texture, short * 0.03, w, h) : texture
-    const even = adjust.skin > 0 && adjust.blur === 0 ? soften(card, texture, short * 0.009, w, h, 'skin') : texture
+    const even = (adjust.skin > 0 || adjust.skinLight > 0 || adjust.skinTone !== 0) && sharp ? soften(card, texture, short * 0.009, w, h, 'skin') : texture
+    const calm = adjust.denoise > 0 && sharp ? soften(card, texture, Math.max(0.8, short * 0.0022), w, h, 'calm') : texture
     const own = adjust.grade ?? null
     const lut = own?.lut && own.lut.strength > 0 ? own.lut : null
     grade.use()
@@ -364,6 +428,9 @@ export function gradePicture(picture: Picture, adjust: PictureAdjust, width: num
     gl.uniform1f(grade.uniform('mixed'), own?.mix ? 1 : 0)
     gl.uniform1f(grade.uniform('cubeSize'), lut?.size ?? 2)
     gl.uniform1f(grade.uniform('cubeStrength'), (lut?.strength ?? 0) / 100)
+    gl.activeTexture(gl.TEXTURE5)
+    gl.bindTexture(gl.TEXTURE_2D, calm)
+    gl.uniform1i(grade.uniform('calm'), 5)
     gl.activeTexture(gl.TEXTURE2)
     gl.bindTexture(gl.TEXTURE_2D, even)
     gl.activeTexture(gl.TEXTURE1)
@@ -382,6 +449,12 @@ export function gradePicture(picture: Picture, adjust: PictureAdjust, width: num
     gl.uniform4f(grade.uniform('light'), part(adjust.brightness), part(adjust.contrast), part(adjust.highlights), part(adjust.shadows))
     gl.uniform4f(grade.uniform('colour'), part(adjust.saturation), part(adjust.warmth), part(adjust.tint), part(adjust.tone))
     gl.uniform4f(grade.uniform('finish'), part(adjust.glow), part(adjust.fade), part(adjust.grain), part(adjust.vignette))
+    gl.uniform4f(grade.uniform('detail'), sharp ? part(adjust.sharpness) : 0, part(adjust.clarity), sharp ? part(adjust.denoise) : 0, part(adjust.dehaze))
+    gl.uniform4f(grade.uniform('tones'), part(adjust.vibrance), part(adjust.whites), part(adjust.blacks), 0)
+    gl.uniform2f(grade.uniform('complexion'), part(adjust.skinLight), part(adjust.skinTone))
+    // As fine in a small preview as in the finished video.
+    const reach = Math.max(1, density * 1.1)
+    gl.uniform2f(grade.uniform('fine'), reach / w, reach / h)
     drawTo(card, grade, null, w, h)
     return gl.getError() === gl.NO_ERROR ? canvas : null
   } catch (error) {

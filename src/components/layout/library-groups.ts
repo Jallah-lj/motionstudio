@@ -5,10 +5,11 @@ import { Icons } from '../icons'
 export const LIBRARY_GROUPS = [
   { id: 'media', name: 'Media', title: 'Everything you brought into this project', icon: Icons.Media, tabs: [{ id: 'media', name: 'Media' }] },
   { id: 'audio', name: 'Audio', title: 'Music, sound effects and voice recordings', icon: Icons.Music, tabs: [{ id: 'music', name: 'Music' }, { id: 'effects', name: 'Sound effects' }] },
-  { id: 'text', name: 'Text', title: 'Text styles and automatic captions', icon: Icons.TextStyles, tabs: [{ id: 'text', name: 'Styles' }, { id: 'captions', name: 'Auto captions' }] },
-  { id: 'elements', name: 'Elements', title: 'Shapes, arrows, bubbles and stickers', icon: Icons.Shapes, tabs: [{ id: 'shapes', name: 'Shapes' }, { id: 'stickers', name: 'Stickers' }] },
+  { id: 'text', name: 'Text', title: 'Text styles and automatic captions', icon: Icons.TextStyles, tabs: [{ id: 'text', name: 'Styles' }, { id: 'titles', name: 'Titles' }, { id: 'captions', name: 'Captions' }] },
+  { id: 'elements', name: 'Elements', title: 'Shapes, arrows, bubbles and stickers', icon: Icons.Shapes, tabs: [{ id: 'shapes', name: 'Shapes' }, { id: 'graphics', name: 'Motion' }, { id: 'stickers', name: 'Emoji' }] },
   { id: 'effects', name: 'Effects', title: 'Film, glitch, light and glass looks, and overlays such as snow', icon: Icons.Sparkles, tabs: [{ id: 'pro-effects', name: 'Effects' }, { id: 'decor', name: 'Overlays' }] },
   { id: 'transitions', name: 'Transitions', title: 'How clips follow one another, and how anything arrives and leaves', icon: Icons.Transition, tabs: [{ id: 'transitions', name: 'Transitions' }] },
+  { id: 'production', name: 'Production', title: 'Plan, mix and deliver a whole film', icon: Icons.Production, tabs: [{ id: 'shots', name: 'Plan' }, { id: 'finish', name: 'Finish' }] },
   { id: 'brand', name: 'Brand', title: 'Your logo, colours and fonts', icon: Icons.Brand, tabs: [{ id: 'brand', name: 'Brand' }] },
 ] as const satisfies readonly { id: string; name: string; title: string; icon: unknown; tabs: readonly { id: LibraryTab; name: string }[] }[]
 

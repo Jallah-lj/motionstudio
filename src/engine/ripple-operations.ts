@@ -41,6 +41,8 @@ function shiftFrom(scene: Scene, frame: number, delta: number, skip: ReadonlySet
     ...scene,
     layers: scene.layers.map((layer) => (layer.inFrame >= frame && !layer.locked && !skip.has(layer.id) ? moveInTime(layer, delta) : layer)),
     audio: scene.audio.map((clip) => (clip.startFrame >= frame ? { ...clip, startFrame: limit(clip.startFrame + delta) } : clip)),
+    // A part whose beginning was cut out begins where the cut is.
+    ...(scene.plan ? { plan: { ...scene.plan, chapters: scene.plan.chapters.map((chapter) => ({ ...chapter, frame: chapter.frame >= frame ? limit(chapter.frame + delta) : delta < 0 && chapter.frame > frame + delta ? limit(frame + delta) : chapter.frame })) } } : {}),
     // Marks inside what was cut out go with it.
     markers: [...new Set(scene.markers.filter((at) => delta > 0 || at >= frame || at < frame + delta).map((at) => (at >= frame ? limit(at + delta) : at)))],
   }

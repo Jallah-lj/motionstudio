@@ -1,5 +1,5 @@
 import {
-  Ban, ChartSpline, Crosshair, SunMedium, Bold, CaseLower, CaseSensitive, CaseUpper, ClipboardPaste, FoldHorizontal, Highlighter, CirclePause, Italic, Rewind, Ruler, Grid3x3,
+  Ban, Clapperboard, ChartSpline, Crosshair, SunMedium, Bold, CaseLower, CaseSensitive, CaseUpper, ClipboardPaste, FoldHorizontal, Highlighter, CirclePause, Italic, Rewind, Ruler, Grid3x3,
   AudioWaveform, Brush, Eraser, Mic, Palette, Pencil,
   Bookmark, Globe,
   ALargeSmall, Captions, Contrast, Gauge, Sparkles, UserRoundX,
@@ -34,6 +34,7 @@ export const Icons = {
   Sparkles: icon(Sparkles),
   Speed: icon(Gauge),
   Look: icon(Contrast),
+  Retouch: icon(Brush),
   CutOut: icon(UserRoundX),
   Adjust: icon(SlidersHorizontal),
   More: icon(Ellipsis),
@@ -49,6 +50,7 @@ export const Icons = {
   Search: icon(Search),
   Microphone: icon(Mic),
   Brand: icon(Palette),
+  Production: icon(Clapperboard),
 
   // Playback: solid, like the buttons on any player
   Play: icon(Play, { solid: true }),

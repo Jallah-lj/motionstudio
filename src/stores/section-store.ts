@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { Layer } from '../engine/types'
 
-export type PropertyPart = 'text' | 'basic' | 'speed' | 'audio' | 'look' | 'cutout' | 'motion'
+export type PropertyPart = 'text' | 'basic' | 'speed' | 'audio' | 'look' | 'retouch' | 'cutout' | 'motion'
 
 interface SectionState {
   /** Which sections of the properties the user opened or closed, kept while they move between layers. */

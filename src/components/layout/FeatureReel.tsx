@@ -14,6 +14,8 @@ const chapters = [
   { name: 'Color grading', detail: 'Noir to golden hour', icon: SlidersHorizontal, start: 300, still: 352 },
 ]
 const reducedMotion = '(prefers-reduced-motion: reduce)'
+/** A computer without a graphics card takes a second for what should take a hundredth. */
+const SLOW_MS = 150
 const time = (seconds: number) => '0:' + String(Math.floor(seconds)).padStart(2, '0')
 
 /** Each colour look is constant throughout the shot. Cache it once for playback,
@@ -51,6 +53,8 @@ export function FeatureReel({ start, busy }: { start: (film: Project, frame: num
   const stage = useRef<HTMLDivElement>(null)
   const range = useRef<HTMLInputElement>(null)
   const clock = useRef<HTMLSpanElement>(null)
+  /** Once somebody presses Play it goes on, however slowly. */
+  const asked = useRef(false)
   const frame = useRef(playing ? 0 : chapters[0].still)
   const renderer = useRef<SceneRenderer | null>(null)
   const { durationFrames } = film.scenes[0]
@@ -121,11 +125,20 @@ export function FeatureReel({ start, busy }: { start: (film: Project, frame: num
     show(frame.current)
     if (!visible || !playing || busy) return
     let last = performance.now()
+    let slow = 0
     let request = requestAnimationFrame(function tick(now) {
       const passed = Math.floor((now - last) * film.fps / 1000)
       if (passed > 0) {
         last += passed * 1000 / film.fps
+        const began = performance.now()
         show((frame.current + passed) % durationFrames)
+        slow = performance.now() - began > SLOW_MS ? slow + 1 : 0
+        if (slow === 3 && !asked.current) {
+          const chapter = chapters.findLast(item => frame.current >= item.start)!
+          show(chapter.still)
+          setPlaying(false)
+          return
+        }
       }
       request = requestAnimationFrame(tick)
     })
@@ -144,7 +157,7 @@ export function FeatureReel({ start, busy }: { start: (film: Project, frame: num
               Edit this film <ArrowUpRight size={16} />
             </button>
             <div className={styles.transport}>
-              <button type="button" disabled={!ready} aria-label={playing ? 'Pause preview' : 'Play preview'} onClick={() => setPlaying(!playing)}>
+              <button type="button" disabled={!ready} aria-label={playing ? 'Pause preview' : 'Play preview'} onClick={() => { asked.current = true; setPlaying(!playing) }}>
                 {playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
               </button>
               <input type="range" ref={range} disabled={!ready} min={0} max={durationFrames - 1} defaultValue={0}

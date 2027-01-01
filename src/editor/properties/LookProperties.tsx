@@ -34,8 +34,9 @@ const NO_CROP: PictureCrop = { left: 0, top: 0, right: 0, bottom: 0, radius: 0 }
 
 const SLIDERS: { title: string; sliders: [AdjustAmount, string][] }[] = [
   { title: 'Skin', sliders: [['skin', 'Smooth skin']] },
-  { title: 'Light', sliders: [['brightness', 'Brightness'], ['contrast', 'Contrast'], ['highlights', 'Highlights'], ['shadows', 'Shadows']] },
-  { title: 'Colour', sliders: [['saturation', 'Saturation'], ['warmth', 'Warmth'], ['tint', 'Tint'], ['tone', 'Cinema tone']] },
+  { title: 'Light', sliders: [['brightness', 'Brightness'], ['contrast', 'Contrast'], ['highlights', 'Highlights'], ['shadows', 'Shadows'], ['whites', 'Whites'], ['blacks', 'Blacks']] },
+  { title: 'Colour', sliders: [['vibrance', 'Vibrance'], ['saturation', 'Saturation'], ['warmth', 'Warmth'], ['tint', 'Tint'], ['tone', 'Cinema tone']] },
+  { title: 'Detail', sliders: [['sharpness', 'Sharpness'], ['clarity', 'Clarity'], ['denoise', 'Remove noise'], ['dehaze', 'Clear haze']] },
   { title: 'Finish', sliders: [['glow', 'Glow'], ['fade', 'Fade'], ['grain', 'Film grain'], ['vignette', 'Vignette'], ['blur', 'Blur']] },
 ]
 
@@ -87,7 +88,7 @@ export function PictureProperties({ layer, onUpdate }: { layer: ImageLayer | Vid
   const fixLight = () => {
     const pixels = sample?.getContext('2d')?.getImageData(0, 0, sample.width, sample.height).data
     // Finishing touches, smooth skin and grading stay as they were.
-    if (pixels) onUpdate({ adjust: { ...autoLight(pixels), tone: adjust.tone, glow: adjust.glow, fade: adjust.fade, grain: adjust.grain, skin: adjust.skin, vignette: adjust.vignette, blur: adjust.blur, grade: adjust.grade } })
+    if (pixels) onUpdate({ adjust: { ...adjust, ...autoLight(pixels), tone: adjust.tone, glow: adjust.glow, fade: adjust.fade, grain: adjust.grain, skin: adjust.skin, vignette: adjust.vignette, blur: adjust.blur, grade: adjust.grade } })
   }
 
   return (

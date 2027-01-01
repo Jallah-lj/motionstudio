@@ -1,6 +1,9 @@
 import { decodeAsset } from '../audio/audio-buffers'
 import { liveliestStart } from '../engine/auto-edit'
-import type { EditItem, EditMusic } from '../engine/auto-edit'
+import type { EditItem, EditMusic, EditSounds } from '../engine/auto-edit'
+import { editStyle } from '../engine/edit-styles'
+import type { EditStyleId, StyleGroup } from '../engine/edit-styles'
+import { builtInSound } from '../audio/sound-library'
 import { detectBeats } from '../engine/beats'
 import type { AudioAsset } from '../engine/types'
 import { importImageFile } from './image-import'
@@ -32,4 +35,21 @@ export async function importEditItems(files: readonly File[], onItem: (item: Edi
       else onError(`${file.name}: ${result.error}`)
     }
   }
+}
+
+/** The move, the hit and the rise of each kind of style, by the names of built-in sounds. */
+const SOUNDS: Record<StyleGroup, [move: string, peak: number, hit: string | null, rise: string | null]> = {
+  cinema: ['whoosh-deep', 0.55, 'boom', 'riser'],
+  action: ['whoosh-fast', 0.62, 'punch', 'riser'],
+  social: ['swipe', 0.4, 'whoosh-soft', null],
+  elegant: ['whoosh-soft', 0.5, 'shimmer', null],
+  retro: ['shutter', 0, null, null],
+  business: ['whoosh-soft', 0.5, null, null],
+  moments: ['whoosh-soft', 0.5, 'sparkle', null],
+}
+
+/** Sound effects that suit a style. */
+export function editSounds(style: EditStyleId): EditSounds {
+  const [move, peak, hit, rise] = SOUNDS[editStyle(style).group]
+  return { move: { asset: builtInSound(move), peak }, hit: hit ? builtInSound(hit) : null, rise: rise ? builtInSound(rise) : null }
 }

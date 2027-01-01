@@ -5,18 +5,18 @@ import type { AdjustAmount, CaptionCue, CaptionStyle, ChromaKey, Gradient, Pictu
 
 /** Rules and ready-made settings for picture colours, cropping, gradients and captions. */
 
-export const NEUTRAL_ADJUST: PictureAdjust = { brightness: 0, contrast: 0, saturation: 0, warmth: 0, vignette: 0, blur: 0, highlights: 0, shadows: 0, tint: 0, tone: 0, glow: 0, fade: 0, grain: 0, skin: 0 }
+export const NEUTRAL_ADJUST: PictureAdjust = { brightness: 0, contrast: 0, saturation: 0, warmth: 0, vignette: 0, blur: 0, highlights: 0, shadows: 0, tint: 0, tone: 0, glow: 0, fade: 0, grain: 0, skin: 0, skinLight: 0, skinTone: 0, sharpness: 0, clarity: 0, denoise: 0, dehaze: 0, vibrance: 0, whites: 0, blacks: 0 }
 
 const adjust = (values: Partial<PictureAdjust>): PictureAdjust => ({ ...NEUTRAL_ADJUST, ...values })
 
 export const LOOKS = [
   { id: 'none', label: 'Original', adjust: null },
-  { id: 'cinematic', label: 'Cinema', adjust: adjust({ brightness: -3, contrast: 20, saturation: -8, highlights: -18, shadows: 8, tone: 45, grain: 12, vignette: 38 }) },
-  { id: 'teal', label: 'Teal & orange', adjust: adjust({ contrast: 14, saturation: 12, highlights: -10, tone: 95, vignette: 22 }) },
+  { id: 'cinematic', label: 'Cinema', adjust: adjust({ brightness: -3, contrast: 20, saturation: -8, highlights: -18, shadows: 8, tone: 45, grain: 12, vignette: 38, clarity: 16, sharpness: 14 }) },
+  { id: 'teal', label: 'Teal & orange', adjust: adjust({ contrast: 14, saturation: 12, highlights: -10, tone: 95, vignette: 22, clarity: 14, sharpness: 12 }) },
   { id: 'gold', label: 'Golden hour', adjust: adjust({ brightness: 4, contrast: 6, saturation: 8, warmth: 46, shadows: 14, glow: 28, vignette: 18 }) },
-  { id: 'portrait', label: 'Soft portrait', adjust: adjust({ brightness: 6, contrast: -6, saturation: 4, warmth: 10, highlights: -14, shadows: 24, glow: 32, skin: 45 }) },
+  { id: 'portrait', label: 'Soft portrait', adjust: adjust({ brightness: 6, contrast: -6, saturation: 4, warmth: 10, highlights: -14, shadows: 24, glow: 32, skin: 45, skinLight: 18 }) },
   { id: 'airy', label: 'Bright & airy', adjust: adjust({ brightness: 16, contrast: -10, saturation: -4, highlights: -12, shadows: 34, glow: 16, fade: 14 }) },
-  { id: 'studio', label: 'Studio', adjust: adjust({ brightness: 6, contrast: 16, saturation: 6, highlights: -16, shadows: 20 }) },
+  { id: 'studio', label: 'Studio', adjust: adjust({ brightness: 6, contrast: 16, saturation: 6, highlights: -16, shadows: 20, sharpness: 22, clarity: 12 }) },
   { id: 'film', label: 'Classic film', adjust: adjust({ contrast: 8, saturation: -10, warmth: 14, tone: 22, fade: 38, grain: 38, vignette: 16 }) },
   { id: 'moody', label: 'Moody', adjust: adjust({ brightness: -14, contrast: 26, saturation: -28, warmth: -10, tone: 34, fade: 12, vignette: 52 }) },
   { id: 'night', label: 'Night city', adjust: adjust({ brightness: -4, contrast: 22, saturation: 16, warmth: -30, tint: 26, glow: 38, vignette: 36 }) },
@@ -24,6 +24,23 @@ export const LOOKS = [
   { id: 'cool', label: 'Cool', adjust: adjust({ contrast: 8, warmth: -38, shadows: 6 }) },
   { id: 'rose', label: 'Rose', adjust: adjust({ brightness: 6, contrast: -4, warmth: 8, tint: 42, glow: 22, fade: 16 }) },
   { id: 'faded', label: 'Faded', adjust: adjust({ brightness: 6, contrast: -12, saturation: -22, warmth: 10, fade: 40 }) },
+  { id: 'blockbuster', label: 'Blockbuster', adjust: adjust({ brightness: -4, contrast: 28, saturation: 4, highlights: -22, shadows: 6, tone: 78, clarity: 30, sharpness: 22, vignette: 34, blacks: -14 }) },
+  { id: 'clean', label: 'Sharp & clean', adjust: adjust({ brightness: 3, contrast: 10, highlights: -14, shadows: 14, vibrance: 22, sharpness: 36, clarity: 18, denoise: 24, dehaze: 12 }) },
+  { id: 'skin', label: 'Glowing skin', adjust: adjust({ brightness: 4, contrast: 2, warmth: 8, highlights: -18, shadows: 18, vibrance: 14, glow: 14, skin: 38, skinLight: 34, skinTone: 14, sharpness: 12 }) },
+  { id: 'warm-film', label: 'Warm film', adjust: adjust({ contrast: 12, saturation: -4, warmth: 24, highlights: -20, shadows: 10, fade: 18, grain: 26, glow: 12, vignette: 18 }) },
+  { id: 'desert', label: 'Desert', adjust: adjust({ brightness: 4, contrast: 18, saturation: 6, warmth: 38, tint: 6, highlights: -16, clarity: 28, dehaze: 18, vignette: 24 }) },
+  { id: 'forest', label: 'Forest', adjust: adjust({ brightness: -4, contrast: 12, saturation: -10, warmth: 4, tint: -22, shadows: 14, clarity: 18, fade: 10, vignette: 28 }) },
+  { id: 'ocean', label: 'Ocean', adjust: adjust({ brightness: 4, contrast: 12, warmth: -22, tint: -8, vibrance: 34, dehaze: 22, highlights: -12, sharpness: 14 }) },
+  { id: 'dusk', label: 'Dusk', adjust: adjust({ brightness: -8, contrast: 14, saturation: 6, warmth: 16, tint: 30, highlights: -14, shadows: 12, glow: 24, vignette: 30 }) },
+  { id: 'neon', label: 'Neon', adjust: adjust({ brightness: -4, contrast: 26, saturation: 30, warmth: -18, tint: 38, glow: 46, blacks: -20, vignette: 30 }) },
+  { id: 'steel', label: 'Bleached steel', adjust: adjust({ contrast: 38, saturation: -52, warmth: -10, clarity: 38, sharpness: 24, grain: 18, vignette: 26 }) },
+  { id: 'candy', label: 'Candy', adjust: adjust({ brightness: 12, contrast: -4, saturation: 16, tint: 18, vibrance: 40, highlights: -10, shadows: 22, glow: 16 }) },
+  { id: 'matte', label: 'Matte', adjust: adjust({ contrast: 10, saturation: -12, highlights: -24, shadows: 16, fade: 34, clarity: 12 }) },
+  { id: 'seventies', label: 'Seventies', adjust: adjust({ brightness: 4, contrast: -4, saturation: -8, warmth: 40, tint: -10, fade: 34, grain: 32, glow: 14, vignette: 26 }) },
+  { id: 'winter', label: 'Winter', adjust: adjust({ brightness: 10, contrast: 10, saturation: -20, warmth: -30, highlights: -8, whites: 14, clarity: 12 }) },
+  { id: 'night-clear', label: 'Clear night', adjust: adjust({ brightness: 12, contrast: 10, shadows: 34, blacks: -10, denoise: 52, vibrance: 16, sharpness: 18, warmth: -6 }) },
+  { id: 'sepia', label: 'Sepia', adjust: adjust({ contrast: 8, saturation: -84, warmth: 62, fade: 20, grain: 22, vignette: 28 }) },
+  { id: 'silver', label: 'Silver', adjust: adjust({ brightness: 6, contrast: 24, saturation: -100, highlights: -10, shadows: 14, clarity: 34, sharpness: 26 }) },
   { id: 'bw', label: 'Black & white', adjust: adjust({ contrast: 15, saturation: -100 }) },
   { id: 'noir', label: 'Noir', adjust: adjust({ brightness: -6, contrast: 46, saturation: -100, highlights: 12, grain: 34, vignette: 55 }) },
 ] as const satisfies readonly { id: string; label: string; adjust: PictureAdjust | null }[]
@@ -39,7 +56,7 @@ export const GRADIENTS = [
 const number = (value: number, fallback: number) => (Number.isFinite(value) ? value : fallback)
 
 /** These go both ways from the middle; the others only add something. */
-export const SIGNED: ReadonlySet<AdjustAmount> = new Set(['brightness', 'contrast', 'saturation', 'warmth', 'highlights', 'shadows', 'tint'])
+export const SIGNED: ReadonlySet<AdjustAmount> = new Set(['brightness', 'contrast', 'saturation', 'warmth', 'highlights', 'shadows', 'tint', 'skinTone', 'dehaze', 'vibrance', 'whites', 'blacks'])
 
 /** Null when nothing is changed, so unadjusted pictures take the fast path. */
 export function sanitizeAdjust(value: PictureAdjust): PictureAdjust | null {

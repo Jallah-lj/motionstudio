@@ -4,7 +4,8 @@ import { layerBounds, pivotOffset } from '../../engine/geometry'
 import { clampMaskField, maskPath } from '../../engine/masks'
 import { addPathPoint, hasPath, movePathHandle, movePathPoint, pathDots, pathLine, pathPoints, removePathPoint, smoothPath } from '../../engine/motion-path'
 import type { PathPoint, PathSide } from '../../engine/motion-path'
-import type { Layer, LayerMask } from '../../engine/types'
+import { changeSpot } from '../../engine/retouch'
+import type { Layer, LayerMask, RetouchSpot } from '../../engine/types'
 import { finishDrawnMask, finishDrawnPath } from '../../services/motion-tools'
 import { useCanvasStore } from '../../stores/canvas-store'
 import { useEditorStore } from '../../stores/editor-store'
@@ -31,6 +32,7 @@ export function StageTools({ origin, scale, layers }: Props) {
   const tool = useStageStore((state) => state.tool)
   const setTool = useStageStore((state) => state.setTool)
   const editingMask = useStageStore((state) => state.editingMask)
+  const spotId = useStageStore((state) => state.spotId)
   const paths = useCanvasStore((state) => state.paths)
   const activeTool = useEditorStore((state) => state.activeTool)
   const selectedIds = useSelectionStore((state) => state.selectedIds)
@@ -57,10 +59,12 @@ export function StageTools({ origin, scale, layers }: Props) {
   if (!source || !drawn || source.locked) return null
   if (tool) return <DrawTool tool={tool} layer={drawn} origin={origin} scale={scale} />
   if (activeTool !== 'select') return null
-  const masking = editingMask && drawn.mask !== undefined && drawn.visible
+  const spot = drawn.visible ? drawn.retouch?.find(({ id }) => id === spotId) : undefined
+  const masking = !spot && editingMask && drawn.mask !== undefined && drawn.visible
   return (
     <svg className={styles.stage} aria-label="Handles on the canvas">
-      {paths && !masking && hasPath(source) && <PathHandles key={source.id} layer={source} drawn={drawn} origin={origin} scale={scale} />}
+      {paths && !masking && !spot && hasPath(source) && <PathHandles key={source.id} layer={source} drawn={drawn} origin={origin} scale={scale} />}
+      {spot && <SpotHandles key={spot.id} source={source} layer={drawn} spot={spot} origin={origin} scale={scale} />}
       {masking && <MaskHandles key={source.id} layer={drawn} mask={drawn.mask!} origin={origin} scale={scale} />}
     </svg>
   )
@@ -334,6 +338,65 @@ function MaskHandles({ layer, mask, origin, scale }: { layer: Layer; mask: Layer
             onDoubleClick={() => mask.points!.length > 3 && set({ points: mask.points!.filter((_, other) => other !== index) }, `stage-${createId()}`)}
           />
         ))}
+    </g>
+  )
+}
+
+/** The oval of a retouched place, to move, resize and turn. */
+function SpotHandles({ source, layer, spot, origin, scale }: { source: Layer; layer: Layer; spot: RetouchSpot; origin: Point; scale: number }) {
+  const editLayers = useProjectStore((state) => state.editLayers)
+  const frame = useEditorStore((state) => state.currentFrame)
+  const [width, height] = [spot.width * layer.width, spot.height * layer.height]
+  const box = layerMatrix(layer, origin, scale)
+  const matrix = DOMMatrix.fromMatrix(box).translateSelf(spot.x * layer.width, spot.y * layer.height).rotateSelf(spot.rotation)
+  const inverse = matrix.inverse()
+  const set = (change: Partial<RetouchSpot>, coalesceKey: string) => editLayers(new Map([[layer.id, { retouch: source.retouch?.map((other) => (other.id === spot.id ? changeSpot(other, spot, change) : other)) }]]), frame, { coalesceKey })
+  const middle = through(matrix, { x: 0, y: 0 })
+  const top = through(matrix, { x: 0, y: -height / 2 })
+  const upright = Math.hypot(top.x - middle.x, top.y - middle.y) || 1
+  const turn = { x: top.x + ((top.x - middle.x) / upright) * 26, y: top.y + ((top.y - middle.y) / upright) * 26 }
+  return (
+    <g data-testid="spot-handles">
+      <g transform={`matrix(${matrix.a} ${matrix.b} ${matrix.c} ${matrix.d} ${matrix.e} ${matrix.f})`}>
+        <ellipse className={styles.halo} rx={width / 2} ry={height / 2} />
+        <ellipse className={styles.path} rx={width / 2} ry={height / 2} />
+      </g>
+      <line className={styles.arm} x1={top.x} y1={top.y} x2={turn.x} y2={turn.y} />
+      <Grip
+        at={middle}
+        kind="middle"
+        label="Move this place"
+        testId="spot-move"
+        cursor="move"
+        onDrag={(to, key) => {
+          const local = through(box.inverse(), to)
+          set({ x: local.x / layer.width, y: local.y / layer.height }, key)
+        }}
+      />
+      <Grip
+        at={turn}
+        kind="turn"
+        label="Turn it. Hold Shift for steps of 15 degrees."
+        testId="spot-turn"
+        onDrag={(to, key, event) => {
+          const local = through(box.inverse(), to)
+          const angle = (Math.atan2(local.y - spot.y * layer.height, local.x - spot.x * layer.width) * 180) / Math.PI + 90
+          set({ rotation: event.shiftKey ? Math.round(angle / 15) * 15 : Math.round(angle * 10) / 10 }, key)
+        }}
+      />
+      {SIDES.map(([sx, sy]) => (
+        <Grip
+          key={`${sx}${sy}`}
+          at={through(matrix, { x: (sx * width) / 2, y: (sy * height) / 2 })}
+          kind="corner"
+          label="Change the size"
+          testId={`spot-side-${sx}_${sy}`}
+          onDrag={(to, key) => {
+            const local = through(inverse, to)
+            set(sx ? { width: Math.max(0.005, (Math.abs(local.x) * 2) / layer.width) } : { height: Math.max(0.005, (Math.abs(local.y) * 2) / layer.height) }, key)
+          }}
+        />
+      ))}
     </g>
   )
 }

@@ -154,6 +154,7 @@ test('a viewer can start with the original design without receiving the owner’
   const owner = await home.newPage()
   await owner.goto('/')
   await owner.getByTestId('template-newspaper').click()
+  await expect(owner.getByTestId('welcome-dialog')).toHaveCount(0)
   await owner.getByTestId('project-name').fill('Custom edit')
   await owner.getByTestId('project-name').press('Enter')
   await owner.getByTestId('sign-in').click()

@@ -1,3 +1,4 @@
+import { spotsAtFrame } from './retouch'
 import { cubicBezier } from '../utils/bezier'
 import type { BezierCurve } from '../utils/bezier'
 import { colorToNumber, mixColors, numberToColor } from '../utils/color'
@@ -102,6 +103,7 @@ export function isOnScreen(layer: Pick<Layer, 'inFrame' | 'outFrame'>, frame: nu
 /** Returns the layer as it appears at `frame`. Unanimated layers on screen are returned as-is (same reference). */
 export function resolveLayerAtFrame<T extends Layer>(source: T, frame: number): T {
   const shown = source.visible && !isOnScreen(source, frame) ? { ...source, visible: false } : source
+  if (shown.retouch?.some(({ path }) => path)) return resolveLayerAtFrame({ ...shown, retouch: spotsAtFrame(shown, frame) }, frame)
   const layer = shown.type === 'text' && shown.captions ? { ...shown, spoken: undefined, ...captionState(shown.captions, shown.captionStyle, frame) } : shown
   if (!hasAnimation(layer)) return layer
   const resolved: T = { ...layer }

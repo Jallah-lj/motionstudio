@@ -3,9 +3,10 @@ import { pivotOffset } from '../engine/geometry'
 import { sanitizeAnimatedValue } from '../engine/keyframe-operations'
 import { sortByZIndex } from '../engine/layer-operations'
 import { layerEnd } from '../engine/layer-transitions'
+import { originOf } from '../engine/retouch'
 import { BoxTracker, calm, grayOf, LOST, thinOut, trackKeys } from '../engine/tracking'
 import type { Gray, Series, TrackStep } from '../engine/tracking'
-import type { AnimatableProperty, KeyframeTracks, Layer, Project, VideoLayer } from '../engine/types'
+import type { AnimatableProperty, KeyframeTracks, Layer, Project, RetouchSpot, VideoLayer } from '../engine/types'
 import { SceneRenderer } from '../render/scene-renderer'
 import { openVideoFrames } from '../render/video-frames'
 import { useEditorStore } from '../stores/editor-store'
@@ -20,11 +21,11 @@ const SIDE = 480
 type Tracking = Extract<StageTool, { kind: 'track' }>
 
 /** Opens the frame with which something in a video is chosen. */
-export function startTracking(layerId: string, follow: Tracking['follow']): void {
+export function startTracking(layerId: string, follow: Tracking['follow'], spotId?: string): void {
   const state = useProjectStore.getState()
   const { currentFrame, notify, setPlaying } = useEditorStore.getState()
   const layers = sortByZIndex(selectLayers(state))
-  const video = follow === 'mask' ? layers.find((layer) => layer.id === layerId) : layers.filter((layer) => layer.type === 'video' && layer.visible && isOnScreen(layer, currentFrame) && layer.id !== layerId).at(-1)
+  const video = follow !== 'layer' ? layers.find((layer) => layer.id === layerId) : layers.filter((layer) => layer.type === 'video' && layer.visible && isOnScreen(layer, currentFrame) && layer.id !== layerId).at(-1)
   if (video?.type !== 'video' || !isOnScreen(video, currentFrame)) {
     notify('info', 'Move the playhead to where a video is showing, then try again.')
     return
@@ -34,11 +35,11 @@ export function startTracking(layerId: string, follow: Tracking['follow']): void
   const shown = resolveLayerAtFrame(video, currentFrame)
   const follower = layers.find((layer) => layer.id === layerId)
   const start = follow === 'layer' && follower ? resolveLayerAtFrame(follower, currentFrame) : shown
-  const mask = follow === 'mask' ? shown.mask : undefined
+  const mask = follow === 'mask' ? shown.mask : follow === 'spot' ? shown.retouch?.find(({ id }) => id === spotId) : undefined
   const pivot = pivotOffset(start)
   const middle = mask ? onCanvas(shown, mask.x * shown.width, mask.y * shown.height) : { x: start.x + pivot.x, y: start.y + pivot.y }
   const [width, height] = mask ? [mask.width * shown.width * shown.scale, mask.height * shown.height * shown.scale].map((size) => Math.max(side / 2, size * 0.8)) : [side, side]
-  useStageStore.getState().setTool({ kind: 'track', layerId, videoId: video.id, follow, size: follow === 'mask', progress: null, box: { x: middle.x - width / 2, y: middle.y - height / 2, width, height } })
+  useStageStore.getState().setTool({ kind: 'track', layerId, videoId: video.id, follow, spotId, size: follow !== 'layer', progress: null, box: { x: middle.x - width / 2, y: middle.y - height / 2, width, height } })
 }
 
 /** From a place in a layer's own box to the canvas. */
@@ -63,7 +64,7 @@ export interface TrackedFrame extends TrackStep {
 /** Follows what is in the box through the video, forwards and backwards from `frame`. Places are in canvas pixels. */
 export async function followBox(project: Project, video: VideoLayer, durationFrames: number, frame: number, box: Tracking['box'], onProgress: (share: number) => void, signal: AbortSignal): Promise<TrackedFrame[]> {
   // The video by itself, placed as it is, without anything that would hide what is followed.
-  const plain: VideoLayer = { ...video, visible: true, opacity: 1, enter: null, exit: null, blend: null, mask: undefined, motionBlur: undefined, followPath: undefined, tiltX: undefined, tiltY: undefined, effects: undefined, fire: undefined, solid: undefined, smooth: false }
+  const plain: VideoLayer = { ...video, visible: true, opacity: 1, enter: null, exit: null, blend: null, mask: undefined, retouch: undefined, motionBlur: undefined, followPath: undefined, tiltX: undefined, tiltY: undefined, effects: undefined, fire: undefined, solid: undefined, smooth: false }
   const scene = { ...selectActiveScene(useProjectStore.getState()), background: '#000000', layers: [plain], audio: [] }
   const from = Math.max(0, plain.inFrame)
   const to = Math.min(durationFrames, layerEnd(plain, durationFrames)) - 1
@@ -158,6 +159,24 @@ export function followingTracks(layer: Layer, found: readonly TrackedFrame[], fr
   return { x: trackKeys(thin, 0), y: trackKeys(thin, 1), ...(size ? { scale: trackKeys(thin, 2, 4) } : {}) }
 }
 
+/** The way of a retouched place that stays on what was followed. */
+export function followingSpot(layer: Layer, spotId: string, found: readonly TrackedFrame[], frame: number, size: boolean): RetouchSpot[] | undefined {
+  const [xs, ys, scales] = [calm(found.map(({ x }) => x)), calm(found.map(({ y }) => y)), calm(calm(found.map(({ scale }) => (size ? scale : 1))))]
+  const origin = Math.max(0, found.findIndex((step) => step.frame === frame))
+  const at = resolveLayerAtFrame(layer, frame)
+  const spot = at.retouch?.find(({ id }) => id === spotId)
+  if (!spot) return layer.retouch
+  const first = inLayer(at, xs[origin], ys[origin])
+  const series: Series[] = found.map((step, index) => {
+    const shown = resolveLayerAtFrame(layer, step.frame)
+    const place = inLayer(shown, xs[index], ys[index])
+    const grown = (scales[index] / scales[origin]) * (at.scale / shown.scale)
+    return { frame: step.frame, values: [(place.x + (spot.x * at.width - first.x) * grown) / shown.width, (place.y + (spot.y * at.height - first.y) * grown) / shown.height, grown] }
+  })
+  const path = thinOut(series, [0.5 / at.width, 0.5 / at.height, 0.006]).map(({ frame: when, values: [x, y, scale] }) => ({ at: when - originOf(layer), x: Math.max(-10, Math.min(10, x)), y: Math.max(-10, Math.min(10, y)), scale: Math.max(0.05, Math.min(20, scale)) }))
+  return layer.retouch?.map((other) => (other.id === spotId ? { ...spot, path } : other))
+}
+
 let running: AbortController | null = null
 
 export function cancelTracking(): void {
@@ -185,6 +204,7 @@ export async function runTracking(tool: Tracking): Promise<void> {
       return
     }
     useProjectStore.getState().changeLayer(tool.layerId, (layer) => {
+      if (tool.follow === 'spot') return { ...layer, retouch: followingSpot(layer, tool.spotId!, found, currentFrame, tool.size) }
       const tracks = followingTracks(layer, found, currentFrame, tool.follow, tool.size)
       const safe = Object.fromEntries(Object.entries(tracks).map(([property, keys]) => [property, keys?.map((key) => ({ ...key, value: sanitizeAnimatedValue(property as AnimatableProperty, key.value) }))]))
       return { ...layer, animation: { tracks: { ...layer.animation.tracks, ...safe } } }
