@@ -36,3 +36,21 @@ test('no panel and no guide darkens the picture on a phone', async ({ page }) =>
   const bottom = picture.y + picture.height
   expect(await darkest(page, Math.round(bottom) - 12, Math.round(bottom) - 5)).toBeGreaterThan(225)
 })
+
+test('the picture is not covered where browsers turn backwards rectangles round, as on iPhones', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const kind of [CanvasRenderingContext2D, Path2D]) {
+      const rect = kind.prototype.rect
+      kind.prototype.rect = function (x, y, width, height) {
+        rect.call(this, Math.min(x, x + width), Math.min(y, y + height), Math.abs(width), Math.abs(height))
+      }
+    }
+  })
+  await page.goto('/')
+  await page.getByTestId('template-blank-portrait').tap()
+  await page.getByTestId('tips-skip').tap()
+  await page.waitForTimeout(600)
+  const canvas = (await page.getByTestId('canvas-container').boundingBox())!
+  const middle = Math.round(canvas.y + canvas.height / 2)
+  expect(await darkest(page, middle - 60, middle + 60)).toBe(255)
+})

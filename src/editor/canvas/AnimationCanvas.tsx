@@ -505,12 +505,14 @@ export function AnimationCanvas() {
                 x={-origin.x / scale} y={-origin.y / scale}
                 width={viewport.width / scale} height={viewport.height / scale}
                 fill={pasteboard} listening={false}
+                // Cuts the picture out. A rectangle drawn backwards would do in Chrome, but Safari and every browser on iPhones turn it round and cover the picture.
+                fillRule="evenodd"
                 sceneFunc={(ctx, shape) => {
                   const x = origin.x / scale
                   const y = origin.y / scale
                   ctx.beginPath()
                   ctx.rect(0, 0, viewport.width / scale, viewport.height / scale)
-                  ctx.rect(x, y + project.height, project.width, -project.height)
+                  ctx.rect(x, y, project.width, project.height)
                   ctx.fillShape(shape)
                 }}
               />
