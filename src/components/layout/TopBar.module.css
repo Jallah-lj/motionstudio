@@ -164,23 +164,22 @@
   color: var(--color-panel);
 }
 
-/* The one gold button of the editor. */
+/* The strongest thing in the bar, in the plainest way. */
 .exportButton {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   height: 36px;
-  padding: 0 18px;
-  border-radius: 9px;
-  background: var(--gradient-gold);
-  box-shadow: var(--shadow-gold);
-  color: var(--color-on-gold);
+  padding: 0 16px;
+  border-radius: 6px;
+  background: var(--color-text);
+  color: var(--color-bg);
   font-weight: 600;
   flex: none;
 }
 
 .exportButton:hover {
-  background: var(--gradient-gold-hover);
+  background: color-mix(in srgb, var(--color-text) 88%, var(--color-bg));
 }
 
 .menuRoot {
@@ -517,41 +516,6 @@
   }
 }
 
-/* Phones have no tooltips, so what stays here has its name. */
-@media (max-width: 700px) {
-  .exportButton {
-    height: 38px;
-    padding: 0 12px;
-  }
-  .topBar .menuRoot > .textButton {
-    width: auto;
-    padding: 0 8px;
-    color: var(--color-text);
-    font-size: 13px;
-  }
-  .menuRoot .buttonLabel {
-    display: inline;
-  }
-  /* The preview starts from the More sheet, but stopping it must not be hidden. */
-  .previewButton:not([data-active]),
-  .topBar .panelToggle {
-    display: none;
-  }
-  .previewButton[data-active] {
-    width: auto;
-    padding: 0 12px;
-  }
-  .previewButton[data-active] .previewLabel {
-    display: inline;
-  }
-}
-
-@media (max-width: 460px) {
-  .menuRoot > .textButton svg {
-    display: none;
-  }
-}
-
 :global([data-tip='export']) .exportButton {
   box-shadow: 0 0 0 2px var(--color-panel), 0 0 0 4px var(--color-gold);
 }
@@ -572,42 +536,19 @@
   color: inherit;
 }
 
-@media (max-width: 452px) {
-  .topBar { gap: 1px; }
-  .topBar .brand { padding-inline: 1px; }
-  .topBar .motionButton, .topBar .menuRoot > .textButton, .topBar .exportButton, .topBar .signIn {
-    flex-direction: column;
-    justify-content: center;
-    padding: 0 4px;
-    font-size: 10px;
-    font-weight: 550;
-    line-height: 1.1;
-    gap: 3px;
-    min-width: 38px;
-    height: 40px;
-  }
-  .topBar .signIn .buttonLabel { display: inline; }
-  .topBar .menuRoot > .textButton svg:first-child, .topBar .exportButton svg, .topBar .signIn svg { display: block; width: 16px; height: 16px; }
-  .topBar .motionButton svg { margin: 0; width: 18px; height: 18px; }
-  .topBar .signIn { padding-inline: 0; }
-  .topBar .previewButton[data-active] { flex-direction: column; justify-content: center; gap: 2px; font-size: 10px; }
-}
-
 .motionButton {
   display: inline-flex;
   align-items: center;
   flex: none;
-  height: 35px;
-  padding: 0 11px;
-  border-radius: 10px;
-  color: var(--color-accent-text);
-  border: 1px solid var(--color-accent-border);
-  background: var(--color-accent-soft);
-  font-weight: 600;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--color-text);
+  font-weight: 550;
 }
-.motionButton svg { margin-right: 6px; }
-.motionButton span { white-space: pre; }
-.motionButton:hover, .motionButton[aria-expanded=true] { background: var(--color-accent-soft-solid); }
+.motionButton svg { color: var(--color-accent-text); }
+.motionButton:hover, .motionButton[aria-expanded=true] { background: var(--color-hover); }
 @media (max-width: 1300px) {
   .motionButton span { display: none; }
   .motionButton { padding: 0 8px; }
@@ -616,24 +557,6 @@
   .topBar { gap: 6px; padding-inline: 9px; }
   .textButton { padding-inline: 6px; }
 }
-@media (max-width: 490px) {
-  .motionButton { height: 38px; padding: 0 6px; }
-  .motionButton svg { margin-right: 3px; }
-  .saveStatus { display: none; }
-  .projectName { padding-inline: 4px; }
-  .topBar .menuRoot > .textButton { padding: 0 6px; gap: 5px; }
-}
-@media (max-width: 452px) {
-  .brand { padding-inline: 2px; }
-  .topBar { padding-inline: 4px; }
-  .topBar .menuRoot > .textButton { padding-inline: 4px; }
-  .previewButton[data-active] { padding-inline: 5px; }
-  .motionButton svg { width: 18px; height: 18px; }
-  .motionButton { padding-inline: 3px; }
-  .exportButton { padding-inline: 9px; }
-  .exportButton svg { display: none; }
-}
-
 .help {
   display: inline-flex;
   align-items: center;
@@ -655,10 +578,6 @@
 @media (max-width: 700px) {
   .help { display: none; }
 }
-@media (min-width: 431px) and (max-width: 490px) {
-  .saveStatus { display: inline-flex; }
-}
-
 .menuHeading { display: flex; align-items: center; justify-content: space-between; }
 .menuHeading button { min-height: 26px; padding: 0 8px; border-radius: 6px; color: var(--color-accent-text); font-size: 12px; letter-spacing: 0; text-transform: none; }
 .menuHeading button:hover { background: var(--color-hover); }
@@ -670,3 +589,81 @@
 .menuDanger .menuItem:hover { background: var(--color-danger-soft); }
 .menuDanger small { display: block; padding: 0 10px 6px 36px; color: var(--color-text-muted); font-size: 12px; }
 .projectMenu .menuItem svg { width: 16px; height: 16px; flex: none; }
+
+/* Phones: the name of the project opens everything about projects, and only three things stand beside it. */
+.topBar[data-phone] {
+  gap: 2px;
+  padding: 0 10px 0 8px;
+}
+.topBar[data-phone] .brand { height: 44px; padding: 0 6px; }
+.topBar[data-phone] .spacer,
+.topBar[data-phone] .panelToggle,
+.topBar[data-phone] .previewButton:not([data-active]),
+.topBar[data-phone] .saveStatus:not([data-status='error']) { display: none; }
+.topBar[data-phone] .saveLabel { display: inline; }
+/* These wrappers are for the wide bar; here everything stands in one row. */
+.topBar[data-phone] .group { display: contents; }
+.topBar[data-phone] .history { display: none; }
+.topBar[data-phone] .menuRoot:has(> .projectTitle) { order: 1; flex: 1 1 0; min-width: 0; }
+.topBar[data-phone] .saveStatus { order: 2; }
+.topBar[data-phone] .motionButton { order: 3; }
+.topBar[data-phone] .signIn,
+.topBar[data-phone] .accountPlaceholder,
+.topBar[data-phone] .menuRoot:has(> .accountButton) { order: 4; }
+.topBar[data-phone] .updateButton { order: 5; }
+.topBar[data-phone] .previewButton { order: 6; width: auto; padding: 0 12px; }
+.topBar[data-phone] .previewLabel { display: inline; }
+.topBar[data-phone] .exportButton { order: 7; height: 40px; margin-left: 6px; font-size: 15px; }
+
+.projectTitle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  height: 44px;
+  padding: 0 6px 0 4px;
+  border-radius: 6px;
+  color: var(--color-text);
+  font-size: 15.5px;
+  font-weight: 600;
+}
+.projectTitle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.projectTitle svg { flex: none; color: var(--color-text-muted); transition: rotate 160ms; }
+.projectTitle[aria-expanded='true'] svg { rotate: 180deg; }
+
+.topBar[data-phone] .motionButton,
+.topBar[data-phone] .signIn,
+.topBar[data-phone] .accountButton {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 6px;
+}
+.topBar[data-phone] .motionButton span,
+.topBar[data-phone] .signIn .buttonLabel { display: none; }
+.topBar[data-phone] .signIn svg { width: 22px; height: 22px; stroke-width: 1.7; }
+
+.renameField {
+  display: block;
+  margin: 4px 10px 8px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.renameField input {
+  width: 100%;
+  height: 40px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-bottom: 1.5px solid var(--color-hover-strong);
+  border-radius: 0;
+  color: var(--color-text);
+  font-weight: 600;
+  outline: none;
+}
+.renameField input:focus { border-color: var(--color-text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .projectTitle svg { transition: none; }
+}

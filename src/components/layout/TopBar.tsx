@@ -1,6 +1,5 @@
 import { CircleHelp } from 'lucide-react'
 import { openHelp } from '../../app/help-navigation'
-import { MotionMark } from '../../motion-ai/MotionMark'
 import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Icons } from '../icons'
@@ -19,8 +18,9 @@ import { AccountMenu } from './AccountMenu'
 import { ExportDialog } from './ExportDialog'
 import { ShareDialog } from './ShareDialog'
 import { ProjectMenu } from './ProjectMenu'
+import { ProjectName } from './ProjectName'
 import { UpdateDialog } from './UpdateDialog'
-import { Logo } from '../ui/Logo'
+import { Curve, Logo } from '../ui/Logo'
 import { ThemeToggle } from '../ui/ThemeSwitch'
 import styles from './TopBar.module.css'
 
@@ -32,8 +32,6 @@ const SAVE_LABELS: Record<SaveStatus, string> = {
 }
 
 export function TopBar() {
-  const projectName = useProjectStore((state) => state.project.name)
-  const renameProject = useProjectStore((state) => state.renameProject)
   const saveStatus = useProjectStore((state) => state.saveStatus)
   const lastSavedAt = useProjectStore((state) => state.lastSavedAt)
   const saveError = useProjectStore((state) => state.saveError)
@@ -53,7 +51,6 @@ export function TopBar() {
   const phone = usePhoneLayout()
   const updateVersion = useDesktopUpdate()
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [nameDraft, setNameDraft] = useState<string | null>(null)
   const [dialog, setDialog] = useState<'export' | 'share' | 'update' | null>(null)
 
   const handleImport = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -65,15 +62,10 @@ export function TopBar() {
     else notify('error', `Import failed: ${result.error}`)
   }
 
-  const commitName = (value: string) => {
-    setNameDraft(null)
-    renameProject(value)
-  }
-
   const statusTitle = saveStatus === 'error' && saveError ? saveError : lastSavedAt ? `Last saved ${formatClockTime(lastSavedAt)}` : undefined
 
   return (
-    <header className={styles.topBar}>
+    <header className={styles.topBar} data-phone={phone || undefined}>
       <button type="button" className={styles.brand} onClick={() => setWelcomeOpen(true)} aria-label="Start screen" title="Start screen: your projects and templates">
         <span className={styles.logo} aria-hidden="true">
           <Logo size={26} />
@@ -83,23 +75,8 @@ export function TopBar() {
 
       <div className={styles.divider} />
 
-      <input
-        className={styles.projectName}
-        value={nameDraft ?? projectName}
-        maxLength={120}
-        spellCheck={false}
-        aria-label="Project name"
-        data-testid="project-name"
-        onChange={(event) => setNameDraft(event.target.value)}
-        onBlur={(event) => commitName(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur()
-          if (event.key === 'Escape') {
-            setNameDraft(null)
-            requestAnimationFrame(() => event.currentTarget?.blur())
-          }
-        }}
-      />
+      {/* Phones have it in the Projects menu, which carries the name there. */}
+      {!phone && <ProjectName className={styles.projectName} />}
 
       <span className={styles.saveStatus} data-status={saveStatus} title={statusTitle} data-testid="save-status" role="status">
         <span className={styles.saveDot} aria-hidden="true" />
@@ -108,8 +85,8 @@ export function TopBar() {
 
       <div className={styles.spacer} />
       {!isPreviewing && (
-        <button type="button" className={styles.motionButton} data-testid="motion-toggle" aria-label="Motion AI" aria-expanded={motionOpen} onClick={toggleMotion}>
-          <MotionMark size={23} /><span>Motion </span>AI
+        <button type="button" className={styles.motionButton} data-testid="motion-toggle" aria-label="Motion AI" title="Motion AI" aria-expanded={motionOpen} onClick={toggleMotion}>
+          <Curve /><span>{phone ? '' : 'Motion AI'}</span>
         </button>
       )}
 
@@ -180,8 +157,8 @@ export function TopBar() {
       </button>
 
       <button type="button" className={styles.exportButton} onClick={() => setDialog('export')} data-testid="export-open" aria-label="Export" title="Export as MP4, GIF or Lottie">
-        <Icons.Download />
-        <span className={styles.exportLabel}>Export</span>
+        {!phone && <Icons.Download />}
+        Export
       </button>
       </div>
 

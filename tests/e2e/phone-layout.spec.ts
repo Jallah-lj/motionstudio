@@ -115,8 +115,8 @@ test('keyframes under one fingertip are offered by their time', async ({ page })
 
 test('the account has a dedicated control and the project name remains readable', async ({ page }) => {
   await start(page)
-  const name = page.getByTestId('project-name')
-  expect(await name.evaluate((field: HTMLInputElement) => field.scrollWidth - field.clientWidth)).toBeLessThanOrEqual(0)
+  const name = page.getByTestId('project-menu').locator('span')
+  expect(await name.evaluate((text) => text.scrollWidth - text.clientWidth)).toBeLessThanOrEqual(0)
   await page.getByTestId('project-menu').tap()
   // Only there, not in the menu as well.
   await expect(page.getByRole('menu', { name: 'Projects' }).getByRole('group').last()).toHaveAccessibleName('Help and settings')

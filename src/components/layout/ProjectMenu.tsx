@@ -14,6 +14,7 @@ import { Icons } from '../icons'
 import { IconButton } from '../ui/IconButton'
 import { DeleteAccountDialog } from './DeleteAccountDialog'
 import { DeleteProjectDialog } from './DeleteProjectDialog'
+import { ProjectName } from './ProjectName'
 import styles from './TopBar.module.css'
 
 /** The menu starts with the latest ones; the rest are one press away. */
@@ -41,6 +42,7 @@ export function ProjectMenu({ onImport, onExport, onNew, onShare }: ProjectMenuP
   const openAuthDialog = useAuthStore(state => state.openAuthDialog)
   const [deleting, setDeleting] = useState<SummaryWithLocation | null>(null)
   const currentId = useProjectStore(state => state.project.id)
+  const name = useProjectStore(state => state.project.name)
   const setProjectDialog = useEditorStore(state => state.setProjectDialog)
   const rootRef = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -85,8 +87,8 @@ export function ProjectMenu({ onImport, onExport, onNew, onShare }: ProjectMenuP
       <button
         ref={trigger}
         type="button"
-        className={styles.textButton}
-        aria-label="Projects"
+        className={phone ? styles.projectTitle : styles.textButton}
+        aria-label={phone ? `Projects, ${name}` : 'Projects'}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => {
@@ -99,9 +101,18 @@ export function ProjectMenu({ onImport, onExport, onNew, onShare }: ProjectMenuP
         data-testid="project-menu"
         title="Projects"
       >
-        <Icons.Projects />
-        <span className={styles.buttonLabel}>Projects</span>
-        <ChevronDown size={13} className={styles.projectArrow} />
+        {phone ? (
+          <>
+            <span>{name}</span>
+            <ChevronDown size={17} aria-hidden="true" />
+          </>
+        ) : (
+          <>
+            <Icons.Projects />
+            <span className={styles.buttonLabel}>Projects</span>
+            <ChevronDown size={13} className={styles.projectArrow} />
+          </>
+        )}
       </button>
       {open && (
         <div className={`${styles.menu} ${styles.projectMenu}`} role="menu" aria-label="Projects"
@@ -113,6 +124,12 @@ export function ProjectMenu({ onImport, onExport, onNew, onShare }: ProjectMenuP
             const index = items.indexOf(document.activeElement as HTMLElement)
             items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus()
           }}>
+          {phone && (
+            <label className={styles.renameField}>
+              Project name
+              <ProjectName />
+            </label>
+          )}
           <div role="group" aria-label="Start or open a project">
             <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onNew)}>
               <Icons.File /> New project…

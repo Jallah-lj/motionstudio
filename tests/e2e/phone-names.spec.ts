@@ -15,8 +15,8 @@ test('the buttons of the editor have a visible name', async ({ page }) => {
     [...document.querySelectorAll('button')]
       .filter((button) => button.checkVisibility({ visibilityProperty: true }) && !button.innerText.trim())
       .map((button) => button.getAttribute('aria-label') ?? button.title)
-      // The logo, the account picture, the large play button and the marks inside the timeline.
-      .filter((name) => !/^Start screen|^Sign in|^Play|^Pause|^Expand|^Dismiss|keyframe at frame/.test(name)),
+      // The logo, the curve of Motion AI, the account, the large play button and the marks inside the timeline.
+      .filter((name) => !/^Start screen|^Motion AI|^Sign in|^Play|^Pause|^Expand|^Dismiss|keyframe at frame/.test(name)),
   )
   expect(nameless).toEqual([])
 })
@@ -34,6 +34,26 @@ test('tips lead through the first video once', async ({ page }) => {
   await page.reload()
   await expect(page.getByTestId('tool-text')).toBeVisible()
   await expect(tips).toHaveCount(0)
+})
+
+test('the name of the project opens everything about projects, and is changed there', async ({ page }) => {
+  await start(page)
+  const title = page.getByTestId('project-menu')
+  await expect(title).toHaveText('Untitled Project')
+  await title.tap()
+  await expect(page.getByRole('menu', { name: 'Projects' })).toBeVisible()
+  await page.getByTestId('project-name').fill('A day in Musanze')
+  await page.getByTestId('project-name').press('Enter')
+  await expect(title).toHaveText('A day in Musanze')
+  // Closing the menu right after typing keeps what was typed.
+  await page.getByTestId('project-name').fill('A very long name for a film about one day in the hills of Musanze')
+  await page.mouse.click(3, 400)
+  await expect(page.getByRole('menu', { name: 'Projects' })).toHaveCount(0)
+  await expect(title).toContainText('A very long name')
+  // A long name makes room for the buttons, not the other way round.
+  for (const id of ['motion-toggle', 'export-open']) await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 })
+  for (const id of ['project-menu', 'motion-toggle', 'export-open']) expect((await page.getByTestId(id).boundingBox())!.height, id).toBeGreaterThanOrEqual(40)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
 })
 
 /** Where the picture ends on the screen. */

@@ -98,7 +98,7 @@ video export.
 - **Fire and 3D tilt**: any object can burn, with height, heat and colour, and turn in depth, both with keyframes (`render/fire-and-depth.ts`).
 - **Animation tools**: colour keyframes, a custom easing curve editor, onion skin (ghosts of nearby frames), and 22 presets that start at the playhead, grouped into entrances (including a typewriter for text), exits and effects.
 - **Windows app** (Milestone 5): the same editor in its own window, with an installer. It opens and saves `.motionstudio` files directly, and `Ctrl+S` keeps writing the project's file once it has one.
-- **Phone layout** — Below 700 px, tools sit under the canvas and the inspector opens as a bottom sheet. **Projects** groups project files, sizing, sharing, export and recent work, then help and settings, then the account. Sign in or open your profile from the top bar.
+- **Phone layout** — Below 700 px, tools sit under the canvas and the inspector opens as a bottom sheet. The project's name in the top bar opens everything about projects: renaming, project files, sizing, sharing, export and recent work, then help and settings, then the account. Sign in or open your profile from the top bar.
 - **Snapping** (Milestone 2): dragged objects snap to the canvas edges and centre and to other objects, with pink guides. Toggle it with the magnet button, or hold `Alt` while dragging to bypass it.
 
 ### Keyboard shortcuts

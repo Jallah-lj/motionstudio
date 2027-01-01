@@ -172,7 +172,7 @@ test('a viewer can start with the original design without receiving the owner’
   await visitor.getByTestId('try-design').click()
   await expect(visitor.getByTestId('share-title')).toHaveText('Newspaper')
   await visitor.getByTestId('use-template').click()
-  await expect(visitor.getByTestId('project-name')).toHaveValue('Newspaper')
+  await expect(visitor.getByTestId('project-menu')).toHaveText('Newspaper')
   await expect(visitor.getByTestId('save-status')).toHaveText('Saved')
   await visitor.setViewportSize({ width: 1440, height: 900 })
   await visitor.reload()

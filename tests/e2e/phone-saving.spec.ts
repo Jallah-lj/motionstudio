@@ -85,10 +85,10 @@ test('unfinished projects are listed first and open again', async ({ page }) => 
   await expect(projects.filter({ hasText: 'Shop promo' })).toContainText('Open now')
   await expect(page.getByTestId('welcome-dialog')).toContainText('Saved on this phone')
   await page.getByTestId('template-birthday').tap()
-  await expect(page.getByTestId('project-name')).toHaveValue('Birthday')
+  await expect(page.getByTestId('project-menu')).toHaveText('Birthday')
   await start.tap()
   await projects.filter({ hasText: 'Shop promo' }).tap()
-  await expect(page.getByTestId('project-name')).toHaveValue('Shop promo')
+  await expect(page.getByTestId('project-menu')).toHaveText('Shop promo')
 })
 
 test('a project can be saved to the phone as a file and opened again', async ({ page }) => {

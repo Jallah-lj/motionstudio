@@ -24,3 +24,13 @@ export function Logo({ size = 24 }: { size?: number }) {
     </svg>
   )
 }
+
+/** The curve of the mark alone, in the colour of the words around it. It stands for Motion AI. */
+export function Curve({ size = 22 }: { size?: number }) {
+  return (
+    <svg viewBox="68 80 376 352" width={size} height={size} aria-hidden="true">
+      <path d="M128 372C250 372 262 140 384 140" fill="none" stroke="currentColor" strokeWidth="32" />
+      <path d="M128 318l54 54-54 54-54-54zM384 86l54 54-54 54-54-54z" fill="currentColor" />
+    </svg>
+  )
+}

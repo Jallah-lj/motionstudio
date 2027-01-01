@@ -79,7 +79,7 @@ test.describe('phone header', () => {
     await page.getByTestId('theme-dark').tap()
     await expect.poll(() => page.evaluate(background)).toBe(DARK)
     await page.keyboard.press('Escape')
-    for (const name of ['motion-toggle', 'project-name', 'project-menu', 'export-open']) {
+    for (const name of ['motion-toggle', 'project-menu', 'export-open']) {
       await expect(page.getByTestId(name)).toBeInViewport({ ratio: 1 })
     }
   })

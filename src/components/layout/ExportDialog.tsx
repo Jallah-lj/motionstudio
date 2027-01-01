@@ -19,11 +19,12 @@ import { toSafeFilename } from '../../utils/format'
 import { PLAYBACK_SPEEDS } from '../../engine/slow-motion'
 import { Modal } from '../ui/Modal'
 import { soundClips } from '../../engine/video-operations'
-import { OUTPUT_SIZES, resizeProject } from '../../engine/resize'
 import type { OutputSize, PictureFit } from '../../engine/resize'
 import styles from './Dialogs.module.css'
 import look from './ExportDialog.module.css'
 import { ExportPreview } from './ExportPreview'
+import { ExportShapes } from './ExportShapes'
+import { inShape, ownPlace } from './export-places'
 import { DesignLink } from './DesignLink'
 import { TikTokPanel } from './TikTokPanel'
 import { tiktokAccount } from '../../services/tiktok'
@@ -33,32 +34,14 @@ type Format = VideoFormat | 'lottie'
 
 const FORMAT_NAMES: Record<Format, string> = { mp4: 'video', gif: 'GIF', lottie: 'Lottie file' }
 
-/** Where people post, and the shape each place wants. */
-const PLACES: Record<OutputSize['id'], { name: string; hint: string }> = {
-  reel: { name: 'Reel or Status', hint: 'Tall' },
-  wide: { name: 'YouTube', hint: 'Wide' },
-  square: { name: 'Post', hint: 'Square' },
-  portrait: { name: 'Feed post', hint: 'Upright' },
-}
-const PLACE_ORDER: OutputSize['id'][] = ['reel', 'square', 'portrait', 'wide']
-
-const sameShape = (a: { width: number; height: number }, b: { width: number; height: number }) => Math.abs(a.width / a.height - b.width / b.height) < 0.01
-
-/** The shape in a small box, its longer side always as long. */
-const outlineOf = ({ width, height }: { width: number; height: number }) => ({ width: (30 * width) / Math.max(width, height), height: (30 * height) / Math.max(width, height), marginInline: (30 - (30 * width) / Math.max(width, height)) / 2 })
-
 type Status = { kind: 'idle' } | { kind: 'running'; done: number; total: number } | { kind: 'ready'; file: File } | { kind: 'tiktok'; file: File } | { kind: 'error'; message: string }
 
 export function ExportDialog({ onClose }: { onClose: () => void }) {
   const original = useProjectStore((state) => state.project)
-  const own = OUTPUT_SIZES.find((size) => sameShape(size, original))
-  const [place, setPlace] = useState<OutputSize['id'] | null>(own?.id ?? null)
+  const [place, setPlace] = useState<OutputSize['id'] | null>(() => ownPlace(original))
   const [fit, setFit] = useState<PictureFit>('fill')
   // Another shape is made for this file only; the project stays as it is.
-  const project = useMemo(() => {
-    const size = OUTPUT_SIZES.find(({ id }) => id === place)
-    return !size || sameShape(size, original) ? original : { ...resizeProject(original, size, fit), name: original.name }
-  }, [original, place, fit])
+  const project = useMemo(() => inShape(original, place, fit), [original, place, fit])
   const activeSceneId = useProjectStore((state) => state.activeSceneId)
   const notify = useEditorStore((state) => state.notify)
   const setProjectDialog = useEditorStore((state) => state.setProjectDialog)
@@ -82,8 +65,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [tiktok, setTikTok] = useState<TikTokAccount | null>(null)
   const [sending, setSending] = useState(false)
   const running = status.kind === 'running' || sending
-  /** Once the video is made for TikTok its size and speed are settled, so they make room for the post. */
-  const choosing = status.kind !== 'tiktok'
+  /** While the file is made, and once it is made for TikTok, its size and speed are settled, so they make room. */
+  const choosing = status.kind !== 'tiktok' && !running
   useEffect(() => {
     let active = true
     void tiktokAccount().then((account) => active && setTikTok(account))
@@ -188,18 +171,27 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const hasPictures = original.scenes.some(({ layers }) => layers.some(({ type }) => type === 'image' || type === 'video'))
   const length = `${Number(seconds.toFixed(1))} second${seconds === 1 ? '' : 's'}`
   const title =
-    status.kind === 'running' ? `Making your ${FORMAT_NAMES[format]}` : status.kind === 'ready' ? 'Now save it.' : status.kind === 'tiktok' ? (tiktok?.posting ? 'Post to TikTok' : 'Send it to TikTok') : status.kind === 'error' ? 'That did not work.' : format === 'mp4' ? 'Export your video' : `Save as a ${FORMAT_NAMES[format]}.`
+    status.kind === 'running' ? `Making your ${FORMAT_NAMES[format]}` : status.kind === 'ready' ? 'Now save it.' : status.kind === 'tiktok' ? (tiktok?.posting ? 'Post to TikTok' : 'Send it to TikTok') : status.kind === 'error' ? 'That did not work.' : 'Export'
 
   return (
     <Modal title="Export" onClose={onClose} testId="export-dialog" locked={running} size="stage" bare>
       <div className={look.layout}>
       {status.kind === 'tiktok'
         ? <PostPreview file={status.file} sending={sending} />
-        : <ExportPreview key={project.id} project={project} scene={scene} startFrame={startFrame} speed={speed} disabled={running} />}
+        : <ExportPreview key={project.id} project={project} scene={scene} startFrame={startFrame} speed={speed} disabled={running} original={original} sceneIndex={sceneIndex} made={status.kind === 'running' ? status.done / Math.max(1, status.total) : null} />}
       <div className={look.settings}>
-      <h2 className={look.title}>{title}</h2>
+      <h2 className={look.title} data-quiet={status.kind === 'idle' || undefined}>{title}</h2>
+      {choosing && status.kind !== 'ready' && (
+        <div className={look.kinds} role="radiogroup" aria-label="Kind of file">
+          {(['mp4', 'gif', 'lottie'] as const).map((option) => (
+            <button key={option} type="button" role="radio" aria-checked={format === option} onClick={() => format !== option && chooseFormat(option)} data-initial-focus={format === option || undefined} data-testid={`export-format-${option}`}>
+              {option === 'mp4' ? 'Video' : option === 'gif' ? 'GIF' : 'Lottie'}
+            </button>
+          ))}
+        </div>
+      )}
       {!running && status.kind !== 'ready' && status.kind !== 'tiktok' && review.notes.length > 0 && (
-        <div className={review.blocked ? styles.error : styles.warning} role="status" data-testid="export-check">
+        <div className={look.check} data-blocked={review.blocked || undefined} role="status" data-testid="export-check">
           <strong>{review.blocked ? 'Resolve before exporting' : 'Check before exporting'}</strong>
           <ul>{review.notes.map((note) => <li key={note}>{note}</li>)}</ul>
           {review.open.length > 0 && <button type="button" className={look.fix} onClick={fillOpen} data-testid="export-fill-canvas">Fill the canvas</button>}
@@ -211,32 +203,19 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       {choosing && format === 'mp4' && (
         <>
           <h3 className={look.label} id="export-place">Where is it going?</h3>
-          <div className={look.places} role="radiogroup" aria-labelledby="export-place">
-            {[...(own ? [] : [null]), ...PLACE_ORDER].map((id) => {
-              const target = OUTPUT_SIZES.find((option) => option.id === id)
-              return (
-                <button
-                  key={id ?? 'own'}
-                  type="button"
-                  role="radio"
-                  aria-checked={place === id}
-                  disabled={running}
-                  onClick={() => {
-                    setPlace(id)
-                    if (typeof size === 'number') setSize('high')
-                    reset()
-                  }}
-                  data-testid={`export-place-${id ?? 'own'}`}
-                >
-                  <i style={outlineOf(target ?? original)} aria-hidden="true" />
-                  <span>
-                    <strong>{id ? PLACES[id].name : 'As it is'}</strong>
-                    <small>{id ? PLACES[id].hint : 'Its own shape'}</small>
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+          <ExportShapes
+            project={original}
+            sceneIndex={sceneIndex}
+            frame={startFrame}
+            fit={fit}
+            place={place}
+            disabled={running}
+            onChoose={(id) => {
+              setPlace(id)
+              if (typeof size === 'number') setSize('high')
+              reset()
+            }}
+          />
           {project !== original && hasPictures && (
             <div className={look.fit}>
               <Segments
@@ -284,16 +263,13 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             </select>
           </div>
           {format === 'mp4' ? (
-            <Segments
-              label="Quality"
-              disabled={running}
+            <Ruler
               value={QUALITIES.find((option) => qualityScale(project, option) === scale)?.id ?? null}
-              options={QUALITIES}
+              disabled={running}
               onChange={(next) => {
                 setSize(next)
                 reset()
               }}
-              testId="export-quality"
             />
           ) : (
             <label className={look.labelRow}>
@@ -407,11 +383,12 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       <div ref={statusRef}>
       {status.kind === 'running' && (
         <>
-          <div className={styles.progress} role="progressbar" aria-valuemin={0} aria-valuemax={status.total} aria-valuenow={status.done} data-testid="export-progress">
-            <div className={styles.progressBar} style={{ width: `${(status.done / status.total) * 100}%` }} />
+          <div className={look.share} role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={status.total} aria-valuenow={status.done} data-testid="export-progress">
+            {Math.floor((status.done / Math.max(1, status.total)) * 100)}
+            <small>%</small>
           </div>
-          <div className={styles.status}>
-            {status.done < status.total ? `Rendering frame ${status.done} of ${status.total}…` : 'Putting the file together…'}
+          <div className={look.making}>
+            {status.done < status.total ? `Frame ${status.done} of ${status.total}` : 'Putting the file together'}
           </div>
           {isPhone() && <p className={styles.lead}>Keep MotionStudio open. If the screen turns off, exporting carries on when you come back.</p>}
         </>
@@ -467,18 +444,6 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         )}
       </div>
       )}
-      {!running && status.kind !== 'tiktok' && (
-        <p className={look.formats}>
-          Or save as{' '}
-          {(['mp4', 'gif', 'lottie'] as const)
-            .filter((option) => option !== format)
-            .map((option) => (
-              <button key={option} type="button" onClick={() => chooseFormat(option)} data-testid={`export-format-${option}`}>
-                {option === 'mp4' ? 'a video' : `a ${FORMAT_NAMES[option]}`}
-              </button>
-            ))}
-        </p>
-      )}
       </div>
       </div>
     </Modal>
@@ -492,6 +457,22 @@ function Segments<Id extends string>({ label, value, options, disabled, onChange
       {options.map(({ id, name }) => (
         <button key={id} type="button" role="radio" aria-checked={value === id} disabled={disabled} onClick={() => onChange(id)} data-testid={`${testId}-${id}`}>
           {name}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Quality on a scale, with the playhead where it stands. */
+function Ruler({ value, disabled, onChange }: { value: Quality['id'] | null; disabled: boolean; onChange: (id: Quality['id']) => void }) {
+  const at = QUALITIES.findIndex(({ id }) => id === value)
+  return (
+    <div className={look.ruler} role="radiogroup" aria-label="Quality">
+      {at >= 0 && <b style={{ left: `${((at + 0.5) / QUALITIES.length) * 100}%` }} aria-hidden="true" />}
+      {QUALITIES.map(({ id, name, label, short }) => (
+        <button key={id} type="button" role="radio" aria-checked={value === id} disabled={disabled} onClick={() => onChange(id)} data-testid={`export-quality-${id}`}>
+          <strong>{label}</strong>
+          <small>{label === name ? `${short}p` : name}</small>
         </button>
       ))}
     </div>

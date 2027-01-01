@@ -86,7 +86,7 @@ test('on a phone the timeline can be resized and the sheet keeps the full width'
   await page.setViewportSize({ width: 390, height: 800 })
   // A phone starts with the inspector closed.
   await page.reload()
-  await page.getByTestId('project-name').waitFor()
+  await page.getByTestId('project-menu').waitFor()
   await expect(page.getByRole('complementary', { name: 'Inspector' })).toBeHidden()
   const { height } = await panel(page, HANDLES.height)
   await drag(page, HANDLES.height, 0, -90)

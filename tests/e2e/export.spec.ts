@@ -50,6 +50,23 @@ test.describe('export', () => {
     expect(bytes.includes(Buffer.from('avc1'))).toBe(supported)
   })
 
+  test('shows the video in every shape and on a strip of film', async ({ page }) => {
+    await buildAnimation(page)
+    await expect(page.getByTestId('export-format-mp4')).toHaveAttribute('aria-checked', 'true')
+    const pictured = (within: string) => page.getByTestId('export-dialog').locator(within).evaluateAll((places) => places.filter((place) => getComputedStyle(place).backgroundImage.startsWith('url(')).length)
+    await expect.poll(() => pictured('[data-testid^=export-place-] > i'), { timeout: 20_000 }).toBe(4)
+    await expect.poll(() => pictured('div:has(> [data-testid=export-scrub]) > i'), { timeout: 20_000 }).toBe(8)
+    await page.getByTestId('export-scrub').fill('4')
+    await expect(page.getByTestId('export-preview')).toHaveAttribute('data-frame', '4')
+    await page.getByTestId('export-place-reel').click()
+    await expect(page.getByTestId('export-summary')).toContainText('1080 × 1920 px')
+    await page.getByTestId('export-quality-quick').click()
+    await expect(page.getByTestId('export-summary')).toContainText('720 × 1280 px')
+    await page.getByTestId('export-dialog').getByRole('button', { name: 'Close', exact: true }).click()
+    // The shape is for the file only.
+    expect(JSON.parse((await readStored(page, 'projects'))!)).toMatchObject({ width: 1280, height: 720 })
+  })
+
   test('exports Lottie JSON', async ({ page }) => {
     await buildAnimation(page)
     await page.getByTestId('export-format-lottie').click()
