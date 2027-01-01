@@ -4,6 +4,10 @@ import { isGoogleSignInAvailable, sendPasswordReset, signIn, signInWithGoogle, s
 import { useAuthStore } from '../../stores/auth-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { getDesktop, getPublicOrigin } from '../../services/desktop'
+import { usePhoneLayout } from '../../hooks/usePhoneLayout'
+import coast from '../../assets/samples/coast.webp'
+import ridge from '../../assets/samples/ridge.webp'
+import road from '../../assets/samples/road.webp'
 import { Icons } from '../icons'
 import { MIN_PASSWORD, passwordStrength } from './password-strength'
 import { Logo } from '../ui/Logo'
@@ -32,6 +36,13 @@ const COPY: Record<Mode, { title: string; lead: string; submit: string; busy: st
   },
 }
 
+/** On phones each step is a shot of the same film. */
+const SHOTS: { mode: Mode; picture: string; title: string; name: string }[] = [
+  { mode: 'sign-in', picture: road, title: 'Pick up\nthe edit.', name: 'Sign in' },
+  { mode: 'reset', picture: ridge, title: 'Find your\nway back.', name: 'Reset your password' },
+  { mode: 'sign-up', picture: coast, title: 'Make your\nfirst cut.', name: 'Create your account' },
+]
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 /**
@@ -58,7 +69,11 @@ function AuthDialogContent() {
   const [resetSent, setResetSent] = useState(false)
   const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
   const ids = useId()
+  const phone = usePhoneLayout()
+  // The keyboard takes half of a phone. Once somebody types, the picture makes room, and it stays small so that no button moves under a finger.
+  const [typing, setTyping] = useState(false)
 
   const emailValid = EMAIL_PATTERN.test(email.trim())
   const emailInvalid = emailTouched && email.length > 0 && !emailValid
@@ -71,16 +86,19 @@ function AuthDialogContent() {
     setResetSent(false)
     setPassword('')
     setShowPassword(false)
+    dialogRef.current?.scrollTo({ top: 0 })
   }
 
   // On open and on every mode switch, focus the next useful field right after
   // the render commits. (A deferred focus could land mid-typing and send keys
   // to the wrong field.) The typed email is kept, so skip to the password.
+  // On phones that would open the keyboard over a page nobody has seen yet.
   useEffect(() => {
+    if (phone) return
     const hasEmail = EMAIL_PATTERN.test(emailRef.current?.value.trim() ?? '')
     const target = hasEmail && mode !== 'reset' ? passwordRef.current : emailRef.current
     target?.focus()
-  }, [mode])
+  }, [mode, phone])
 
   // Close automatically once signed in.
   useEffect(() => {
@@ -154,22 +172,27 @@ function AuthDialogContent() {
       }}
     >
       <div
+        ref={dialogRef}
         className={styles.dialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${ids}-title`}
-        aria-describedby={`${ids}-lead`}
+        aria-describedby={phone ? undefined : `${ids}-lead`}
+        data-phone={phone || undefined}
+        data-typing={typing || undefined}
         data-testid="auth-dialog"
         onKeyDown={(event) => event.stopPropagation()}
       >
-        <Showcase />
+        {phone ? <Film mode={mode} titleId={`${ids}-title`} busy={busy} onClose={close} /> : <Showcase />}
 
         <section className={styles.panel}>
-          <button type="button" className={styles.close} onClick={close} aria-label="Close" disabled={busy}>
-            <Icons.Close />
-          </button>
+          {!phone && (
+            <button type="button" className={styles.close} onClick={close} aria-label="Close" disabled={busy}>
+              <Icons.Close />
+            </button>
+          )}
 
-          {mode === 'reset' ? (
+          {phone ? null : mode === 'reset' ? (
             <button type="button" className={styles.back} onClick={() => setMode('sign-in')}>
               <Icons.Back /> Back to sign in
             </button>
@@ -199,14 +222,17 @@ function AuthDialogContent() {
             </div>
           )}
 
-          <header className={styles.heading} key={mode}>
-            <h2 id={`${ids}-title`} className={styles.title}>
-              {copy.title}
-            </h2>
-            <p id={`${ids}-lead`} className={styles.lead}>
-              {copy.lead}
-            </p>
-          </header>
+          {!phone && (
+            <header className={styles.heading} key={mode}>
+              <h2 id={`${ids}-title`} className={styles.title}>
+                {copy.title}
+              </h2>
+              <p id={`${ids}-lead`} className={styles.lead}>
+                {copy.lead}
+              </p>
+            </header>
+          )}
+          {phone && mode === 'reset' && !resetSent && <p className={styles.lead}>{copy.lead}</p>}
 
           {resetSent ? (
             <div className={styles.sent} role="status" data-testid="auth-reset-sent">
@@ -222,7 +248,7 @@ function AuthDialogContent() {
               </button>
             </div>
           ) : (
-            <form className={styles.form} onSubmit={(event) => void handleSubmit(event)} noValidate>
+            <form className={styles.form} onSubmit={(event) => void handleSubmit(event)} onFocus={(event) => phone && event.target instanceof HTMLInputElement && setTyping(true)} noValidate>
               <Field
                 id={`${ids}-email`}
                 label="Email"
@@ -256,7 +282,7 @@ function AuthDialogContent() {
               {mode !== 'reset' && (
                 <Field
                   id={`${ids}-password`}
-                  label="Password"
+                  label={phone && mode === 'sign-up' ? 'Choose a password' : 'Password'}
                   icon={<Icons.Lock />}
                   aside={
                     mode === 'sign-in' ? (
@@ -295,7 +321,7 @@ function AuthDialogContent() {
                     aria-pressed={showPassword}
                     data-testid="auth-reveal"
                   >
-                    {showPassword ? <Icons.EyeOff /> : <Icons.Eye />}
+                    {phone ? showPassword ? 'Hide' : 'Show' : showPassword ? <Icons.EyeOff /> : <Icons.Eye />}
                   </button>
                 </Field>
               )}
@@ -311,7 +337,8 @@ function AuthDialogContent() {
                 </div>
               )}
 
-              {error && (
+              {/* On phones the line under the address says it already. */}
+              {error && !(phone && emailInvalid) && (
                 <div className={styles.error} role="alert" data-testid="auth-error">
                   <Icons.Alert />
                   <span>{error}</span>
@@ -323,7 +350,7 @@ function AuthDialogContent() {
                 {busy ? copy.busy : copy.submit}
               </button>
 
-              {mode === 'sign-up' && (
+              {mode === 'sign-up' && !phone && (
                 <p className={styles.fineprint}>
                   We’ll email you a link to verify your address. Your email is only used for your account. MotionStudio never sees or stores your password.
                 </p>
@@ -331,26 +358,79 @@ function AuthDialogContent() {
             </form>
           )}
 
-          <footer className={styles.footer}>
-            <span className={styles.divider}>
-              <span>or</span>
-            </span>
-            {mode !== 'reset' && isGoogleSignInAvailable() && (
-              <button type="button" className={styles.google} onClick={() => void handleGoogle()} disabled={busy} data-testid="auth-google">
-                <GoogleIcon />
-                Continue with Google
+          {phone ? (
+            <footer className={styles.footer}>
+              {mode !== 'reset' && isGoogleSignInAvailable() && (
+                <button type="button" className={styles.google} onClick={() => void handleGoogle()} disabled={busy} data-testid="auth-google">
+                  <GoogleIcon />
+                  {mode === 'sign-up' ? 'Sign up with Google' : 'Sign in with Google'}
+                </button>
+              )}
+              <p className={styles.note}>
+                {mode === 'sign-up' ? 'We’ll email you a link to confirm your address. ' : 'Without an account, your projects stay on this phone only. '}
+                <a href={`${getPublicOrigin()}/terms.html`} target="_blank" rel="noreferrer">Terms</a> and <a href={`${getPublicOrigin()}/privacy.html`} target="_blank" rel="noreferrer">privacy policy</a>
+              </p>
+              {getDesktop() && <p className={styles.note}>Signed up with Google? Use “Forgot password?” to set a password for this app.</p>}
+              {!resetSent && (
+                <p className={styles.change}>
+                  {mode === 'sign-in' ? 'New to MotionStudio?' : mode === 'sign-up' ? 'Already have an account?' : 'Remembered it?'}
+                  <button type="button" disabled={busy} onClick={() => setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')} data-testid={mode === 'sign-in' ? 'auth-mode-sign-up' : 'auth-mode-sign-in'}>
+                    {mode === 'sign-in' ? 'Create an account' : 'Sign in'}
+                  </button>
+                </p>
+              )}
+            </footer>
+          ) : (
+            <footer className={styles.footer}>
+              <span className={styles.divider}>
+                <span>or</span>
+              </span>
+              {mode !== 'reset' && isGoogleSignInAvailable() && (
+                <button type="button" className={styles.google} onClick={() => void handleGoogle()} disabled={busy} data-testid="auth-google">
+                  <GoogleIcon />
+                  Continue with Google
+                </button>
+              )}
+              <button type="button" className={styles.guest} onClick={close} disabled={busy} data-testid="auth-guest">
+                Continue without an account
               </button>
-            )}
-            <button type="button" className={styles.guest} onClick={close} disabled={busy} data-testid="auth-guest">
-              Continue without an account
-            </button>
-            {getDesktop() && <p className={styles.note}>Signed up with Google? Use “Forgot password?” to set a password for this app.</p>}
-            <p className={styles.note}>Without an account, projects are saved on this device only.</p>
-            <p className={styles.note}>
-              <a href={`${getPublicOrigin()}/privacy.html`} target="_blank" rel="noreferrer">Privacy policy</a> · <a href={`${getPublicOrigin()}/terms.html`} target="_blank" rel="noreferrer">Terms of service</a>
-            </p>
-          </footer>
+              {getDesktop() && <p className={styles.note}>Signed up with Google? Use “Forgot password?” to set a password for this app.</p>}
+              <p className={styles.note}>Without an account, projects are saved on this device only.</p>
+              <p className={styles.note}>
+                <a href={`${getPublicOrigin()}/privacy.html`} target="_blank" rel="noreferrer">Privacy policy</a> · <a href={`${getPublicOrigin()}/terms.html`} target="_blank" rel="noreferrer">Terms of service</a>
+              </p>
+            </footer>
+          )}
         </section>
+      </div>
+    </div>
+  )
+}
+
+/** The top of the page on phones: a shot, its title, and the film below it. The playhead goes where the step is, and the picture cuts. */
+function Film({ mode, titleId, busy, onClose }: { mode: Mode; titleId: string; busy: boolean; onClose: () => void }) {
+  const shown = SHOTS.find((shot) => shot.mode === mode)!
+  return (
+    <div className={styles.film}>
+      <div className={styles.shots} aria-hidden="true">
+        {SHOTS.map((shot) => (
+          <img key={shot.mode} src={shot.picture} alt="" draggable={false} data-on={shot.mode === mode || undefined} data-shot={shot.mode} />
+        ))}
+      </div>
+      <div className={styles.filmTop}>
+        <span>MotionStudio</span>
+        <button type="button" onClick={onClose} disabled={busy} data-testid="auth-guest">
+          Not now
+        </button>
+      </div>
+      <h2 id={titleId} className={styles.filmTitle} aria-label={shown.name}>
+        {shown.title}
+      </h2>
+      <div className={styles.cutStrip} data-at={mode} aria-hidden="true">
+        {SHOTS.map((shot) => (
+          <i key={shot.mode} style={{ backgroundImage: `url(${shot.picture})` }} data-on={shot.mode === mode || undefined} />
+        ))}
+        <span />
       </div>
     </div>
   )
