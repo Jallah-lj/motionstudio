@@ -414,12 +414,37 @@
   padding: 36px var(--side) 48px;
 }
 
-.download a {
+.download > a {
+  display: inline-flex;
   flex-shrink: 0;
-  color: var(--color-accent-text);
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  color: var(--color-text);
   font-size: 15px;
   font-weight: 550;
+  text-decoration: none;
 }
+
+.download > a svg {
+  width: 18px;
+  height: 18px;
+  color: var(--color-accent-text);
+}
+
+.download > a:hover { background: var(--color-hover); }
+
+.download small {
+  display: block;
+  margin-top: 6px;
+  font-size: 12.5px;
+}
+
+.download small a { color: var(--color-accent-text); }
 
 .download p {
   max-width: 68ch;
@@ -638,13 +663,13 @@
   .pitch .autoEdit, .card:nth-child(5n+3) .template, .template:nth-child(5n+3) { animation-delay: 90ms; }
   .blanks, .card:nth-child(5n+4) .template, .template:nth-child(5n+4) { animation-delay: 135ms; }
   .legal, .card:nth-child(5n) .template, .template:nth-child(5n) { animation-delay: 180ms; }
-  .template > span, .blanks i, .nav button, .support button svg, .download a, .blanks button, .autoEdit, .recent button {
+  .template > span, .blanks i, .nav button, .support button svg, .download > a, .blanks button, .autoEdit, .recent button {
     transition: transform 280ms cubic-bezier(.17,.84,.35,1), box-shadow 280ms ease, background-color 200ms ease;
   }
   .template:is(:hover,:focus-visible) > span { transform: perspective(940px) translateY(-4px) rotateX(2deg); }
   .blanks button:hover i { transform: perspective(80px) rotateY(-32deg) rotateZ(8deg) scale(1.16); }
   .support button:hover svg { transform: translateY(-1px) rotate(-10deg); }
-  .nav button:hover, .autoEdit:hover, .blanks button:hover, .download a:hover, .recent button:hover { transform: translateY(-2px); }
+  .nav button:hover, .autoEdit:hover, .blanks button:hover, .download > a:hover, .recent button:hover { transform: translateY(-2px); }
   .page button:active:not(:disabled) { transform: scale(.985); }
 }
 @media (max-width: 700px) {

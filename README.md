@@ -231,7 +231,8 @@ npm run desktop:dist   # build the installer: desktop/release/MotionStudio-Setup
 - It installs for the current user, without administrator rights, and links `.motionstudio` files to the app. Uninstalling keeps your projects.
 - The app has its own storage, separate from the browser's. Sign in, or use project files, to move projects between them.
 - **Updates:** the installed app checks GitHub releases at startup and every four hours, downloads a new version in the background and then shows **Restart to update**. It installs only when the user agrees. **Help → Check for updates** checks on demand. Version 0.1.0 has no updater, so it has to be updated by hand once.
-- Published installers are on the [releases page](https://github.com/Jallah-lj/motionstudio/releases). To publish a new version: raise the version in `desktop/package.json`, run `npm run desktop:dist`, attach `MotionStudio-Setup-<version>.exe`, its `.blockmap` and `latest.yml` from `desktop/release` to a GitHub release tagged `v<version>` (the app finds updates through `latest.yml`), then update `RELEASED_VERSION` in `src/services/desktop.ts` so the site's download link points to it.
+- The website offers the [Microsoft Store version](https://apps.microsoft.com/detail/9NJTSCNNXT70) first. It has no warning and is updated by the Store; each new version needs its own submission in Partner Center.
+- Published installers are on the [releases page](https://github.com/Jallah-lj/motionstudio/releases). To publish a new version: raise the version in `desktop/package.json`, run `npm run desktop:dist`, attach `MotionStudio-Setup-<version>.exe`, its `.blockmap` and `latest.yml` from `desktop/release` to a GitHub release tagged `v<version>` (the app finds updates through `latest.yml`), then update `RELEASED_VERSION` in `src/services/desktop.ts` so the site's second download link points to it.
 - After changing the logo, run `node desktop/make-icon.mjs`.
 
 ## Deployment (Cloudflare Pages)

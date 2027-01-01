@@ -1,5 +1,5 @@
-import { Download, Monitor, Smartphone } from 'lucide-react'
-import { canInstallDesktopApp, WINDOWS_INSTALLER } from '../../services/desktop'
+import { Download, ExternalLink, Monitor, Smartphone } from 'lucide-react'
+import { canInstallDesktopApp, MICROSOFT_STORE_URL, WINDOWS_INSTALLER } from '../../services/desktop'
 import { installApp, useInstallWay } from '../../services/install-app'
 import { Modal } from '../ui/Modal'
 import { ThemeSwitch } from '../ui/ThemeSwitch'
@@ -21,9 +21,14 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           {installable && <button type="button" onClick={() => void installApp()} data-testid="settings-install">
             <Smartphone size={17} /> Install on this device <Download size={16} />
           </button>}
-          {windows && <a href={WINDOWS_INSTALLER.url} rel="noopener" data-testid="settings-download-windows">
-            <Monitor size={17} /> Download for Windows <Download size={16} />
-          </a>}
+          {windows && <>
+            <a href={MICROSOFT_STORE_URL} target="_blank" rel="noopener" data-testid="settings-windows-store">
+              <Monitor size={17} /> Get it from the Microsoft Store <ExternalLink size={16} />
+            </a>
+            <p className={styles.other}>
+              Can’t use the Store? <a href={WINDOWS_INSTALLER.url} rel="noopener" data-testid="settings-download-windows">Download for Windows</a>
+            </p>
+          </>}
         </section>
       )}
     </Modal>

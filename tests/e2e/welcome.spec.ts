@@ -30,11 +30,14 @@ test.describe('start screen', () => {
 })
 
 test.describe('Windows download', () => {
-  test('links to the installer from the start screen and Settings', async ({ page }) => {
+  test('offers the Microsoft Store first and the installer second, on the start screen and in Settings', async ({ page }) => {
     const installer = /^https:\/\/github\.com\/Jallah-lj\/motionstudio\/releases\/download\/v([\d.]+)\/MotionStudio-Setup-\1\.exe$/
+    const store = 'https://apps.microsoft.com/detail/9NJTSCNNXT70'
     await page.goto('/')
+    await expect(page.getByTestId('windows-store')).toHaveAttribute('href', store)
     await expect(page.getByTestId('download-windows')).toHaveAttribute('href', installer)
     await page.getByTestId('home-settings').click()
+    await expect(page.getByTestId('settings-windows-store')).toHaveAttribute('href', store)
     await expect(page.getByTestId('settings-download-windows')).toHaveAttribute('href', installer)
   })
 
@@ -44,6 +47,7 @@ test.describe('Windows download', () => {
       await page.goto('/')
       await page.getByTestId('home-settings').click()
       await expect(page.getByTestId('app-settings')).toBeVisible()
+      await expect(page.getByTestId('settings-windows-store')).toHaveCount(0)
       await expect(page.getByTestId('settings-download-windows')).toHaveCount(0)
     })
   })

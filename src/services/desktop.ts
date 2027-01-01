@@ -26,7 +26,10 @@ export const WINDOWS_INSTALLER = {
   url: `https://github.com/Jallah-lj/motionstudio/releases/download/v${RELEASED_VERSION}/MotionStudio-Setup-${RELEASED_VERSION}.exe`,
 } as const
 
-/** The installer is only offered where it can run, and not inside the app itself. */
+/** The Store installs without a warning and keeps the app up to date, so it is offered first. */
+export const MICROSOFT_STORE_URL = 'https://apps.microsoft.com/detail/9NJTSCNNXT70'
+
+/** The app is only offered where it can run, and not inside the app itself. */
 export function canInstallDesktopApp(): boolean {
   return !getDesktop() && navigator.userAgent.includes('Windows NT')
 }

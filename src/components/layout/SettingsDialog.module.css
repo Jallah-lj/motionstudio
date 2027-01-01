@@ -21,3 +21,5 @@
 .section > :is(a, button):hover { background: var(--color-hover); }
 .section svg { flex: none; }
 .section > :is(a, button) > svg:last-child { margin-left: auto; color: var(--color-accent-text); }
+.section .other { margin: 10px 0 0; font-size: 12.5px; }
+.other a { color: var(--color-accent-text); }

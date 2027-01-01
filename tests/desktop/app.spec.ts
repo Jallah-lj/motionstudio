@@ -133,6 +133,7 @@ test('offers a downloaded update and restarts only after confirming', async ({ l
 
 test('keeps the page isolated from the computer', async ({ launch }) => {
   const { app, page } = await launch()
+  await expect(page.getByTestId('windows-store')).toHaveCount(0)
   await expect(page.getByTestId('download-windows')).toHaveCount(0)
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle())).toBe('MotionStudio')
   await page.getByTestId('template-blank').click()

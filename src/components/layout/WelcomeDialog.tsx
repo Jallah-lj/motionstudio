@@ -33,7 +33,7 @@ import showcase from './Showcase.module.css'
 import { FeatureReel } from './FeatureReel'
 import { StylePreview } from './StylePreview'
 import { TemplatePoster } from './TemplatePoster'
-import { canInstallDesktopApp, getPublicOrigin, WINDOWS_INSTALLER } from '../../services/desktop'
+import { canInstallDesktopApp, getPublicOrigin, MICROSOFT_STORE_URL, WINDOWS_INSTALLER } from '../../services/desktop'
 import styles from './WelcomeDialog.module.css'
 
 /** More are behind a button, so the templates stay close. */
@@ -378,11 +378,15 @@ function Welcome() {
 
       {canInstallDesktopApp() && (
         <footer className={styles.download}>
-          <a href={WINDOWS_INSTALLER.url} rel="noopener" data-testid="download-windows">
-            Download for Windows
+          <a href={MICROSOFT_STORE_URL} target="_blank" rel="noopener" data-testid="windows-store">
+            <Icons.Monitor />
+            Get it from the Microsoft Store
           </a>
           <p>
-            The same editor as an app, version {WINDOWS_INSTALLER.version} (125 MB). Windows warns about an unknown publisher because the installer isn’t signed yet: choose <b>More info</b>, then <b>Run anyway</b>. On a phone, open this website there and choose <b>Install</b>.
+            The same editor as a Windows app. It’s free, and the Store keeps it up to date. On a phone, open this website there and choose <b>Install</b>.
+            <small>
+              Can’t use the Store? <a href={WINDOWS_INSTALLER.url} rel="noopener" data-testid="download-windows">Download version {WINDOWS_INSTALLER.version}</a> (125 MB). Windows will warn about an unknown publisher: choose <b>More info</b>, then <b>Run anyway</b>.
+            </small>
           </p>
         </footer>
       )}
