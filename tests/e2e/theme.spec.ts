@@ -69,14 +69,17 @@ test('the saved theme and glowing mark appear before the bundle and leave when r
 
 test.describe('phone header', () => {
   test.use({ viewport: { width: 320, height: 600 }, hasTouch: true, isMobile: true })
-  test('switches with one tap and keeps the editor controls on screen', async ({ page }) => {
+  test('switches in Settings and keeps the editor controls on screen', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto('/')
     await page.getByTestId('template-shop-promo').tap()
     await expect(page.getByTestId('welcome-dialog')).toHaveCount(0)
-    await page.getByRole('button', { name: 'Switch to dark mode' }).tap()
+    await page.getByTestId('project-menu').tap()
+    await page.getByTestId('projects-settings').tap()
+    await page.getByTestId('theme-dark').tap()
     await expect.poll(() => page.evaluate(background)).toBe(DARK)
-    for (const name of ['motion-toggle', 'project-name', 'project-menu', 'export-open', 'theme-toggle']) {
+    await page.keyboard.press('Escape')
+    for (const name of ['motion-toggle', 'project-name', 'project-menu', 'export-open']) {
       await expect(page.getByTestId(name)).toBeInViewport({ ratio: 1 })
     }
   })

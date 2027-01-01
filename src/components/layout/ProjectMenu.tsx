@@ -8,6 +8,7 @@ import { useAuthStore } from '../../stores/auth-store'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { getDesktop } from '../../services/desktop'
+import { usePhoneLayout } from '../../hooks/usePhoneLayout'
 import { isPhone } from '../../utils/download'
 import { Icons } from '../icons'
 import { IconButton } from '../ui/IconButton'
@@ -23,11 +24,10 @@ interface ProjectMenuProps {
   onImport: () => void
   onExport: () => void
   onNew: () => void
-  onExportAnimation: () => void
   onShare: () => void
 }
 
-export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onShare }: ProjectMenuProps) {
+export function ProjectMenu({ onImport, onExport, onNew, onShare }: ProjectMenuProps) {
   const [open, setOpen] = useState(false)
   const [projects, setProjects] = useState<SummaryWithLocation[] | null>(null)
   const [failure, setFailure] = useState(false)
@@ -35,6 +35,7 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
   const [all, setAll] = useState(false)
   const [order, setOrder] = useState<Order>('recent')
   const [leaving, setLeaving] = useState(false)
+  const phone = usePhoneLayout()
   const account = useAuthStore(state => state.status)
   const user = useAuthStore(state => state.user)
   const openAuthDialog = useAuthStore(state => state.openAuthDialog)
@@ -133,9 +134,6 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
               <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onShare)}>
                 <Icons.Link /> Share…
               </button>
-              <button type="button" role="menuitem" className={styles.menuItem} onClick={() => run(onExportAnimation)}>
-                <Icons.Download /> Export animation…
-              </button>
             </div>
           </div>
           <div className={styles.menuSeparator} />
@@ -195,7 +193,8 @@ export function ProjectMenu({ onImport, onExport, onNew, onExportAnimation, onSh
               <Settings /> Settings…
             </button>
           </div>
-          {(account === 'signed-in' || account === 'signed-out') && (
+          {/* On phones the account button in the bar does all of this. */}
+          {!phone && (account === 'signed-in' || account === 'signed-out') && (
             <>
               <div className={styles.menuSeparator} />
               <div role="group" aria-label="Your account">

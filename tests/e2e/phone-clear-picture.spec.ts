@@ -22,15 +22,18 @@ test('no panel and no guide darkens the picture on a phone', async ({ page }) =>
   await page.goto('/')
   await page.getByTestId('template-blank-portrait').tap()
   await page.getByTestId('tips-skip').tap()
-  await page.getByTestId('tool-library').tap()
-  await page.getByTestId('library-group-elements').tap()
+  await page.getByTestId('tool-shapes').tap()
   await page.waitForTimeout(600)
   const sheet = (await page.getByTestId('library-panel').boundingBox())!
-  expect(await darkest(page, Math.round(sheet.y) - 50, Math.round(sheet.y) - 4)).toBeGreaterThan(250)
+  const end = await page.getByTestId('canvas-container').evaluate((element) => element.getBoundingClientRect().top + Number(element.dataset.originY) + 1920 * Number(element.dataset.scale))
+  // All of the picture is above the sheet, and its lower end is as bright as the rest.
+  expect(end).toBeLessThanOrEqual(sheet.y)
+  expect(await darkest(page, Math.round(end) - 50, Math.round(end) - 4)).toBeGreaterThan(250)
   await page.getByTestId('library-close').tap()
   await page.getByTestId('tool-more').tap()
+  await page.getByTestId('more-tab-safe').tap()
   await page.getByTestId('more-safe-tiktok').tap()
-  await page.getByTestId('tool-sheet-done').tap()
+  await page.getByTestId('more-done').tap()
   await expect(page.getByTestId('safe-zone')).toBeVisible()
   const picture = (await page.getByTestId('safe-zone').boundingBox())!
   const bottom = picture.y + picture.height

@@ -1,6 +1,6 @@
 .toolbar {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   height: 100%;
   padding: 0 4px;
   background: var(--color-panel);
@@ -85,17 +85,6 @@
   outline: none;
 }
 
-.group + .group {
-  margin-top: 18px;
-}
-
-.group h3 {
-  margin: 0 0 8px 6px;
-  color: var(--color-text-muted);
-  font-size: 13px;
-  font-weight: 500;
-}
-
 .grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -118,10 +107,108 @@
   font-size: 11px;
 }
 
-.below {
-  margin-top: 12px;
+/* The More tools: as low as it can be, so the picture and the timeline stay in view. */
+.tray {
+  display: grid;
+  grid-template-rows: 42px minmax(0, 1fr);
+  height: 100%;
+  background: var(--color-panel);
+  border-top: 1px solid var(--color-border);
+  animation: rise 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.tray:focus-visible {
+  outline: none;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tray { animation: none; }
+}
+
+.tray header {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  padding: 0 6px 0 8px;
+}
+
+.tray header > div {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tray header button {
+  position: relative;
+  flex: none;
+  padding: 0 10px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tray header button[aria-selected='true'] {
+  color: var(--color-accent-text);
+}
+
+.tray header button[aria-selected='true']::after {
+  position: absolute;
+  inset: auto 10px 5px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-gold);
+  content: '';
+}
+
+.tray header .done {
+  color: var(--color-accent-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  gap: 6px;
+  padding: 2px 10px 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.row .tool {
+  flex: 1 0 82px;
+  gap: 4px;
+  max-width: 120px;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: 11.5px;
+}
+
+.row .tool svg {
+  flex: none;
+}
+
+.row .tool[data-active] {
+  border-color: var(--color-accent-border);
+}
+
+.row small {
+  color: var(--color-text-muted);
+  font-size: 11px;
 }
 
 @media (max-width: 360px) {
   .toolbar > .tool { font-size: 11px; }
+  .tray header button { padding: 0 7px; font-size: 12.5px; }
+  .tray header button[aria-selected='true']::after { inset-inline: 7px; }
 }

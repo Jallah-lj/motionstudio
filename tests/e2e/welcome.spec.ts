@@ -62,8 +62,7 @@ test.describe('phone layout', () => {
     expect(overflow).toBeLessThanOrEqual(0)
     for (const id of ['tool-image', 'tool-text', 'tool-library', 'tool-shapes', 'tool-adjust', 'tool-more', 'export-open', 'project-menu']) await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 })
 
-    await page.getByTestId('project-menu').click()
-    await page.getByRole('menuitem', { name: 'Export animation…' }).click()
+    await page.getByTestId('export-open').click()
     await expect(page.getByTestId('export-dialog')).toBeInViewport()
   })
 })

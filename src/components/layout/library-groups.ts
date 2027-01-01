@@ -13,4 +13,7 @@ export const LIBRARY_GROUPS = [
   { id: 'brand', name: 'Brand', title: 'Your logo, colours and fonts', icon: Icons.Brand, tabs: [{ id: 'brand', name: 'Brand' }] },
 ] as const satisfies readonly { id: string; name: string; title: string; icon: unknown; tabs: readonly { id: LibraryTab; name: string }[] }[]
 
+/** Text and elements have a button of their own on phones, so the Library leaves them out there. */
+export const hasOwnPhoneButton = (tab: LibraryTab) => ['text', 'elements'].includes(groupOf(tab).id)
+
 export const groupOf = (tab: LibraryTab) => LIBRARY_GROUPS.find(({ tabs }) => tabs.some(({ id }) => id === tab)) ?? LIBRARY_GROUPS[0]

@@ -36,31 +36,77 @@ test('tips lead through the first video once', async ({ page }) => {
   await expect(tips).toHaveCount(0)
 })
 
-test('adds a shape, and a second tap puts the tool away', async ({ page }) => {
+/** Where the picture ends on the screen. */
+const bottomOfPicture = (page: Page) =>
+  page.getByTestId('canvas-container').evaluate((element) => element.getBoundingClientRect().top + Number(element.dataset.originY) + 1920 * Number(element.dataset.scale))
+
+test('the bar has no Help and no theme button; Projects and Settings have them', async ({ page }) => {
   await start(page)
-  await page.getByTestId('tool-shapes').tap()
-  await page.getByTestId('tool-circle').tap()
-  await expect(page.getByTestId('tool-sheet')).toHaveCount(0)
-  await expect(page.getByText('Tap the picture where you want it')).toBeInViewport({ ratio: 1 })
-  const box = (await page.getByTestId('canvas-container').boundingBox())!
-  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
-  await expect(page.getByTestId('selection-bar')).toBeVisible()
-  await page.getByTestId('selection-done').tap()
-  await page.getByTestId('tool-text').tap()
-  await page.getByTestId('tool-text').tap()
-  await expect(page.getByText('Tap the picture where you want it')).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Tools' }).getByRole('button')).toHaveText(['Photos', 'Text', 'Library', 'Elements', 'Adjust', 'More'])
+  await expect(page.getByTestId('theme-toggle')).toHaveCount(0)
+  await page.getByTestId('project-menu').tap()
+  await expect(page.getByTestId('projects-help')).toHaveCount(1)
+  await page.getByTestId('projects-settings').tap()
+  await page.getByTestId('theme-dark').tap()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 })
 
-test('the More sheet does what its names say', async ({ page }) => {
+test('Text leads to everything about words, with the picture in view', async ({ page }) => {
+  await start(page)
+  await page.getByTestId('tool-text').tap()
+  const panel = page.getByTestId('library-panel')
+  await expect(panel.getByRole('heading', { name: 'Text', exact: true })).toBeVisible()
+  await expect(panel.getByRole('tab')).toHaveText(['Styles', 'Titles', 'Captions'])
+  await expect(page.getByTestId('library-group-audio')).toHaveCount(0)
+  await expect.poll(async () => bottomOfPicture(page)).toBeLessThanOrEqual((await panel.boundingBox())!.y)
+  await page.getByTestId('text-speech').tap()
+  await expect(page.getByTestId('voice-text')).toBeVisible()
+  await page.getByTestId('library-close').tap()
+  await page.getByTestId('tool-text').tap()
+  await page.getByTestId('text-script').tap()
+  await expect(panel).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByTestId('tool-text').tap()
+  await page.locator('[data-testid^=text-style-]').first().tap()
+  await expect(panel).toHaveCount(0)
+  await expect(page.getByTestId('selection-edit-text')).toBeVisible()
+})
+
+test('every part of the library is in one place only', async ({ page }) => {
+  await start(page)
+  await page.getByTestId('tool-library').tap()
+  await expect(page.getByRole('navigation', { name: 'Library categories' }).getByRole('button')).toHaveText(['Media', 'Audio', 'Effects', 'Transitions', 'Production', 'Brand'])
+  await page.getByTestId('library-close').tap()
+  await page.getByTestId('tool-shapes').tap()
+  await expect(page.getByTestId('library-panel').getByRole('tab')).toHaveText(['Shapes', 'Motion', 'Emoji'])
+  await page.getByTestId('library-close').tap()
+  // Not where it was left: that part has a button of its own.
+  await page.getByTestId('tool-library').tap()
+  await expect(page.getByTestId('library-group-media')).toHaveAttribute('aria-current', 'true')
+})
+
+test('the More tools do what their names say, with the picture and the timeline in view', async ({ page }) => {
   await start(page)
   const canvas = page.getByTestId('canvas-container')
+  const fitted = Number(await canvas.getAttribute('data-scale'))
   await page.getByTestId('tool-more').tap()
+  const tray = page.getByTestId('more-tray')
+  await page.waitForTimeout(300)
+  const top = (await tray.boundingBox())!.y
+  for (const id of ['canvas-container', 'timeline-ruler']) {
+    const box = (await page.getByTestId(id).boundingBox())!
+    expect(box.y + box.height, id).toBeLessThanOrEqual(top + 1)
+  }
+  await expect.poll(() => bottomOfPicture(page)).toBeLessThan(top)
+  await page.getByTestId('more-tab-view').tap()
   await expect(page.getByTestId('more-snapping')).toContainText('On')
   await page.getByTestId('more-snapping').tap()
   await expect(page.getByTestId('more-snapping')).toContainText('Off')
   const before = Number(await canvas.getAttribute('data-scale'))
   await page.getByTestId('more-zoom-in').tap()
   await expect.poll(async () => Number(await canvas.getAttribute('data-scale'))).toBeGreaterThan(before)
+  await page.getByTestId('more-tab-timeline').tap()
   await page.getByTestId('more-marker').tap()
   await expect(page.getByTestId('more-marker')).toContainText('Remove marker')
   const ruler = page.getByTestId('timeline-ruler')
@@ -68,13 +114,14 @@ test('the More sheet does what its names say', async ({ page }) => {
   const narrow = await width()
   await page.getByTestId('more-timeline-in').tap()
   await expect.poll(width).toBeGreaterThan(narrow)
+  await page.getByTestId('more-tab-create').tap()
   await page.getByTestId('more-preview').tap()
-  await expect(page.getByTestId('tool-sheet')).toHaveCount(0)
+  await expect(tray).toHaveCount(0)
   await expect(page.getByTestId('preview-toggle')).toHaveText('Stop')
   await page.getByTestId('preview-toggle').tap()
   await expect(page.getByTestId('preview-toggle')).toBeHidden()
   await page.getByRole('button', { name: 'Fit to screen' }).tap()
-  await expect.poll(async () => Number(await canvas.getAttribute('data-scale'))).toBeCloseTo(before, 3)
+  await expect.poll(async () => Number(await canvas.getAttribute('data-scale'))).toBeCloseTo(fitted, 3)
 })
 
 test('Photos fills the frames of a template before adding anything else', async ({ page }) => {

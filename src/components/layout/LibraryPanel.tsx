@@ -10,13 +10,14 @@ import type { Layer } from '../../engine/types'
 import { usePhoneLayout } from '../../hooks/usePhoneLayout'
 import { useSheetFocus } from '../../hooks/useSheetFocus'
 import { AUDIO_ACCEPT_ATTRIBUTE, importAudioFile, placeSound } from '../../services/audio-import'
+import { writeText } from '../../services/edit-text'
 import { useEditorStore } from '../../stores/editor-store'
 import { useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import { Icons } from '../icons'
 import { IconButton } from '../ui/IconButton'
 import { MotionPreview } from '../ui/MotionPreview'
-import { groupOf, LIBRARY_GROUPS } from './library-groups'
+import { groupOf, hasOwnPhoneButton, LIBRARY_GROUPS } from './library-groups'
 import { ProjectMedia } from './ProjectMedia'
 import { MusicSearch } from './MusicSearch'
 import { AutoCaptions } from './AutoCaptions'
@@ -55,6 +56,8 @@ function Library() {
   useEffect(() => stopSoundPreview, [])
   const sheetRef = useRef<HTMLElement>(null)
   const phone = usePhoneLayout()
+  /** Opened by its own button: only what belongs to it. */
+  const focused = phone && hasOwnPhoneButton(tab)
   useSheetFocus(sheetRef, phone, { trap: true, opener: '[data-testid="tool-library"]' })
 
   /** Runs an action that adds something, reporting anything that goes wrong. */
@@ -91,12 +94,13 @@ function Library() {
       }}
     >
       <header className={styles.header}>
-        <h2>{phone ? 'Library' : group.name}</h2>
+        <h2>{phone && !focused ? 'Library' : group.name}</h2>
         <IconButton label="Close library" icon={<Icons.Close />} onClick={close} data-testid="library-close" />
       </header>
-      {phone && (
+      {phone && group.id === 'text' && <TextStart />}
+      {phone && !focused && (
         <nav className={styles.groups} aria-label="Library categories">
-          {LIBRARY_GROUPS.map(({ id, name, icon: Glyph, tabs }) => (
+          {LIBRARY_GROUPS.filter(({ tabs }) => !hasOwnPhoneButton(tabs[0].id)).map(({ id, name, icon: Glyph, tabs }) => (
             <button key={id} type="button" aria-current={group.id === id || undefined} onClick={() => setTab(tabs[0].id)} data-testid={`library-group-${id}`}>
               <Glyph />
               {name}
@@ -163,6 +167,33 @@ function Library() {
         {tab === 'stickers' && <EmojiGallery add={add} />}
       </div>
     </aside>
+  )
+}
+
+/** What else can be done with words on a phone, above the ready-made looks. */
+function TextStart() {
+  return (
+    <div className={styles.start}>
+      <button type="button" onClick={writeText} data-testid="text-write">
+        <Icons.Text />
+        Type text
+      </button>
+      <button type="button" onClick={() => useEditorStore.getState().openLibrary('voice')} data-testid="text-speech">
+        <Icons.Sound />
+        Text to speech
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          useEditorStore.getState().setLibraryOpen(false)
+          useEditorStore.getState().setProjectDialog('script')
+        }}
+        data-testid="text-script"
+      >
+        <Icons.Production />
+        Script to video
+      </button>
+    </div>
   )
 }
 

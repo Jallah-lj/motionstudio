@@ -47,7 +47,10 @@ for (const [name, width, height] of [
       const canvas = (await page.getByTestId('canvas-container').boundingBox())!
       expect(canvas.height).toBeGreaterThan(130)
       await page.getByTestId('tool-text').tap()
-      await page.touchscreen.tap(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2)
+      if (width <= 700) {
+        await check('text')
+        await page.getByTestId('text-write').tap()
+      } else await page.touchscreen.tap(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2)
       await page.getByTestId('text-sheet-done').tap()
       await expect(page.getByTestId('selection-bar')).toBeVisible()
       await check('selection')
@@ -56,7 +59,7 @@ for (const [name, width, height] of [
       await expect(page.getByTestId('canvas-redo')).toBeEnabled()
       // Phones held upright have the rare tools in a sheet.
       if (width <= 700) {
-        for (const [open, done, screen] of [['tool-more', 'tool-sheet-done', 'more'], ['tool-shapes', 'tool-sheet-done', 'shapes'], ['tool-adjust', 'adjust-done', 'adjust']]) {
+        for (const [open, done, screen] of [['tool-more', 'more-done', 'more'], ['tool-shapes', 'library-close', 'elements'], ['tool-adjust', 'adjust-done', 'adjust']]) {
           await page.getByTestId(open).tap()
           await expect(page.getByTestId(done)).toBeInViewport({ ratio: 1 })
           await page.waitForTimeout(250)

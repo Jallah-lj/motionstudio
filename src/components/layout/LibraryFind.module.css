@@ -5,3 +5,17 @@
 .chips {
   margin-bottom: 14px;
 }
+
+/* Phones: one row to swipe through, so that what it filters stays in view. */
+@media (max-width: 700px) {
+  .chips {
+    flex-wrap: nowrap;
+    margin-inline: -14px;
+    padding-inline: 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .chips > * {
+    flex: none;
+  }
+}

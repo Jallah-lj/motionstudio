@@ -150,6 +150,13 @@
   }
 }
 
+/* The More tools take a little more room than the bar they replace. */
+@media (max-width: 700px) {
+  .shell:has(> .left > [data-tray]) {
+    grid-template-rows: auto minmax(0, 1fr) var(--timeline-row) 130px;
+  }
+}
+
 /* The picture moves up while the Adjust sheet is open, so what is being changed stays in view. */
 @media (max-width: 700px) and (min-height: 481px) {
   .shell:not([data-motion]):has(> .right > [data-open]) {
@@ -160,12 +167,12 @@
   }
 }
 
-/* The same while choosing transitions: they play on the canvas as they are picked. */
+/* The same for the library: the picture shows what each thing does. */
 @media (max-width: 700px) and (min-height: 481px) {
-  .shell:not([data-motion]):has(> .library > :is([data-tab='transitions'], [data-tab='pro-effects'])) {
+  .shell:not([data-motion]):has(> .library > *) {
     grid-template-rows: auto minmax(0, 1fr) calc(62dvh - env(safe-area-inset-bottom)) 0;
   }
-  .shell:not([data-motion]):has(> .library > :is([data-tab='transitions'], [data-tab='pro-effects'])) > :is(.bottom, .left, .selection) {
+  .shell:not([data-motion]):has(> .library > *) > :is(.bottom, .left, .selection) {
     display: none;
   }
 }

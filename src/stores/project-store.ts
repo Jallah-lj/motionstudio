@@ -36,7 +36,7 @@ import {
   setKeyframesEasingInLayer,
   toggleKeyframe as toggleKeyframeOp,
 } from '../engine/keyframe-operations'
-import { createImageLayer, createLayer, createProject, createVideoLayer } from '../engine/project-factory'
+import { createImageLayer, createLayer, createProject, canvasForVideo, createVideoLayer } from '../engine/project-factory'
 import type { CreateProjectOptions } from '../engine/project-factory'
 import { LIMITS } from '../engine/types'
 import type {
@@ -516,9 +516,12 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
       if (scene.layers.length >= LIMITS.layersPerScene) throw new Error(`A scene can contain at most ${LIMITS.layersPerScene} layers.`)
       const known = project.videoAssets.some((item) => item.id === asset.id)
       if (!known && project.videoAssets.length >= LIMITS.videoAssetsPerProject) throw new Error(`A project can contain at most ${LIMITS.videoAssetsPerProject} videos.`)
-      const layer = createVideoLayer(asset, asset.name || nextLayerName(scene.layers, 'video'), startFrame, project)
+      // Nothing in the project yet: it takes the shape of the video. Otherwise all of the video is shown on the canvas there is.
+      const untouched = project.scenes.every(({ layers, audio }) => layers.length === 0 && audio.length === 0)
+      const canvas = untouched ? canvasForVideo(asset) : { width: project.width, height: project.height }
+      const layer = createVideoLayer(asset, asset.name || nextLayerName(scene.layers, 'video'), startFrame, { ...canvas, fps: project.fps }, 'whole')
       commit((current) =>
-        replaceScene(known ? current : { ...current, videoAssets: [...current.videoAssets, asset] }, scene.id, (target) => ({
+        replaceScene({ ...current, ...canvas, videoAssets: known ? current.videoAssets : [...current.videoAssets, asset] }, scene.id, (target) => ({
           ...target,
           durationFrames: Math.min(LIMITS.maxDurationFrames, Math.max(target.durationFrames, layer.outFrame ?? 0)),
           layers: addLayerOp(target.layers, layer),

@@ -164,8 +164,12 @@ export async function openLibrary(page: Page, tab: keyof typeof LIBRARY): Promis
   if (await category.isVisible()) {
     if ((await category.getAttribute('aria-pressed')) !== 'true') await category.click()
   } else {
-    if (!(await page.getByTestId('library-panel').isVisible())) await page.getByTestId('tool-library').click()
-    await page.getByTestId(`library-group-${group}`).click()
+    // Text and elements have a button of their own on phones.
+    const own = { text: 'tool-text', elements: 'tool-shapes' }[group as string]
+    const inside = page.getByTestId(`library-group-${group}`)
+    if ((await page.getByTestId('library-panel').isVisible()) && !(await inside.isVisible())) await page.getByTestId('library-close').click()
+    if (!(await page.getByTestId('library-panel').isVisible())) await page.getByTestId(own ?? 'tool-library').click()
+    if (!own) await inside.click()
   }
   if (['audio', 'text', 'elements', 'effects', 'production'].includes(group)) await page.getByTestId(`library-tab-${tab}`).click()
 }

@@ -16,10 +16,10 @@ import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import { selectWithGroup } from '../../services/grouping'
 import { boxAttrs } from '../../render/layer-shapes'
-import { editSelectedText } from '../../services/edit-text'
+import { editSelectedText, readableSize } from '../../services/edit-text'
 import { importAndPlaceSound } from '../../services/audio-import'
 import { addToProject } from '../../services/replace-photos'
-import { clamp, roundTo } from '../../utils/math'
+import { roundTo } from '../../utils/math'
 import { computeSnap } from '../../utils/snapping'
 import type { Box, SnapGuide } from '../../utils/snapping'
 import { computeCanvasOrigin, screenToLogical, isLow } from '../../utils/viewport'
@@ -343,7 +343,7 @@ export function AnimationCanvas() {
       const bounds = draftBounds(finalDraft)
       const isClick = bounds.width < CLICK_THRESHOLD && bounds.height < CLICK_THRESHOLD
       // Text on a canvas that is shown small, as on a phone, starts large enough to read and to tap.
-      const enlarge = creationType === 'text' && isClick ? clamp(22 / scale / DEFAULT_TEXT_SIZE, 1, (project.width * 0.86) / DEFAULT_SIZES.text.width) : 1
+      const enlarge = creationType === 'text' && isClick ? readableSize(scale, project.width) : 1
       const size = { width: DEFAULT_SIZES[creationType].width * enlarge, height: DEFAULT_SIZES[creationType].height * enlarge }
       const rect = isClick
         ? { x: finalDraft.start.x - size.width / 2, y: finalDraft.start.y - size.height / 2, width: size.width, height: size.height }

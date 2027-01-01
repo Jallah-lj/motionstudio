@@ -70,8 +70,8 @@ test('sheets take the focus and give it back, and Escape closes them', async ({ 
     await page.getByTestId(opener).focus()
     await page.keyboard.press('Enter')
     await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[role=dialog], aside') !== null)).toBe(true)
-    // However often Tab is pressed, nothing behind the sheet gets the focus.
-    for (let press = 0; press < 40; press++) {
+    // However often Tab is pressed, nothing behind a sheet gets the focus. The More tools cover nothing.
+    for (let press = 0; press < (opener === 'tool-more' ? 0 : 40); press++) {
       await page.keyboard.press('Tab')
       const covered = await page.evaluate(() => {
         const element = document.activeElement as HTMLElement
@@ -81,7 +81,7 @@ test('sheets take the focus and give it back, and Escape closes them', async ({ 
       })
       expect(covered, `${sheet}: ${await focused(page)}`).toBe(false)
     }
-    await page.getByTestId(opener === 'tool-more' ? 'tool-sheet-done' : opener === 'tool-library' ? 'library-close' : 'adjust-done').focus()
+    await page.getByTestId(opener === 'tool-more' ? 'more-done' : opener === 'tool-library' ? 'library-close' : 'adjust-done').focus()
     await page.keyboard.press('Escape')
     await expect.poll(() => focused(page)).toBe(opener)
   }
@@ -118,8 +118,8 @@ test('the account has a dedicated control and the project name remains readable'
   const name = page.getByTestId('project-name')
   expect(await name.evaluate((field: HTMLInputElement) => field.scrollWidth - field.clientWidth)).toBeLessThanOrEqual(0)
   await page.getByTestId('project-menu').tap()
-  // The account comes last in the menu, under its own heading.
-  await expect(page.getByRole('menu', { name: 'Projects' }).getByRole('group').last()).toHaveAccessibleName('Your account')
+  // Only there, not in the menu as well.
+  await expect(page.getByRole('menu', { name: 'Projects' }).getByRole('group').last()).toHaveAccessibleName('Help and settings')
   await expect(page.getByRole('menu', { name: 'Projects' }).getByRole('group', { name: 'Recent projects' })).not.toContainText(/Sign in|Delete account|Report a problem/)
   await page.getByTestId('project-menu').tap()
   await page.getByTestId('sign-in').tap()

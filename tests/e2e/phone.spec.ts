@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
 
 async function addText(page: Page, text: string) {
   await page.getByTestId('tool-text').tap()
-  await page.touchscreen.tap(...(await middle(page)))
+  await page.getByTestId('text-write').tap()
   // Ready to type at once, without another tap.
   await expect(page.getByTestId('text-sheet-field')).toBeFocused()
   await page.keyboard.type(text)

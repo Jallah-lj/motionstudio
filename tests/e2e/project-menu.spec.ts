@@ -25,13 +25,18 @@ for (const width of [320, 390, 1440]) {
     await expect(menu.getByRole('group', { name: 'Recent projects' })).toBeVisible()
     // Help and the account have sections of their own, after everything about projects.
     const groups = await menu.getByRole('group').evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')))
-    expect(groups).toEqual(['Start or open a project', 'Current project', 'Recent projects', 'Help and settings', 'Your account'])
-    const yours = menu.getByRole('group', { name: 'Your account' })
+    const phone = width <= 700
+    expect(groups).toEqual(['Start or open a project', 'Current project', 'Recent projects', 'Help and settings', ...(phone ? [] : ['Your account'])])
+    // Phones have all of it under the account button only.
+    if (phone) await account.click()
+    const yours = phone ? page.getByRole('menu', { name: 'Account' }) : menu.getByRole('group', { name: 'Your account' })
     await expect(yours).toContainText(cloud.email)
-    await expect(yours.getByTestId('projects-sign-out')).toBeVisible()
+    await expect(yours.getByTestId(phone ? 'sign-out' : 'projects-sign-out')).toBeVisible()
+    if (phone) await projects.click()
     await expect(menu.getByRole('group', { name: 'Recent projects' })).not.toContainText(/Sign out|Delete account|Report/)
     // Deleting never happens from the menu itself.
-    await yours.getByTestId('projects-delete-account').click()
+    if (phone) await account.click()
+    await yours.getByTestId(phone ? 'delete-account' : 'projects-delete-account').click()
     await expect(page.getByTestId('confirm-delete-account')).toBeDisabled()
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('delete-account-dialog')).toHaveCount(0)

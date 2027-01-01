@@ -8,6 +8,7 @@ import { IconButton } from '../ui/IconButton'
 import { getDesktop } from '../../services/desktop'
 import { openProjectFile, saveProject, saveProjectAs } from '../../services/project-files'
 import { useDesktopUpdate } from '../../hooks/useDesktopUpdate'
+import { usePhoneLayout } from '../../hooks/usePhoneLayout'
 import { isApplePhone } from '../../utils/download'
 import { importProjectFile } from '../../services/project-session'
 import { useEditorStore } from '../../stores/editor-store'
@@ -49,6 +50,7 @@ export function TopBar() {
   const rightPanelOpen = useEditorStore((state) => state.rightPanelOpen)
   const notify = useEditorStore((state) => state.notify)
   const setWelcomeOpen = useEditorStore((state) => state.setWelcomeOpen)
+  const phone = usePhoneLayout()
   const updateVersion = useDesktopUpdate()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [nameDraft, setNameDraft] = useState<string | null>(null)
@@ -143,7 +145,6 @@ export function TopBar() {
           onImport={() => (getDesktop() ? void openProjectFile() : fileInputRef.current?.click())}
           onExport={() => void saveProjectAs()}
           onNew={() => setWelcomeOpen(true)}
-          onExportAnimation={() => setDialog('export')}
           onShare={() => setDialog('share')}
         />
         <input
@@ -189,7 +190,8 @@ export function TopBar() {
       <button type="button" className={styles.help} title="Help Center and problem reports" data-testid="editor-help" onClick={openHelp}>
         <CircleHelp size={17} /><span>Help</span>
       </button>
-      <ThemeToggle />
+      {/* Phones have it under Projects, in Settings. */}
+      {!phone && <ThemeToggle />}
       <AccountMenu />
 
       <IconButton

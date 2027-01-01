@@ -11,7 +11,7 @@ export const guides: Guide[] = [
     topic: 'Getting started', title: 'How do I make my first video?', keywords: 'new blank beginner template start',
     steps: [
       'On Home, choose a template you like or start with a blank project. Pick portrait for a phone or landscape for a wide screen.',
-      'Choose Import on desktop or Photos on your phone. Pick a photo or video from your device.',
+      'Choose Import on desktop or Photos on your phone. Pick a photo or video from your device. A blank project takes the shape of your first video, so nothing is cut off.',
       'Press Play to watch it. When you’re happy with the result, choose Export to save a video.',
     ],
   },
@@ -27,7 +27,7 @@ export const guides: Guide[] = [
     topic: 'The editor', title: 'What are the parts of the editor?', keywords: 'overview screen panels canvas timeline library properties layers understand',
     steps: [
       'The picture in the middle is your canvas. Click anything on it to select it, drag it to move it.',
-      'The Library on the left holds media, audio, text, elements, effects and transitions. On a phone, open it from the bar under the picture.',
+      'The Library on the left holds media, audio, text, elements, effects and transitions. On a phone, open it from the bar under the picture; Text and Elements have buttons of their own there.',
       'The timeline at the bottom shows when each thing is on screen. Drag the ends of a bar to make it start earlier or end later.',
       'The panel on the right changes whatever you selected. On a phone, choose Adjust.',
     ],
@@ -117,7 +117,7 @@ export const guides: Guide[] = [
   {
     topic: 'Editing', title: 'How do I add a title or change the words?', keywords: 'text font type captions',
     steps: [
-      'Choose the Text tool and tap the picture where you want your title to appear. Enter your words.',
+      'On a phone, tap Text and then Type text, or pick a ready-made style. On desktop, choose the Text tool and click the picture where you want your title. Enter your words.',
       'To change existing words, select the title. Open Adjust on a phone or use the properties panel on desktop.',
       'Play the video to check that the title stays visible long enough to read.',
     ],
@@ -166,8 +166,8 @@ export const guides: Guide[] = [
     topic: 'Getting started', title: 'How do I switch between light and dark mode?', keywords: 'appearance theme system settings',
     steps: [
       'MotionStudio follows your device from the start, so there is usually nothing to do.',
-      'Tap the sun or moon at the top to switch at once. Your browser remembers it. Switching back to what your device uses follows the device again.',
-      'To choose System, Light or Dark yourself, open Projects and then Settings.',
+      'On desktop, click the sun or moon at the top to switch at once. Your browser remembers it. Switching back to what your device uses follows the device again.',
+      'On a phone, or to choose System, Light or Dark yourself, open Projects and then Settings.',
     ],
   },
   {

@@ -89,6 +89,35 @@ describe('video layers', () => {
     expect(result.ok && result.project).toMatchObject({ schemaVersion: 7, videoAssets: [] })
   })
 
+  it('comes into an empty project exactly as it was shot', () => {
+    for (const [width, height, canvas] of [
+      [3840, 2160, [1920, 1080]],
+      [1920, 1440, [1440, 1080]],
+      [2160, 3840, [1080, 1920]],
+      [886, 1920, [1080, 2340]],
+    ] as const) {
+      store().newProject()
+      store().addVideoLayer({ ...asset, width, height }, 0)
+      const { project } = store()
+      expect([project.width, project.height]).toEqual(canvas)
+      expect(video().width / video().height).toBeCloseTo(width / height, 2)
+      // All of it is seen, and nothing of the background.
+      for (const [at, size, room] of [[video().x, video().width, project.width], [video().y, video().height, project.height]]) {
+        expect(Math.abs(at)).toBeLessThanOrEqual(2)
+        expect(Math.abs(size - room)).toBeLessThanOrEqual(3)
+      }
+    }
+    store().undo()
+    expect(store().project.videoAssets).toEqual([])
+  })
+
+  it('is shown whole in a project that already has something in it', () => {
+    store().addVideoLayer({ ...asset, width: 1080, height: 1920 }, 0)
+    store().addVideoLayer({ ...asset, id: 'wide', width: 1920, height: 1080 }, 120)
+    expect(store().project).toMatchObject({ width: 1080, height: 1920 })
+    expect(video(1)).toMatchObject({ x: 0, width: 1080, height: 608, y: 656 })
+  })
+
   it('covers a canvas of another shape', () => {
     expect(createVideoLayer(asset, 'Clip', 0, { width: 1920, height: 1080, fps: 30 })).toMatchObject({ width: 1920, height: 3413, x: 0, y: -1166 })
   })

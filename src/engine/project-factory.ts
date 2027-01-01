@@ -1,6 +1,6 @@
 import { createId } from '../utils/id'
 import { NEUTRAL_ADJUST } from './layer-looks'
-import { CURRENT_SCHEMA_VERSION } from './types'
+import { CURRENT_SCHEMA_VERSION, LIMITS } from './types'
 import type { CircleLayer, ImageAsset, ImageLayer, Layer, OutlineLayer, Project, RectangleLayer, Scene, ShapeId, ShapeLayerType, TextLayer, VideoAsset, VideoLayer } from './types'
 
 export const DEFAULT_PROJECT_SETTINGS = {
@@ -158,10 +158,22 @@ export function createImageLayer(asset: ImageAsset, options: CreateLayerOptions)
 }
 
 /** Builds a video layer that fills the canvas and starts at `startFrame`. */
-export function createVideoLayer(asset: VideoAsset, name: string, startFrame: number, canvas: Pick<Project, 'width' | 'height' | 'fps'>): VideoLayer {
-  const cover = Math.max(canvas.width / asset.width, canvas.height / asset.height)
-  const width = Math.round(asset.width * cover)
-  const height = Math.round(asset.height * cover)
+/** The canvas for a video as it was shot: its exact shape, with at least the detail of Full HD. */
+export function canvasForVideo({ width, height }: Pick<VideoAsset, 'width' | 'height'>): { width: number; height: number } {
+  const scale = Math.min(1080 / Math.min(width, height), LIMITS.maxCanvasSize / Math.max(width, height))
+  // Video files need even sizes.
+  const even = (side: number) => Math.max(2, Math.round((side * scale) / 2) * 2)
+  return { width: even(width), height: even(height) }
+}
+
+/** `fit`: 'fill' covers the canvas and cuts off what is over; 'whole' shows all of the video. */
+export function createVideoLayer(asset: VideoAsset, name: string, startFrame: number, canvas: Pick<Project, 'width' | 'height' | 'fps'>, fit: 'fill' | 'whole' = 'fill'): VideoLayer {
+  const ratio = canvas.width / canvas.height / (asset.width / asset.height)
+  // Nearly the same shape: no hairlines at the edges for the sake of a few pixels.
+  const fills = fit === 'fill' || Math.abs(ratio - 1) < 0.01
+  const size = (fills ? Math.max : Math.min)(canvas.width / asset.width, canvas.height / asset.height)
+  const width = Math.round(asset.width * size)
+  const height = Math.round(asset.height * size)
   return {
     ...baseLayerFields({ name, x: Math.round((canvas.width - width) / 2), y: Math.round((canvas.height - height) / 2) }),
     type: 'video',

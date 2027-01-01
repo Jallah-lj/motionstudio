@@ -55,6 +55,44 @@
   color: var(--color-accent-text);
 }
 
+/* Phones: ways to start with words, before the ready-made looks. */
+.start {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0 14px 10px;
+}
+
+.start button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 6px;
+  background: var(--color-input);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.start button:first-child {
+  background: var(--color-gold);
+  border-color: transparent;
+  color: var(--color-on-gold);
+}
+
+.start svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
 .tabs {
   display: flex;
   flex: none;
