@@ -275,6 +275,19 @@
 .zones button:disabled,
 .menuActions button:disabled { opacity: 0.4; }
 
+/* A phone shows the picture small, so only the outline says what is covered. */
+@media (max-width: 900px) {
+  .covered {
+    background: rgb(10 12 18 / 0.06);
+  }
+
+  .tabs,
+  .buttons,
+  .texts {
+    opacity: 0.35;
+  }
+}
+
 @media (pointer: coarse) {
   .guide[data-axis='x'] { width: 33px; margin-left: -16px; }
   .guide[data-axis='x']::before { inset: 0 16px; }

@@ -184,6 +184,14 @@ button:active:not(:disabled) {
   scale: 0.97;
 }
 
+/* On small screens panels and buttons lie right on the picture, where a wide shadow would darken the work. Their borders set them apart. */
+@media (max-width: 900px) {
+  :root,
+  :root[data-theme='light'] {
+    --shadow-float: 0 0 2px rgba(0, 0, 0, 0.25);
+  }
+}
+
 /* iPhones zoom the whole page into any field with letters smaller than 16px. */
 @media (pointer: coarse) {
   input:not([type='range'], [type='checkbox'], [type='color']),
