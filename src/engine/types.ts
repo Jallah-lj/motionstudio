@@ -369,6 +369,20 @@ export interface BaseLayer {
   solid?: LayerSolid
   /** Retouched places. Photos and videos only. */
   retouch?: RetouchSpot[]
+  /** Moves a video inside its own frame: against the shaking of the camera, or so that somebody stays in view. */
+  steer?: PictureSteer
+}
+
+/** The frame on the canvas stays where it is; only the picture in it moves. */
+export interface PictureSteer {
+  kind: 'steady' | 'subject'
+  /** How much larger the picture is drawn, so that no edge comes into view. */
+  zoom: number
+  /** Shares of the layer's box, by frames since the video's first picture. */
+  path?: { at: number; x: number; y: number }[]
+  /** Where it is at one frame, once the path has been read. */
+  x?: number
+  y?: number
 }
 
 export interface RectangleLayer extends BaseLayer {
@@ -534,7 +548,7 @@ export interface SpeedPoint {
 }
 
 /** Improvements to a sound, made while it is decoded so playback and export are the same. */
-export const SOUND_EFFECTS = ['room', 'hall', 'echo', 'phone', 'radio', 'megaphone', 'robot', 'underwater', 'double'] as const
+export const SOUND_EFFECTS = ['room', 'hall', 'echo', 'phone', 'radio', 'megaphone', 'robot', 'underwater', 'double', 'karaoke'] as const
 export type SoundEffect = (typeof SOUND_EFFECTS)[number]
 
 export interface SoundEnhance {
@@ -762,6 +776,7 @@ export const LIMITS = {
   audioAssetsPerProject: 1000,
   retouchSpots: 16,
   retouchPoints: 6000,
+  steerPoints: 40_000,
   maxImportAudioBytes: 100 * 1024 * 1024,
   maxAudioDataUrlLength: 140_000_000,
   maxAudioSeconds: 4 * 3600,

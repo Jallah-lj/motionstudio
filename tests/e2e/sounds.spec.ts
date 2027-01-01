@@ -7,7 +7,12 @@ import { createObject, frameWidth, goToFrame, openEditor, openLibrary, readStore
 
 async function addSound(page: Page, id: string, tab: 'music' | 'effects'): Promise<void> {
   await openLibrary(page, tab)
-  await page.getByTestId(`add-sound-${id}`).click()
+  if (tab === 'effects') await page.getByTestId(`add-sound-${id}`).click()
+  else {
+    await page.getByTestId('song-loops').click()
+    await page.locator(`[data-song$="${id}"]`).getByTestId('song-add').click()
+  }
+  await expect(page.getByTestId('audio-properties')).toBeVisible()
   await page.getByTestId('library-close').click()
 }
 
@@ -90,6 +95,7 @@ test.describe('sounds', () => {
   test('imports a sound file and refuses other files', async ({ page }) => {
     await openEditor(page)
     await openLibrary(page, 'music')
+    await page.getByTestId('music-tab-mine').click()
     await page.getByTestId('sound-input').setInputFiles({ name: 'song.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('<script>alert(1)</script>') })
     await expect(page.getByText('Unsupported sound type')).toBeVisible()
     const tone = Float32Array.from({ length: 48_000 * 8 }, (_, i) => Math.sin(i / 20) * 0.5)

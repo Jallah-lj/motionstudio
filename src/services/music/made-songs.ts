@@ -27,7 +27,7 @@ const BITRATE = 192_000
 export const newSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0]
 
 /** Smaller than a WAV by a factor of seven, where the browser can do it. */
-async function pack(channels: Float32Array<ArrayBuffer>[]): Promise<{ bytes: Uint8Array; mimeType: AudioAsset['mimeType'] }> {
+export async function pack(channels: Float32Array<ArrayBuffer>[]): Promise<{ bytes: Uint8Array; mimeType: AudioAsset['mimeType'] }> {
   try {
     const { AudioBufferSource, BufferTarget, canEncodeAudio, Mp4OutputFormat, Output } = await import('mediabunny')
     if (await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: MUSIC_RATE, bitrate: BITRATE })) {

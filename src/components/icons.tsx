@@ -1,5 +1,5 @@
 import {
-  Ban, Clapperboard, ChartSpline, Crosshair, SunMedium, Bold, CaseLower, CaseSensitive, CaseUpper, ClipboardPaste, FoldHorizontal, Highlighter, CirclePause, Italic, Rewind, Ruler, Grid3x3,
+  Ban, Clapperboard, Heart, History, ArrowLeftRight, ListMusic, TrendingUp, ChartSpline, Crosshair, SunMedium, Bold, CaseLower, CaseSensitive, CaseUpper, ClipboardPaste, FoldHorizontal, Highlighter, CirclePause, Italic, Rewind, Ruler, Grid3x3,
   AudioWaveform, Brush, Eraser, Mic, Palette, Pencil,
   Bookmark, Globe,
   ALargeSmall, Captions, Contrast, Gauge, Sparkles, UserRoundX,
@@ -41,6 +41,12 @@ export const Icons = {
 
   // Library sections
   Music: icon(Music),
+  Heart: icon(Heart),
+  HeartFull: icon(Heart, { solid: true }),
+  Recent: icon(History),
+  Change: icon(ArrowLeftRight),
+  MyMusic: icon(ListMusic),
+  Charts: icon(TrendingUp),
   Globe: icon(Globe),
   SoundEffect: icon(AudioLines),
   Transition: icon(Blend),

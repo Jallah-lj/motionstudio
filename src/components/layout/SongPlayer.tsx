@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { beginMusicPreview } from '../../audio/audio-player'
-import { importAudioFile, placeSound } from '../../services/audio-import'
+import { importAudioFile } from '../../services/audio-import'
+import { placeSong } from '../../services/music/add-song'
 import type { LocalSong } from '../../services/music/local-songs'
 import { useProjectStore } from '../../stores/project-store'
 import { Icons } from '../icons'
@@ -38,7 +39,7 @@ export function SongPlayer({ song, onAdded }: { song: LocalSong; onAdded: (song:
       if (player.current !== audio || current.id !== project) return
       if (!result.ok) return setError(result.error)
       const asset = current.audioAssets.find(item => item.id === result.asset.id || item.dataUrl === result.asset.dataUrl) ?? result.asset
-      if (placeSound(asset)) onAdded(song, asset.id)
+      if (placeSong(asset, Math.min(audio.currentTime, asset.durationSeconds - 1))) onAdded(song, asset.id)
     } catch {
       setError('Could not add this recording. Try another audio file.')
     } finally {
@@ -56,7 +57,7 @@ export function SongPlayer({ song, onAdded }: { song: LocalSong; onAdded: (song:
       <button type="button" className={styles.add} disabled={busy || failed} onClick={() => void add()}>
         <Icons.Plus /> {busy ? 'Adding…' : 'Add to video'}
       </button>
-      <small className={styles.note}>Adds at the playhead. Your music is mixed into the MP4 you send to TikTok.</small>
+      <small className={styles.note}>Begins where you stopped listening, at the playhead of your video.</small>
     </div>
   )
 }

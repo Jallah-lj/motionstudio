@@ -8,6 +8,7 @@ import { LIMITS } from '../../engine/types'
 import type { AudioClip, AudioClipPatch } from '../../engine/types'
 import { markBeats } from '../../services/beat-markers'
 import { duplicateSelection, splitSelection } from '../../services/clipboard'
+import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
 import { blendWithNext, cutPauses, lowerUnderSpeech } from '../../services/sound-editing'
 import { copyLook, openPasteLook } from '../../services/copy-look'
@@ -38,6 +39,11 @@ export function AudioProperties({ clip }: { clip: AudioClip }) {
 
   return (
     <>
+      <div className={styles.group}>
+        <button type="button" className={styles.actionButton} style={{ width: '100%' }} onClick={() => useEditorStore.getState().changeSound(clip.id)} data-testid="change-sound">
+          <Icons.Change /> Change the song
+        </button>
+      </div>
       <div className={styles.group} data-testid="audio-properties">
         <Row label="Name">
           <input

@@ -81,8 +81,8 @@ test.describe('share viewer', () => {
     // Build a project in the editor, then serve it as a share through a mocked Firestore.
     await openEditor(page)
     await createObject(page, 'circle', 640, 360)
-    await openLibrary(page, 'music')
-    await page.getByTestId('add-sound-chill').click()
+    await openLibrary(page, 'effects')
+    await page.getByTestId('add-sound-whoosh').click()
     await page.getByTestId('project-name').fill('Shared demo')
     await page.getByTestId('project-name').press('Enter')
     await expect(page.getByTestId('save-status')).toHaveText('Saved')

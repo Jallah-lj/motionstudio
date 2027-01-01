@@ -1,0 +1,96 @@
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quick button {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  background: var(--color-panel);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: 12px;
+}
+
+.quick button:hover:not(:disabled) {
+  background: var(--color-hover);
+}
+
+.quick button:disabled {
+  color: var(--color-text-faint);
+}
+
+.quick svg {
+  width: 15px;
+  height: 15px;
+}
+
+.quick .cut {
+  background: var(--color-accent-soft-solid);
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.words {
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  line-height: 1.9;
+}
+
+.words button {
+  padding: 2px 3px;
+  border-radius: 5px;
+  color: var(--color-text);
+  font-size: 13.5px;
+}
+
+.words button:hover {
+  background: var(--color-hover);
+}
+
+.words button[data-filler] {
+  text-decoration: underline dotted var(--color-text-muted);
+  text-underline-offset: 4px;
+}
+
+.words button[data-current] {
+  box-shadow: inset 0 -2px 0 var(--color-accent);
+}
+
+.words button[aria-pressed='true'] {
+  background: var(--color-accent-soft-solid);
+  color: var(--color-accent-text);
+  text-decoration: line-through;
+}
+
+.words .pause {
+  margin: 0 3px;
+  padding: 1px 7px;
+  background: var(--color-hover);
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.more {
+  color: var(--color-text-muted);
+}
+
+@media (pointer: coarse) {
+  .quick button {
+    min-height: 44px;
+  }
+
+  .words button {
+    padding: 7px 5px;
+    font-size: 15px;
+  }
+}

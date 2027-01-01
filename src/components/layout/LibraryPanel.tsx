@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { decodeAsset } from '../../audio/audio-buffers'
 import { previewSound, stopSoundPreview } from '../../audio/audio-player'
 import { builtInSound, EFFECT_GROUPS, SOUND_LIBRARY } from '../../audio/sound-library'
-import type { EffectGroup, SoundCategory } from '../../audio/sound-library'
+import type { EffectGroup } from '../../audio/sound-library'
 import { EFFECTS } from '../../engine/effects'
 import { createAdjustmentLayer } from '../../engine/project-factory'
 import { EFFECT_STAGE, effectPreviewLayers, PREVIEW_FPS } from '../../engine/preset-previews'
@@ -20,13 +20,15 @@ import { groupOf, LIBRARY_GROUPS } from './library-groups'
 import { ProjectMedia } from './ProjectMedia'
 import { MusicSearch } from './MusicSearch'
 import { AutoCaptions } from './AutoCaptions'
+import { TranslateCaptions } from './TranslateCaptions'
+import { WordEditor } from './WordEditor'
 import { BrandPanel } from './BrandPanel'
 import { EmojiGallery, SetGallery, TextGallery } from './LibraryGalleries'
 import { FinishPanel, ShotsPanel } from './ProductionPanel'
 import { ShapeGrid } from './ShapeGrid'
 import { EffectGallery } from './EffectGallery'
 import { TransitionGallery } from './TransitionGallery'
-import { VoiceRecorder } from './VoiceRecorder'
+import { VoicePanel } from './VoicePanel'
 import { Chips, FindBox } from './LibraryFind'
 import styles from './LibraryPanel.module.css'
 
@@ -113,8 +115,16 @@ function Library() {
       )}
       <div key={tab} role={group.tabs.length > 1 ? 'tabpanel' : undefined} className={styles.panel}>
         {tab === 'media' && <ProjectMedia onAdded={handleAdded} />}
-        {(tab === 'music' || tab === 'effects') && <Sounds category={tab} onAdded={handleAdded} />}
-        {tab === 'captions' && <AutoCaptions onAdded={handleAdded} />}
+        {tab === 'music' && <MusicSearch onAdded={handleAdded} />}
+        {tab === 'effects' && <Sounds onAdded={handleAdded} />}
+        {tab === 'voice' && <VoicePanel onAdded={handleAdded} />}
+        {tab === 'captions' && (
+          <>
+            <AutoCaptions onAdded={handleAdded} />
+            <WordEditor />
+            <TranslateCaptions />
+          </>
+        )}
         {tab === 'text' && <TextGallery addLayer={addLayer} />}
         {tab === 'titles' && <SetGallery kind="title" add={add} />}
         {tab === 'graphics' && <SetGallery kind="graphic" add={add} />}
@@ -156,7 +166,7 @@ function Library() {
   )
 }
 
-function Sounds({ category, onAdded }: { category: SoundCategory; onAdded: () => void }) {
+function Sounds({ onAdded }: { onAdded: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const notify = useEditorStore((state) => state.notify)
   const [playing, setPlaying] = useState<string | null>(null)
@@ -164,7 +174,7 @@ function Sounds({ category, onAdded }: { category: SoundCategory; onAdded: () =>
   const [group, setGroup] = useState<EffectGroup | null>(null)
   const [words, setWords] = useState('')
   const wanted = words.trim().toLowerCase()
-  const sounds = SOUND_LIBRARY.filter((sound) => sound.category === category && (!group || sound.group === group) && (!wanted || sound.label.toLowerCase().includes(wanted) || EFFECT_GROUPS.some(({ id, name }) => id === sound.group && name.toLowerCase().includes(wanted))))
+  const sounds = SOUND_LIBRARY.filter((sound) => sound.category === 'effects' && (!group || sound.group === group) && (!wanted || sound.label.toLowerCase().includes(wanted) || EFFECT_GROUPS.some(({ id, name }) => id === sound.group && name.toLowerCase().includes(wanted))))
 
   const readFile = async (file: File) => {
     const project = useProjectStore.getState().project.id
@@ -201,8 +211,8 @@ function Sounds({ category, onAdded }: { category: SoundCategory; onAdded: () =>
       <button type="button" className={styles.import} disabled={importing} onClick={() => inputRef.current?.click()} data-testid="import-sound">
         <Icons.Upload />
         <span>
-          {importing ? 'Reading the sound…' : category === 'music' ? 'Import my song' : 'Import your own sound'}
-          <small>{category === 'music' ? 'Use audio you have rights to · 100 MB max' : 'Audio file, up to 100 MB'}</small>
+          {importing ? 'Reading the sound…' : 'Import your own sound'}
+          <small>Audio file, up to 100 MB</small>
         </span>
       </button>
       <input
@@ -217,20 +227,9 @@ function Sounds({ category, onAdded }: { category: SoundCategory; onAdded: () =>
           if (file && !importing) void readFile(file)
         }}
       />
-      {category === 'music' && (
-        <>
-          <MusicSearch onAdded={onAdded} />
-          <h3 className={styles.heading}>Voice and built-in loops</h3>
-        </>
-      )}
-      <VoiceRecorder onAdded={onAdded} />
-      {category === 'effects' && (
-        <>
-          <FindBox value={words} onChange={setWords} label="Search sound effects" placeholder="Whoosh, boom, rain…" testId="effect-query" />
-          <Chips items={EFFECT_GROUPS} value={group} onChange={setGroup} label="Kind of sound" testId="effect-group" />
-          {sounds.length === 0 && <p className={styles.lead}>Nothing called “{words.trim()}”. Try a shorter word.</p>}
-        </>
-      )}
+      <FindBox value={words} onChange={setWords} label="Search sound effects" placeholder="Whoosh, boom, rain…" testId="effect-query" />
+      <Chips items={EFFECT_GROUPS} value={group} onChange={setGroup} label="Kind of sound" testId="effect-group" />
+      {sounds.length === 0 && <p className={styles.lead}>Nothing called “{words.trim()}”. Try a shorter word.</p>}
       <div className={styles.grid}>
         {sounds.map((sound) => (
           <div key={sound.id} className={styles.sound}>

@@ -147,6 +147,15 @@ const baseLayerShape = {
     .optional(),
   fire: z.object({ height: z.number().min(1).max(LIMITS.maxFireHeight), heat: z.number().min(1).max(100), color: colour, only: z.boolean().optional(), down: z.boolean().optional() }).optional(),
   solid: z.object({ depth: z.number().min(1).max(LIMITS.maxSolidDepth), edge: z.number().min(0).max(LIMITS.maxSolidDepth / 4), material: z.enum(SOLID_MATERIALS), light: z.number().min(-180).max(180), floor: percent }).optional(),
+  steer: z
+    .object({
+      kind: z.enum(['steady', 'subject']),
+      zoom: z.number().min(1).max(2),
+      path: z.array(z.object({ at: z.number(), x: z.number().min(-2).max(2), y: z.number().min(-2).max(2) })).max(LIMITS.steerPoints).optional(),
+      x: z.number().min(-2).max(2).optional(),
+      y: z.number().min(-2).max(2).optional(),
+    })
+    .optional(),
   retouch: z
     .array(
       z.object({

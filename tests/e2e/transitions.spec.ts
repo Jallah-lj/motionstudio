@@ -164,7 +164,9 @@ test('blends two clips without a gap, and slow motion stretches picture and soun
   await expect(page.locator('[data-testid=layer-bar][data-in="0"]')).toHaveAttribute('data-out', '30')
 
   await openLibrary(page, 'music')
-  await page.getByTestId(/^add-sound-/).first().click()
+  await page.getByTestId('song-loops').click()
+  await page.getByTestId('song-add').first().click()
+  await expect(page.getByTestId('audio-clip')).toHaveCount(1)
   await page.getByTestId('library-close').click()
   const frames = Number(await page.getByTestId('timeline-ruler').getAttribute('aria-valuemax')) + 1
   const wanted = (frames * 2) / 30

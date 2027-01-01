@@ -37,7 +37,7 @@ function serviceWorker(): Plugin {
       const files = Object.keys(bundle).filter((name) => name.startsWith('assets/') && !/-(?:cyrillic|vietnamese|math|symbols|extra)(?:-|$).*\.woff2$/.test(name)).map((name) => `/${name}`).sort()
       // Speech recognition and background removal are large and need a download anyway.
       const fixed = ['/theme.js', '/favicon.svg', '/manifest.webmanifest', '/icons/icon-192.png']
-      const essential = [...files.filter((name) => !/\.wasm$|(captions|cutout)\.worker/.test(name)), ...fixed]
+      const essential = [...files.filter((name) => !/\.wasm$|(captions|cutout|voice)\.worker/.test(name)), ...fixed]
       const source = readFileSync(new URL('./src/service-worker.js', import.meta.url), 'utf8')
       const page = bundle['index.html']
       const hash = createHash('sha256').update(source).update(files.join()).update(page?.type === 'asset' ? page.source : '')

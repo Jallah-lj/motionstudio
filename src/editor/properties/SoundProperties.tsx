@@ -18,6 +18,7 @@ const EFFECTS: { id: SoundEffect; name: string }[] = [
   { id: 'hall', name: 'Big hall' },
   { id: 'echo', name: 'Echo' },
   { id: 'double', name: 'Studio double' },
+  { id: 'karaoke', name: 'Without the singer' },
   { id: 'phone', name: 'Telephone' },
   { id: 'radio', name: 'Old radio' },
   { id: 'megaphone', name: 'Megaphone' },

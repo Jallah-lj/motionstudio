@@ -72,7 +72,7 @@ export function drawRepeatedly(draw: () => void): void {
   }
 }
 
-const sameLook = (a: ImageLayer | VideoLayer, b: ImageLayer | VideoLayer) => a.adjust === b.adjust && a.retouch === b.retouch && a.crop === b.crop && a.key === b.key && a.blend === b.blend && a.width === b.width && a.height === b.height
+const sameLook = (a: ImageLayer | VideoLayer, b: ImageLayer | VideoLayer) => a.adjust === b.adjust && a.retouch === b.retouch && a.steer === b.steer && a.crop === b.crop && a.key === b.key && a.blend === b.blend && a.width === b.width && a.height === b.height
 
 /** `width`/`height` are the picture's size on the output, in real pixels; `density` is how many of them one project pixel gets. */
 function prepare(source: Picture, layer: ImageLayer | VideoLayer, width: number, height: number, density: number): HTMLCanvasElement | null {
@@ -91,7 +91,10 @@ function prepare(source: Picture, layer: ImageLayer | VideoLayer, width: number,
   // Without a graphics card the browser's own filters have to do, with the plain settings only.
   const blur = adjust && !graded ? (adjust.blur / 100) * MOST_BLUR * Math.min(width, height) : 0
   // A blurred picture fades out at its edges, so it is drawn a little larger.
-  const draw = () => context.drawImage(graded ?? picture, -box.x - blur * 2, -box.y - blur * 2, width + blur * 4, height + blur * 4)
+  const { zoom, x: aside, y: down } = { zoom: 1, x: 0, y: 0, ...layer.steer }
+  // Larger around the middle of what is seen, then moved. What the crop hides comes into view.
+  const [left, top] = [box.x + box.width / 2 - (box.x + box.width / 2) * zoom + (aside ?? 0) * width, box.y + box.height / 2 - (box.y + box.height / 2) * zoom + (down ?? 0) * height]
+  const draw = () => context.drawImage(graded ?? picture, left - box.x - blur * 2, top - box.y - blur * 2, width * zoom + blur * 4, height * zoom + blur * 4)
   if (box.radius > 0) {
     context.beginPath()
     context.roundRect(0, 0, canvas.width, canvas.height, box.radius)
@@ -137,7 +140,7 @@ const MAX_SIDE = 8192
 
 /** Konva drawing functions for a picture layer; undefined keeps Konva's own, which is faster. */
 export function pictureAttrs(layer: ImageLayer | VideoLayer): Pick<Konva.ShapeConfig, 'sceneFunc' | 'hitFunc'> {
-  if (!layer.crop && !layer.adjust && !layer.retouch?.length && !layer.key && !layer.blend?.amount) return { sceneFunc: undefined, hitFunc: undefined }
+  if (!layer.crop && !layer.adjust && !layer.retouch?.length && !layer.steer && !layer.key && !layer.blend?.amount) return { sceneFunc: undefined, hitFunc: undefined }
   return {
     sceneFunc(context, shape) {
       if (shape.hasStroke()) outline(context, shape, layer)

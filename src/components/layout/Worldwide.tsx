@@ -5,6 +5,7 @@ import type { CatalogQuery, Listing } from '../../services/music/world-catalog'
 import { AUDIO_ACCEPT_ATTRIBUTE } from '../../services/audio-import'
 import { matchSong } from '../../services/music/local-songs'
 import type { LocalSong } from '../../services/music/local-songs'
+import type { Song } from '../../services/music/song'
 import { useProjectStore } from '../../stores/project-store'
 import { SongPlayer } from './SongPlayer'
 import { Icons } from '../icons'
@@ -25,30 +26,28 @@ interface Playback {
   onAdded: (song: LocalSong, assetId: string) => void
 }
 
-export function Worldwide({ initialTerms, onAdded, mine, showMine }: {
-  initialTerms: string; onAdded: () => void; mine: boolean; showMine: () => void
-}) {
+/** What people listen to in every country. The charts only show names; the recordings are the user's own. */
+export function Worldwide({ initialTerms, onAdded, files: known }: { initialTerms: string; onAdded: () => void; files: readonly Song[] }) {
   const assets = useProjectStore(state => state.project.audioAssets)
-  const [files, setFiles] = useState<(LocalSong & { assetId?: string })[]>([])
-  const [filter, setFilter] = useState('')
-  const [active, setActive] = useState('')
+  const [files, setFiles] = useState<LocalSong[]>([])
+  /** The asset each file became when it was added. */
+  const [placed, setPlaced] = useState<Record<string, string>>({})
   const fileInput = useRef<HTMLInputElement>(null)
   const target = useRef<string | undefined>(undefined)
   const counter = useRef(0)
-  const imported = new Set(files.map(item => item.assetId))
-  const songs = [
-    ...files.map(item => ({ ...item, source: assets.find(asset => asset.id === item.assetId) ?? item.source })),
+  const own: LocalSong[] = [...known.flatMap(song => song.kind === 'file' ? [{ key: song.key, source: song.source }] : []), ...files]
+  const imported = new Set(own.map(item => placed[item.key]))
+  const songs: LocalSong[] = [
+    ...own.map(item => ({ ...item, source: assets.find(asset => asset.id === placed[item.key]) ?? item.source })),
     ...assets.filter(asset => !imported.has(asset.id)).map(source => ({ key: 'project-' + source.id, source })),
   ]
   const added = (song: LocalSong, assetId: string) => {
-    if (!('dataUrl' in song.source)) setFiles(previous => previous.map(item => item.key === song.key ? { ...item, assetId } : item))
+    if (!('dataUrl' in song.source)) setPlaced(previous => ({ ...previous, [song.key]: assetId }))
     onAdded()
   }
-  const chooseFile = (id?: string) => {
+  const chooseFile = (id: string) => {
     target.current = id
-    const input = fileInput.current!
-    input.multiple = !id
-    input.click()
+    fileInput.current!.click()
   }
   const [country, setCountry] = useState(defaultMarket)
   const [terms, setTerms] = useState(initialTerms)
@@ -57,40 +56,15 @@ export function Worldwide({ initialTerms, onAdded, mine, showMine }: {
     : getDesktop() ? null : { kind: 'chart' })
   const [artist, setArtist] = useState<Extract<CatalogQuery, { kind: 'artist' }> | null>(null)
   const current = artist ?? query
-  const visible = songs.filter(song => song.source.name.toLowerCase().includes(filter.trim().toLowerCase()))
 
   return (
-    <section className={styles.search} aria-label={mine ? 'My music' : 'Worldwide music'}>
+    <section className={styles.search} aria-label="Worldwide music">
       <input ref={fileInput} type="file" hidden accept={AUDIO_ACCEPT_ATTRIBUTE} onChange={event => {
         const listingId = target.current
         const selected = Array.from(event.target.files ?? [], source => ({ key: 'file-' + counter.current++, source, listingId }))
         event.target.value = ''
-        if (!selected.length) return
-        setFiles(previous => [...selected, ...previous.filter(item => !listingId || item.listingId !== listingId)])
-        if (!listingId) {
-          setFilter('')
-          showMine()
-          setActive(selected[0].key)
-        }
+        if (selected.length) setFiles(previous => [...selected, ...previous.filter(item => item.listingId !== listingId)])
       }} />
-      <button type="button" className={styles.pickSongs} onClick={() => chooseFile()}><Icons.Upload /> Choose songs</button>
-      {mine ? <>
-        <p className={styles.note}>Pick one or more audio files to preview here. Use music you have permission to share. Only songs you add are saved in your project.</p>
-        {songs.length > 0 && <label className={styles.box}>
-          <Icons.Search />
-          <input type="search" aria-label="Search my songs" placeholder="Search my songs" value={filter} onChange={event => setFilter(event.target.value)} />
-        </label>}
-        {filter && !visible.length && <p role="status" className={styles.note}>No matching files.</p>}
-        <ul className={styles.releases} aria-label="My songs">
-          {visible.map(song => <li key={song.key}>
-            <button type="button" className={styles.release} aria-expanded={active === song.key} onClick={() => setActive(active === song.key ? '' : song.key)}>
-              <Icons.Music /><span><strong dir="auto">{song.source.name}</strong><small>{'dataUrl' in song.source ? 'In this project' : 'On this device'}</small></span>
-              <Icons.ChevronDown />
-            </button>
-            {active === song.key && <SongPlayer key={'id' in song.source ? song.source.id : song.key} song={song} onAdded={added} />}
-          </li>)}
-        </ul>
-      </> : <>
         <form className={styles.box} role="search" onSubmit={event => {
           event.preventDefault()
           if (!terms.trim()) return
@@ -126,11 +100,10 @@ export function Worldwide({ initialTerms, onAdded, mine, showMine }: {
             setQuery({ kind: 'chart' })
           }}>Top songs</button>}
         </div>
-        <p className={styles.note}>Charts and search show song details. Choose files you have permission to use to listen here and add music to your video.</p>
+        <p className={styles.note}>See what is popular, then choose your own file of the song to hear it here and add it. Use music you have permission to use.</p>
         {artist && <button type="button" className={styles.link} onClick={() => setArtist(null)}><Icons.Back /> Back to {query?.kind === 'chart' ? 'chart' : 'results'}</button>}
         {current && <Results key={country + JSON.stringify(current)} country={country} query={current} chooseFile={chooseFile} songs={songs} onAdded={added}
           onArtist={(artistId, name) => setArtist({ kind: 'artist', artistId, name })} />}
-      </>}
     </section>
   )
 }

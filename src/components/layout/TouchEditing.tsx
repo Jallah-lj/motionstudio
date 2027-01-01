@@ -2,12 +2,12 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import { isClip } from '../../engine/ripple-operations'
 import { LIMITS } from '../../engine/types'
 import type { TextLayer } from '../../engine/types'
-import { duplicateSelection } from '../../services/clipboard'
+import { duplicateSelection, splitSelection } from '../../services/clipboard'
 import { rippleDeleteSelection } from '../../services/clip-editing'
 import { deleteSelection } from '../../services/delete-selection'
 import { editSelectedText } from '../../services/edit-text'
 import { useEditorStore } from '../../stores/editor-store'
-import { selectLayers, useProjectStore } from '../../stores/project-store'
+import { selectActiveScene, selectLayers, useProjectStore } from '../../stores/project-store'
 import { useSelectionStore } from '../../stores/selection-store'
 import { Icons } from '../icons'
 import styles from './TouchEditing.module.css'
@@ -31,6 +31,10 @@ export function SelectionBar() {
   const joinable = useProjectStore((state) => {
     const clips = selectLayers(state).filter((layer) => isClip(layer, state.project))
     return clips.length > 1 && clips.some(({ id }) => selectedIds.includes(id))
+  })
+  const fades = useProjectStore((state) => {
+    const clip = selectActiveScene(state).audio.find(({ id }) => id === audioId)
+    return clip !== undefined && (clip.fadeIn > 0 || clip.fadeOut > 0)
   })
   if (previewing || (selectedIds.length === 0 && !audioId && keyframes === 0)) return null
   return (
@@ -56,6 +60,22 @@ export function SelectionBar() {
           <Icons.Adjust />
           Adjust
         </button>
+      )}
+      {audioId && (
+        <>
+          <button type="button" onClick={() => useEditorStore.getState().changeSound(audioId)} data-testid="selection-change-sound">
+            <Icons.Change />
+            Change
+          </button>
+          <button type="button" onClick={splitSelection} data-testid="selection-split-sound">
+            <Icons.Scissors />
+            Split
+          </button>
+          <button type="button" aria-pressed={fades} onClick={() => useProjectStore.getState().updateAudioClip(audioId, fades ? { fadeIn: 0, fadeOut: 0 } : { fadeIn: 1, fadeOut: 2 })} data-testid="selection-fade">
+            <Icons.Transition />
+            Fade
+          </button>
+        </>
       )}
       <button type="button" onClick={() => duplicateSelection()} data-testid="selection-duplicate">
         <Icons.Duplicate />

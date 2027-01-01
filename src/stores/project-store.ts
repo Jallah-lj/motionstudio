@@ -179,7 +179,13 @@ export interface ProjectStoreState {
   addEffect: (id: EffectId, frame: number) => string[]
 
   // ---- Sound slice ----
-  addAudioClip: (asset: AudioAsset, startFrame: number) => AudioClip
+  addAudioClip: (asset: AudioAsset, startFrame: number, patch?: AudioClipPatch) => AudioClip
+  /** Puts another sound where one is, with its place, volume and fades. The part of it that plays begins at `offset`. */
+  replaceAudioClip: (id: string, asset: AudioAsset, offset: number) => boolean
+  /** Gives a video's sound a clip of its own and mutes the video, in one step. */
+  separateSound: (layerId: string, asset: AudioAsset, clip: AudioClip) => void
+  /** Adds sounds, and captions if given, in one step. The video becomes at least `durationFrames` long. */
+  addVoices: (assets: readonly AudioAsset[], clips: readonly AudioClip[], durationFrames: number, captions: Layer | null) => void
   updateAudioClip: (id: string, patch: AudioClipPatch, options?: CommitOptions) => void
   removeAudioClip: (id: string) => void
   duplicateAudioClip: (id: string) => string | null
@@ -720,7 +726,7 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
       return [...halves.values()].map((layer) => layer.id)
     },
 
-    addAudioClip: (asset, startFrame) => {
+    addAudioClip: (asset, startFrame, patch) => {
       const { project, activeSceneId } = get()
       const scene = getActiveScene(project, activeSceneId)
       if (scene.audio.length >= LIMITS.audioClipsPerScene) throw new Error(`A scene can contain at most ${LIMITS.audioClipsPerScene} sounds.`)
@@ -728,12 +734,49 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => {
       if (!known && project.audioAssets.length >= LIMITS.audioAssetsPerProject) {
         throw new Error(`A project can contain at most ${LIMITS.audioAssetsPerProject} different sounds.`)
       }
-      const clip = createAudioClip(asset, Math.min(startFrame, scene.durationFrames - 1))
+      const plain = createAudioClip(asset, Math.min(startFrame, scene.durationFrames - 1))
+      const clip = patch ? applyClipPatch(plain, patch, asset.durationSeconds) : plain
       commit((current) => {
         const withAsset = known ? current : { ...current, audioAssets: [...current.audioAssets, asset] }
         return replaceScene(withAsset, scene.id, (target) => ({ ...target, audio: [...target.audio, clip] }))
       })
       return clip
+    },
+
+    replaceAudioClip: (id, asset, offset) => {
+      const { activeSceneId } = get()
+      let found = false
+      commit((current) => {
+        const scene = getActiveScene(current, activeSceneId)
+        const old = scene.audio.find((clip) => clip.id === id)
+        if (!old) return current
+        found = true
+        // What was set for the old recording alone goes with it.
+        const next = applyClipPatch({ ...old, enhance: undefined, levels: undefined, assetId: asset.id, name: asset.name }, { offset, duration: old.duration }, asset.durationSeconds)
+        const withAsset = current.audioAssets.some((known) => known.id === asset.id) ? current : { ...current, audioAssets: [...current.audioAssets, asset] }
+        return pruneAssets(replaceScene(withAsset, scene.id, (target) => ({ ...target, audio: target.audio.map((clip) => (clip.id === id ? next : clip)) })))
+      })
+      return found
+    },
+
+    separateSound: (layerId, asset, clip) => {
+      const { activeSceneId } = get()
+      commit((current) => {
+        const withAsset = current.audioAssets.some((known) => known.id === asset.id) ? current : { ...current, audioAssets: [...current.audioAssets, asset] }
+        return replaceScene(withAsset, getActiveScene(current, activeSceneId).id, (scene) => ({ ...scene, audio: [...scene.audio, clip], layers: scene.layers.map((layer) => (layer.id === layerId && layer.type === 'video' ? { ...layer, muted: true } : layer)) }))
+      })
+    },
+
+    addVoices: (assets, clips, durationFrames, captions) => {
+      const { activeSceneId } = get()
+      commit((current) =>
+        replaceScene({ ...current, audioAssets: [...current.audioAssets, ...assets] }, getActiveScene(current, activeSceneId).id, (scene) => ({
+          ...scene,
+          durationFrames: Math.max(scene.durationFrames, durationFrames),
+          audio: [...scene.audio, ...clips],
+          layers: captions ? [...scene.layers, { ...captions, zIndex: Math.max(-1, ...scene.layers.map(({ zIndex }) => zIndex)) + 1 }] : scene.layers,
+        })),
+      )
     },
 
     updateAudioClip: (id, patch, options) =>

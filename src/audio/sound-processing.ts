@@ -300,6 +300,32 @@ function applyEffect(samples: Float32Array, effect: SoundEffect, share: number, 
   }
 }
 
+/**
+ * Singers are usually recorded in the middle, equally loud left and right. What
+ * both sides share goes, except for the bass and the drum, which are there too.
+ */
+function quietSinger(channels: readonly Samples[], share: number, sampleRate: number): void {
+  if (channels.length < 2) return
+  const [left, right] = channels
+  const middle = left.map((sample, index) => (sample + right[index]) / 2)
+  /** Forwards and backwards, so that nothing is delayed and what is taken away fits exactly. */
+  const both = (each: Filter) => {
+    const samples = middle.slice()
+    for (let turn = 0; turn < 2; turn += 1) {
+      filter(samples, each)
+      samples.reverse()
+    }
+    return samples
+  }
+  const body = both(design('cut', 150, 0, sampleRate))
+  const air = both(design('cut', 9000, 0, sampleRate))
+  for (let i = 0; i < left.length; i += 1) {
+    const voice = (body[i] - air[i]) * share
+    left[i] -= voice
+    right[i] -= voice
+  }
+}
+
 export function enhanceSamples(channels: readonly Float32Array[], sampleRate: number, enhance: SoundEnhance): Samples[] {
   const { clean, voice, bass, mid, treble, pitch } = enhance
   const filters = [
@@ -314,6 +340,7 @@ export function enhanceSamples(channels: readonly Float32Array[], sampleRate: nu
     return samples
   })
   if (voice && result.length > 0) evenOut(result, sampleRate)
-  if (enhance.effect) result.forEach((samples, side) => applyEffect(samples, enhance.effect!, (enhance.effectAmount ?? 60) / 100, sampleRate, side))
+  if (enhance.effect === 'karaoke') quietSinger(result, (enhance.effectAmount ?? 60) / 100, sampleRate)
+  else if (enhance.effect) result.forEach((samples, side) => applyEffect(samples, enhance.effect!, (enhance.effectAmount ?? 60) / 100, sampleRate, side))
   return result
 }

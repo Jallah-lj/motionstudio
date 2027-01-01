@@ -1,4 +1,5 @@
-import { spotsAtFrame } from './retouch'
+import { originOf, spotsAtFrame } from './retouch'
+import { steerAtFrame } from './steer'
 import { cubicBezier } from '../utils/bezier'
 import type { BezierCurve } from '../utils/bezier'
 import { colorToNumber, mixColors, numberToColor } from '../utils/color'
@@ -104,6 +105,7 @@ export function isOnScreen(layer: Pick<Layer, 'inFrame' | 'outFrame'>, frame: nu
 export function resolveLayerAtFrame<T extends Layer>(source: T, frame: number): T {
   const shown = source.visible && !isOnScreen(source, frame) ? { ...source, visible: false } : source
   if (shown.retouch?.some(({ path }) => path)) return resolveLayerAtFrame({ ...shown, retouch: spotsAtFrame(shown, frame) }, frame)
+  if (shown.steer?.path) return resolveLayerAtFrame({ ...shown, steer: steerAtFrame(shown.steer, frame - originOf(shown)) }, frame)
   const layer = shown.type === 'text' && shown.captions ? { ...shown, spoken: undefined, ...captionState(shown.captions, shown.captionStyle, frame) } : shown
   if (!hasAnimation(layer)) return layer
   const resolved: T = { ...layer }

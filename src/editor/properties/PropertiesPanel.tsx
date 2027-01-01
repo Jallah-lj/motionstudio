@@ -36,9 +36,11 @@ import { SectionTabs } from './SectionTabs'
 import { usePart } from './use-part'
 import { useSectionStore } from '../../stores/section-store'
 import { CaptionList, AdjustmentProperties, CaptionStyleProperties, CropProperties, GradientProperties, PictureProperties } from './LookProperties'
+import { separateSound } from '../../services/video-sound'
 import { SliderRow } from './rows'
 import { MaskProperties, PathProperties } from './MotionProperties'
 import { SpeedProperties } from './SpeedProperties'
+import { SteadyProperties } from './SteadyProperties'
 import { KineticProperties, SpacingProperties, TextMotionProperties, TextShapeProperties, WordFormatBar } from './TextFormatProperties'
 import { EnhanceProperties } from './SoundProperties'
 import { cutPausesFromVideo } from '../../services/sound-editing'
@@ -292,6 +294,7 @@ function LayerProperties({ layer }: { layer: Layer }) {
       )}
 
       {part === 'speed' && layer.type === 'video' && <SpeedProperties layer={layer} onUpdate={update} />}
+      {part === 'speed' && layer.type === 'video' && !layer.still && <SteadyProperties key={layer.id} layer={layer} />}
 
       {part === 'audio' && layer.type === 'video' && (
         <Section id="sound" title="Sound">
@@ -313,6 +316,13 @@ function LayerProperties({ layer }: { layer: Layer }) {
               Muted
             </label>
           </Row>
+          {!layer.still && (
+            <Row label="">
+              <button type="button" className={styles.actionButton} title="Puts the sound of this clip on a row of its own" onClick={() => void separateSound(layer)} data-testid="separate-sound">
+                <Icons.SoundEffect /> Separate the sound
+              </button>
+            </Row>
+          )}
           {!layer.still && (
             <EnhanceProperties enhance={layer.enhance} id={layer.id} onChange={(enhance, key) => update({ enhance }, key)}>
               <button type="button" className={styles.actionButton} onClick={() => void cutPausesFromVideo(layer.id)} data-testid="cut-pauses">

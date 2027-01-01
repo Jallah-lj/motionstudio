@@ -1,110 +1,250 @@
-import { useEffect, useRef, useState } from 'react'
-import { stopSoundPreview } from '../../audio/audio-player'
-import { importAudioFile, placeSound } from '../../services/audio-import'
-import { downloadTrack, loadTracks, searchMusic } from '../../services/music/music-archive'
-import type { MusicRelease, MusicTrack } from '../../services/music/music-archive'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { builtInSound, SOUND_LIBRARY } from '../../audio/sound-library'
+import { GENRES } from '../../audio/music/genres'
+import type { GenreId } from '../../audio/music/genres'
+import { writeSong } from '../../audio/music/composer'
+import { AUDIO_ACCEPT_ATTRIBUTE, importAudioFile } from '../../services/audio-import'
+import { placeSong, videoSeconds } from '../../services/music/add-song'
+import { newSeed, SONG_LIBRARY } from '../../services/music/made-songs'
+import type { LibrarySong } from '../../services/music/made-songs'
+import { loadTracks, searchMusic } from '../../services/music/music-archive'
+import type { MusicRelease } from '../../services/music/music-archive'
+import { assetSong, madeSong, trackSong } from '../../services/music/song'
+import type { Song } from '../../services/music/song'
 import { COLLECTION_ARTIST, collectionTracks, SONG_COLLECTIONS } from '../../services/music/song-collections'
-import type { SongCollection } from '../../services/music/song-collections'
+import { soundOfVideo } from '../../services/video-sound'
 import { useEditorStore } from '../../stores/editor-store'
 import { selectActiveScene, useProjectStore } from '../../stores/project-store'
+import { useSongStore } from '../../stores/song-store'
+import { createId } from '../../utils/id'
 import { Icons } from '../icons'
-import { IconButton } from '../ui/IconButton'
-import { SongLibrary } from './SongLibrary'
-import { Worldwide } from './Worldwide'
+import { coverStyle, useAddSong } from './song-tools'
+import type { SongAdder } from './song-tools'
+import { NowPlaying, SongRow } from './SongList'
 import styles from './MusicSearch.module.css'
+import { VoiceRecorder } from './VoiceRecorder'
+import { Worldwide } from './Worldwide'
 
-const STYLES = ['Afrobeats', 'Amapiano', 'Afrobeat', 'K-pop', 'Dancehall', 'Bongo Flava', 'Bollywood', 'Salsa', 'Reggae', 'Hip hop', 'Gospel', 'Latin', 'Piano', 'Jazz', 'Lofi', 'Electronic', 'Classical', 'Rock', 'Folk']
+const STYLES = ['Afrobeats', 'Amapiano', 'K-pop', 'Dancehall', 'Bongo Flava', 'Bollywood', 'Salsa', 'Reggae', 'Hip hop', 'Gospel', 'Latin', 'Piano', 'Jazz', 'Lofi', 'Electronic', 'Classical', 'Rock', 'Folk']
+const TABS = [
+  { id: 'discover', name: 'Discover' },
+  { id: 'search', name: 'Search' },
+  { id: 'charts', name: 'Charts' },
+  { id: 'mine', name: 'My music' },
+] as const
+type Tab = (typeof TABS)[number]['id']
 
-type Results = { status: 'idle' } | { status: 'loading' } | { status: 'error' } | { status: 'ready'; releases: MusicRelease[]; page: number; hasMore: boolean }
+/** Enough to choose a good part of the song, even for a short video. */
+const keepSeconds = () => Math.max(90, videoSeconds() + 30)
 
-/** Enough to choose a good part of the song, even for a short animation. */
-const MIN_SECONDS = 90
-
-function keepSeconds(): number {
-  const state = useProjectStore.getState()
-  return Math.max(MIN_SECONDS, selectActiveScene(state).durationFrames / state.project.fps + 30)
-}
-
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
-
-/** Finds openly licensed songs, plays them, and adds them at the playhead with their credit. */
+/** Every way to music: listen first, choose the part, then put it on the video with one tap. */
 export function MusicSearch({ onAdded }: { onAdded: () => void }) {
-  const [world, setWorld] = useState<string | null>(null)
-  const [mine, setMine] = useState(false)
-  const [studio, setStudio] = useState(true)
-  const projectId = useProjectStore(state => state.project.id)
-  const browse = (terms: string | null, personal = false) => {
-    setStudio(false)
-    setMine(personal)
-    setWorld(terms)
+  const [tab, setTab] = useState<Tab>('discover')
+  const [terms, setTerms] = useState('')
+  const projectId = useProjectStore((state) => state.project.id)
+  const changing = useProjectStore((state) => selectActiveScene(state).audio)
+  const changingId = useEditorStore((state) => state.changingSoundId)
+  const adder = useAddSong(onAdded)
+  /** Songs chosen from this device. They are shown in the charts too, next to their names. */
+  const [files, setFiles] = useState<Song[]>([])
+  useEffect(() => () => useSongStore.getState().close(), [])
+  const old = changing.find(({ id }) => id === changingId)
+  const find = (words: string) => {
+    setTerms(words)
+    setTab('search')
   }
+
   return (
-    <div className={styles.search}>
-      <div className={styles.sources} role="group" aria-label="Music source">
-        <button type="button" aria-pressed={studio} onClick={() => setStudio(true)} data-testid="music-studio">Studio</button>
-        <button type="button" aria-pressed={!studio && world === null} onClick={() => browse(null)}>For videos</button>
-        <button type="button" aria-pressed={!studio && world !== null && !mine} onClick={() => browse('')}>Worldwide</button>
-        <button type="button" aria-pressed={!studio && mine} onClick={() => browse('', true)}>My songs</button>
+    <div className={styles.music}>
+      {old && (
+        <p className={styles.changing} data-testid="changing-song">
+          <Icons.Change />
+          <span>
+            Choose what plays instead of <b>{old.name}</b>. Its place and fades stay.
+          </span>
+          <button type="button" onClick={() => useEditorStore.getState().changeSound(null)}>
+            Cancel
+          </button>
+        </p>
+      )}
+      <div className={styles.tabs} role="tablist" aria-label="Music">
+        {TABS.map(({ id, name }) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} data-testid={`music-tab-${id}`}>
+            {name}
+          </button>
+        ))}
       </div>
-      {studio ? <SongLibrary onAdded={onAdded} /> : world === null ? <Archive onAdded={onAdded} discover={browse} /> :
-        <Worldwide key={projectId} initialTerms={world} mine={mine} showMine={() => setMine(true)} onAdded={onAdded} />}
+      {tab === 'discover' && <Discover adder={adder} find={find} />}
+      {tab === 'search' && <Search key={terms} adder={adder} initialTerms={terms} discover={() => setTab('charts')} />}
+      {tab === 'charts' && <Worldwide key={projectId} initialTerms="" files={files} onAdded={onAdded} />}
+      {tab === 'mine' && <MyMusic adder={adder} onAdded={onAdded} files={files} addFiles={(songs) => setFiles((before) => [...songs, ...before])} />}
+      <NowPlaying adder={adder} />
     </div>
   )
 }
 
-function Archive({ onAdded, discover }: { onAdded: () => void; discover: (terms: string) => void }) {
+type Shelf = { kind: 'genre'; id: GenreId } | { kind: 'occasion'; id: string } | { kind: 'saved' } | { kind: 'recent' } | { kind: 'loops' }
+
+/** A few songs of different kinds, the same ones for the same project. */
+function suggestions(projectId: string): Song[] {
+  let hash = 5
+  for (const letter of projectId) hash = (hash * 33 + letter.charCodeAt(0)) >>> 0
+  return Array.from({ length: 6 }, (_, index) => {
+    const genre = GENRES[(hash + index * 7) % GENRES.length]
+    const shelf = SONG_LIBRARY.get(genre.id)!
+    return madeSong(shelf[(hash >>> (index + 3)) % shelf.length])
+  })
+}
+
+function Discover({ adder, find }: { adder: SongAdder; find: (terms: string) => void }) {
+  const [shelf, setShelf] = useState<Shelf | null>(null)
+  const [words, setWords] = useState('')
+  const [written, setWritten] = useState<LibrarySong[]>([])
+  const projectId = useProjectStore((state) => state.project.id)
+  const saved = useSongStore((state) => state.saved)
+  const recent = useSongStore((state) => state.recent)
+  const offered = useMemo(() => suggestions(projectId), [projectId])
+  const wanted = words.trim().toLowerCase()
+  const everything = useMemo(() => [...GENRES.flatMap(({ id }) => SONG_LIBRARY.get(id)!.map(madeSong)), ...SONG_COLLECTIONS.flatMap((collection) => collectionTracks(collection, keepSeconds()).map(trackSong))], [])
+  const found = wanted ? everything.filter(({ title, artist }) => `${title} ${artist}`.toLowerCase().includes(wanted)) : []
+  const rows = (songs: readonly Song[]) => songs.map((song) => <SongRow key={song.key} song={song} adder={adder} />)
+
+  if (shelf && !wanted) {
+    const genre = shelf.kind === 'genre' ? GENRES.find(({ id }) => id === shelf.id)! : null
+    const occasion = shelf.kind === 'occasion' ? SONG_COLLECTIONS.find(({ id }) => id === shelf.id)! : null
+    const title = genre?.name ?? occasion?.label ?? { saved: 'Saved songs', recent: 'Used lately', loops: 'Short loops', genre: '', occasion: '' }[shelf.kind]
+    const writeNew = () => {
+      const seed = newSeed()
+      const { name, tempo } = writeSong(genre!.id, seed, 8)
+      const song = { genre: genre!.id, seed, name, tempo }
+      setWritten((songs) => [song, ...songs].slice(0, 30))
+      useSongStore.getState().toggle(madeSong(song), videoSeconds())
+    }
+    return (
+      <section aria-label={title} data-testid="song-shelf">
+        <div className={styles.shelfHead}>
+          <button type="button" onClick={() => setShelf(null)} aria-label="Back to all music" data-testid="shelf-back">
+            <Icons.Back />
+          </button>
+          <div>
+            <h3>{title}</h3>
+            {genre && <small>{genre.mood}</small>}
+            {occasion && <small>By {COLLECTION_ARTIST}</small>}
+          </div>
+        </div>
+        {genre && (
+          <button type="button" className={styles.write} onClick={writeNew} data-testid="write-song">
+            <Icons.Sparkles />
+            <span>
+              <strong>Write me a new one</strong>
+              <small>{genre.name} that nobody else has</small>
+            </span>
+          </button>
+        )}
+        {genre && rows([...written.filter((song) => song.genre === genre.id), ...SONG_LIBRARY.get(genre.id)!].map(madeSong))}
+        {occasion && rows(collectionTracks(occasion, keepSeconds()).map(trackSong))}
+        {shelf.kind === 'saved' && rows(saved)}
+        {shelf.kind === 'recent' && rows(recent)}
+        {shelf.kind === 'loops' && rows(SOUND_LIBRARY.filter(({ category }) => category === 'music').map(({ id, label }) => ({ ...assetSong(builtInSound(id)), title: label, artist: 'Loop' })))}
+        {occasion && <p className={styles.note}>Free for any video, also for business, as long as you name him. Select the song in your video to copy the credit.</p>}
+        {genre && <p className={styles.note}>Written and played by MotionStudio on this device. No credit is needed.</p>}
+      </section>
+    )
+  }
+
+  return (
+    <section className={styles.search} aria-label="Discover music">
+      <form
+        role="search"
+        className={styles.box}
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (wanted) find(words.trim())
+        }}
+      >
+        <Icons.Search />
+        <input type="search" value={words} maxLength={80} placeholder="Songs, moods and occasions" aria-label="Find a song here" onChange={(event) => setWords(event.target.value)} data-testid="song-query" />
+      </form>
+      {wanted ? (
+        <div>
+          {rows(found.slice(0, 40))}
+          {found.length === 0 && <p className={styles.note}>Nothing here is called “{words.trim()}”.</p>}
+          <button type="button" className={styles.more} onClick={() => find(words.trim())} data-testid="song-query-web">
+            Search the web for “{words.trim()}”
+          </button>
+        </div>
+      ) : (
+        <>
+          {(saved.length > 0 || recent.length > 0) && (
+            <div className={styles.kept}>
+              {saved.length > 0 && (
+                <button type="button" onClick={() => setShelf({ kind: 'saved' })} data-testid="shelf-saved">
+                  <Icons.Heart /> Saved <small>{saved.length}</small>
+                </button>
+              )}
+              {recent.length > 0 && (
+                <button type="button" onClick={() => setShelf({ kind: 'recent' })} data-testid="shelf-recent">
+                  <Icons.Recent /> Used lately <small>{recent.length}</small>
+                </button>
+              )}
+            </div>
+          )}
+          <div>
+            <h3 className={styles.title}>For this video</h3>
+            {rows(offered)}
+          </div>
+          <div>
+            <h3 className={styles.title}>Music by kind</h3>
+            <div className={styles.tiles}>
+              {GENRES.map(({ id, name }) => (
+                <button key={id} type="button" style={coverStyle(name)} onClick={() => setShelf({ kind: 'genre', id })} data-testid={`song-kind-${id}`}>
+                  {name}
+                </button>
+              ))}
+              <button type="button" style={coverStyle('Short loops')} onClick={() => setShelf({ kind: 'loops' })} data-testid="song-loops">
+                Short loops
+              </button>
+            </div>
+          </div>
+          <div>
+            <h3 className={styles.title}>For an occasion</h3>
+            <div className={styles.tiles}>
+              {SONG_COLLECTIONS.map(({ id, label }) => (
+                <button key={id} type="button" style={coverStyle(label)} onClick={() => setShelf({ kind: 'occasion', id })} data-testid={`songs-${id}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
+
+type Results = { status: 'idle' } | { status: 'loading' } | { status: 'error' } | { status: 'ready'; releases: MusicRelease[]; page: number; hasMore: boolean }
+
+/** Openly licensed songs of the Internet Archive. */
+function Search({ adder, initialTerms, discover }: { adder: SongAdder; initialTerms: string; discover: () => void }) {
   const notify = useEditorStore((state) => state.notify)
-  const [terms, setTerms] = useState('')
+  const [terms, setTerms] = useState(initialTerms)
   const [searched, setSearched] = useState('')
   const [newest, setNewest] = useState(false)
   const [nonCommercial, setNonCommercial] = useState(false)
   const [results, setResults] = useState<Results>({ status: 'idle' })
-  const [collection, setCollection] = useState<{ id: string; tracks: MusicTrack[] } | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
-  const [tracks, setTracks] = useState<MusicTrack[] | 'loading' | 'error'>('loading')
-  const [playing, setPlaying] = useState<string | null>(null)
-  const [buffering, setBuffering] = useState(false)
-  const [adding, setAdding] = useState<{ url: string; percent: number } | null>(null)
+  const [tracks, setTracks] = useState<Song[] | 'loading' | 'error'>('loading')
   const searchRequest = useRef<AbortController | null>(null)
   const trackRequest = useRef<AbortController | null>(null)
-  const addRequest = useRef<AbortController | null>(null)
-  const playerRef = useRef<HTMLAudioElement>(null)
-
-  useEffect(() => {
-    const player = playerRef.current
-    return () => {
-      searchRequest.current?.abort()
-      trackRequest.current?.abort()
-      addRequest.current?.abort()
-      if (player?.hasAttribute('src')) {
-        player.pause()
-        player.removeAttribute('src')
-        player.load()
-      }
-    }
-  }, [])
-
-  const cancelDownload = () => {
-    addRequest.current?.abort()
-    addRequest.current = null
-    setAdding(null)
-  }
-
-  const stop = () => {
-    playerRef.current?.pause()
-    setPlaying(null)
-  }
 
   const search = async (query: string, includeNonCommercial: boolean, byDate = newest) => {
-    cancelDownload()
+    adder.cancel()
     setNewest(byDate)
     trackRequest.current?.abort()
-    stop()
     searchRequest.current?.abort()
     const request = (searchRequest.current = new AbortController())
     setSearched(query)
-    setCollection(null)
     setOpenId(null)
     setLoadingMore(false)
     setResults({ status: 'loading' })
@@ -115,18 +255,16 @@ function Archive({ onAdded, discover }: { onAdded: () => void; discover: (terms:
       if (!request.signal.aborted) setResults({ status: 'error' })
     }
   }
-
-  const openCollection = (chosen: SongCollection) => {
-    cancelDownload()
-    stop()
-    searchRequest.current?.abort()
-    trackRequest.current?.abort()
-    setTerms('')
-    setSearched('')
-    setOpenId(null)
-    setResults({ status: 'idle' })
-    setCollection(collection?.id === chosen.id ? null : { id: chosen.id, tracks: collectionTracks(chosen, keepSeconds()) })
-  }
+  // Words brought along from Discover are searched for at once.
+  const first = useRef(search)
+  useEffect(() => {
+    const timer = initialTerms ? setTimeout(() => void first.current(initialTerms, false, false)) : undefined
+    return () => {
+      clearTimeout(timer)
+      searchRequest.current?.abort()
+      trackRequest.current?.abort()
+    }
+  }, [initialTerms])
 
   const showMore = async () => {
     const request = searchRequest.current
@@ -143,109 +281,18 @@ function Archive({ onAdded, discover }: { onAdded: () => void; discover: (terms:
   }
 
   const toggleRelease = async (release: MusicRelease) => {
-    cancelDownload()
-    stop()
     trackRequest.current?.abort()
-    if (openId === release.id) {
-      setOpenId(null)
-      return
-    }
+    if (openId === release.id) return setOpenId(null)
     const request = (trackRequest.current = new AbortController())
     setOpenId(release.id)
     setTracks('loading')
     try {
       const found = await loadTracks(release, keepSeconds(), request.signal)
-      if (!request.signal.aborted) setTracks(found)
+      if (!request.signal.aborted) setTracks(found.map(trackSong))
     } catch {
       if (!request.signal.aborted) setTracks('error')
     }
   }
-
-  const togglePlay = async (track: MusicTrack) => {
-    const player = playerRef.current
-    if (!player) return
-    if (playing === track.url) {
-      stop()
-      return
-    }
-    stopSoundPreview()
-    setPlaying(track.url)
-    setBuffering(true)
-    player.src = track.url
-    try {
-      await player.play()
-    } catch (error) {
-      // Choosing another song interrupts this one; that is not a failure.
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      setPlaying((current) => (current === track.url ? null : current))
-      notify('error', 'This song could not be played.')
-    }
-  }
-
-  const add = async (track: MusicTrack) => {
-    const { credit } = track
-    // Reuse a song that is already in the project instead of storing it twice.
-    const known = useProjectStore.getState().project.audioAssets.find((asset) => asset.credit?.sourceUrl === credit.sourceUrl && asset.credit.title === credit.title)
-    if (known) {
-      stop()
-      if (placeSound(known)) onAdded()
-      return
-    }
-    const request = (addRequest.current = new AbortController())
-    const projectId = useProjectStore.getState().project.id
-    // The connection is better spent on the download.
-    stop()
-    setAdding({ url: track.url, percent: 0 })
-    try {
-      const result = await importAudioFile(await downloadTrack(track, request.signal, (fraction) => {
-        const percent = Math.min(99, Math.floor(fraction * 100))
-        setAdding((current) => (current?.url === track.url && current.percent !== percent ? { url: track.url, percent } : current))
-      }))
-      // The panel may have closed, or another project opened, during the download.
-      if (request.signal.aborted || useProjectStore.getState().project.id !== projectId) return
-      if (!result.ok) notify('error', result.error)
-      else if (placeSound({ ...result.asset, name: credit.title, credit })) onAdded()
-    } catch {
-      if (!request.signal.aborted) notify('error', 'The song could not be downloaded. Check your connection or try another one.')
-    } finally {
-      if (!request.signal.aborted) setAdding(null)
-    }
-  }
-
-  const trackRow = (track: MusicTrack) => (
-    <div key={track.url} className={styles.track} data-playing={playing === track.url || undefined}>
-      <IconButton
-        size="sm"
-        label={playing === track.url ? `Stop ${track.title}` : `Listen to ${track.title}`}
-        icon={playing === track.url ? <Icons.Stop /> : <Icons.Play />}
-        onClick={() => void togglePlay(track)}
-        data-testid="music-play"
-      />
-      <span>
-        {track.title}
-        <small>
-          {track.seconds ? clock(track.seconds) : ''}
-          {playing === track.url && buffering ? ' · loading…' : track.addedSeconds ? ` · adds the first ${clock(track.addedSeconds)}` : ''}
-        </small>
-      </span>
-      {adding?.url === track.url ? (
-        <button
-          type="button"
-          className={styles.cancel}
-          aria-label={`Cancel adding ${track.title}`}
-          title="Cancel"
-          onClick={cancelDownload}
-          data-testid="music-cancel"
-        >
-          {adding.percent}% <Icons.Close />
-        </button>
-      ) : (
-        <button type="button" className={styles.add} disabled={adding !== null} aria-label={`Add ${track.title}`} onClick={() => void add(track)} data-testid="music-add">
-          Add
-        </button>
-      )}
-    </div>
-  )
 
   return (
     <section className={styles.search} aria-label="Find songs">
@@ -254,7 +301,7 @@ function Archive({ onAdded, discover }: { onAdded: () => void; discover: (terms:
         className={styles.box}
         onSubmit={(event) => {
           event.preventDefault()
-          void search(terms, nonCommercial)
+          if (terms.trim()) void search(terms, nonCommercial)
         }}
       >
         <Icons.Search />
@@ -264,19 +311,25 @@ function Archive({ onAdded, discover }: { onAdded: () => void; discover: (terms:
         </button>
       </form>
       <div className={styles.chips}>
-        <button type="button" aria-pressed={results.status !== 'idle' && !newest} onClick={() => void search(terms, nonCommercial, false)}>Popular</button>
-        <button type="button" aria-pressed={results.status !== 'idle' && newest} onClick={() => void search(terms, nonCommercial, true)}>Newest</button>
-        {results.status !== 'idle' && <button type="button" onClick={() => {
-          cancelDownload()
-          searchRequest.current?.abort()
-          trackRequest.current?.abort()
-          stop()
-          setOpenId(null)
-          setTerms('')
-          setSearched('')
-          setResults({ status: 'idle' })
-          setNewest(false)
-        }}>Reset</button>}
+        <button type="button" aria-pressed={results.status !== 'idle' && !newest} onClick={() => void search(terms, nonCommercial, false)}>
+          Popular
+        </button>
+        <button type="button" aria-pressed={results.status !== 'idle' && newest} onClick={() => void search(terms, nonCommercial, true)}>
+          Newest
+        </button>
+        {STYLES.map((style) => (
+          <button
+            key={style}
+            type="button"
+            aria-pressed={searched === style}
+            onClick={() => {
+              setTerms(style)
+              void search(style, nonCommercial)
+            }}
+          >
+            {style}
+          </button>
+        ))}
       </div>
       <label className={styles.option}>
         <input
@@ -292,10 +345,19 @@ function Archive({ onAdded, discover }: { onAdded: () => void; discover: (terms:
       </label>
 
       <div aria-live="polite">
-        {results.status === 'idle' && !collection && <p className={styles.note}>Browse Internet Archive releases. Check each licence before publishing. For chart hits, try Worldwide.</p>}
+        {results.status === 'idle' && <p className={styles.note}>Songs from around the world that their makers share with an open licence. The label beside each shows what it asks for.</p>}
         {results.status === 'loading' && <p className={styles.note}>Searching…</p>}
         {results.status === 'error' && <p className={styles.note}>The music archive didn’t answer. Check your connection and search again.</p>}
-        {results.status === 'ready' && results.releases.length === 0 && <p className={styles.note}>{searched ? `Nothing found for “${searched}”.` : 'No matching releases on this page.'} {searched && <button type="button" className={styles.link} onClick={() => discover(searched)}>Search Worldwide</button>}</p>}
+        {results.status === 'ready' && results.releases.length === 0 && (
+          <p className={styles.note}>
+            {searched ? `Nothing found for “${searched}”.` : 'No matching releases on this page.'}{' '}
+            {searched && (
+              <button type="button" className={styles.link} onClick={discover}>
+                Look in the charts
+              </button>
+            )}
+          </p>
+        )}
       </div>
 
       {results.status === 'ready' && results.releases.length > 0 && (
@@ -305,7 +367,10 @@ function Archive({ onAdded, discover }: { onAdded: () => void; discover: (terms:
               <button type="button" className={styles.release} aria-expanded={openId === release.id} onClick={() => void toggleRelease(release)} data-testid="music-release">
                 <span>
                   <strong>{release.title}</strong>
-                  <small>{release.artist}{release.date && ` · ${release.date}`}</small>
+                  <small>
+                    {release.artist}
+                    {release.date && ` · ${release.date}`}
+                  </small>
                 </span>
                 <em data-limited={release.nonCommercial || undefined} title={release.nonCommercial ? 'Non-commercial videos only, with credit' : release.license === 'CC0' ? 'Any video, no credit needed' : 'Any video, with credit'}>
                   {release.license}
@@ -317,8 +382,7 @@ function Archive({ onAdded, discover }: { onAdded: () => void; discover: (terms:
                   {tracks === 'loading' && <p className={styles.note}>Loading songs…</p>}
                   {tracks === 'error' && <p className={styles.note}>These songs could not be loaded.</p>}
                   {Array.isArray(tracks) && tracks.length === 0 && <p className={styles.note}>No MP3 songs here.</p>}
-                  {Array.isArray(tracks) &&
-                    tracks.map(trackRow)}
+                  {Array.isArray(tracks) && tracks.map((song) => <SongRow key={song.key} song={song} adder={adder} />)}
                 </div>
               )}
             </li>
@@ -330,37 +394,101 @@ function Archive({ onAdded, discover }: { onAdded: () => void; discover: (terms:
           {loadingMore ? 'Loading…' : 'Show more'}
         </button>
       )}
-      <h3 className={styles.label}>Songs for an occasion</h3>
-      <div className={styles.chips}>
-        {SONG_COLLECTIONS.map((each) => (
-          <button key={each.id} type="button" aria-pressed={collection?.id === each.id} onClick={() => openCollection(each)} data-testid={`songs-${each.id}`}>
-            {each.label}
-          </button>
-        ))}
+    </section>
+  )
+}
+
+/** Songs brought in from this device, the sound of a video, and a voice. */
+function MyMusic({ adder, onAdded, files, addFiles }: { adder: SongAdder; onAdded: () => void; files: readonly Song[]; addFiles: (songs: Song[]) => void }) {
+  const notify = useEditorStore((state) => state.notify)
+  const assets = useProjectStore((state) => state.project.audioAssets)
+  const [busy, setBusy] = useState<string | null>(null)
+  const songInput = useRef<HTMLInputElement>(null)
+  const videoInput = useRef<HTMLInputElement>(null)
+  const read = async (chosen: File[]) => {
+    const project = useProjectStore.getState().project.id
+    const gone = () => !songInput.current || useProjectStore.getState().project.id !== project
+    // One song goes straight onto the video; several wait in the list to be listened to.
+    if (chosen.length > 1) {
+      addFiles(chosen.map((source): Song => ({ kind: 'file', key: `file-${createId()}`, title: source.name.replace(/\.[^.]+$/, ''), artist: 'On this device', seconds: null, source })))
+      return
+    }
+    setBusy('Reading the song…')
+    try {
+      const result = await importAudioFile(chosen[0])
+      if (gone()) return
+      if (!result.ok) notify('error', result.error)
+      else if (placeSong(result.asset)) onAdded()
+    } catch {
+      notify('error', 'Could not read this sound. Try a different file.')
+    } finally {
+      setBusy(null)
+    }
+  }
+  const readVideo = async (file: File) => {
+    const project = useProjectStore.getState().project.id
+    setBusy('Taking the sound out of the video…')
+    const result = await soundOfVideo(file, file.name.replace(/\.[^.]+$/, ''))
+    setBusy(null)
+    if (!videoInput.current || useProjectStore.getState().project.id !== project) return
+    if (!result.ok) notify('error', result.error)
+    else if (placeSong(result.asset)) onAdded()
+  }
+
+  return (
+    <section className={styles.search} aria-label="My music">
+      <div className={styles.ways}>
+        <button type="button" disabled={busy !== null} onClick={() => songInput.current?.click()} data-testid="import-sound">
+          <Icons.Upload />
+          <b>Add a song</b>
+          <small>MP3, WAV, M4A or FLAC</small>
+        </button>
+        <button type="button" disabled={busy !== null} onClick={() => videoInput.current?.click()} data-testid="extract-sound">
+          <Icons.Video />
+          <b>Sound of a video</b>
+          <small>Takes out the sound only</small>
+        </button>
       </div>
-      {collection && (
-        <div className={styles.collection} data-testid="song-collection">
-          {collection.tracks.map(trackRow)}
-          <p className={styles.note}>By {COLLECTION_ARTIST}. Free for any video, also for business, as long as you credit him. Select the song in your video to copy the credit.</p>
+      {busy && (
+        <p className={styles.note} role="status">
+          {busy}
+        </p>
+      )}
+      <input
+        ref={songInput}
+        type="file"
+        multiple
+        hidden
+        accept={AUDIO_ACCEPT_ATTRIBUTE}
+        data-testid="sound-input"
+        onChange={(event) => {
+          const chosen = [...(event.target.files ?? [])]
+          event.target.value = ''
+          if (chosen.length > 0 && busy === null) void read(chosen)
+        }}
+      />
+      <input
+        ref={videoInput}
+        type="file"
+        hidden
+        accept="video/*,.mp4,.mov,.webm,.mkv"
+        data-testid="extract-input"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file && busy === null) void readVideo(file)
+        }}
+      />
+      <VoiceRecorder onAdded={onAdded} />
+      {(files.length > 0 || assets.length > 0) && (
+        <div data-testid="my-songs">
+          <h3 className={styles.title}>Here and in this project</h3>
+          {[...files, ...assets.map(assetSong)].map((song) => (
+            <SongRow key={song.key} song={song} adder={adder} />
+          ))}
         </div>
       )}
-      <h3 className={styles.label}>Search by style</h3>
-      <div className={styles.chips}>
-        {STYLES.map((style) => (
-          <button
-            key={style}
-            type="button"
-            aria-pressed={searched === style}
-            onClick={() => {
-              setTerms(style)
-              void search(style, nonCommercial)
-            }}
-          >
-            {style}
-          </button>
-        ))}
-      </div>
-      <audio ref={playerRef} preload="none" onPlaying={() => setBuffering(false)} onWaiting={() => setBuffering(true)} onEnded={() => setPlaying(null)} />
+      <p className={styles.note}>Only use music you have permission to use. Your files stay on this device until you share or sync the project.</p>
     </section>
   )
 }

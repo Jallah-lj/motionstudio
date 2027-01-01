@@ -58,7 +58,7 @@ export function replacePicture<T extends ImageLayer | VideoLayer>(layer: T, asse
 const SLOWEST = 0.5
 
 /** What belongs to the clip that was there, not to its frame. */
-const ABOUT_THE_CLIP = new Set(['type', 'startFrame', 'speed', 'smooth', 'from', 'reversed', 'still', 'ramp', 'enhance'])
+const ABOUT_THE_CLIP = new Set(['type', 'startFrame', 'speed', 'smooth', 'from', 'reversed', 'still', 'ramp', 'enhance', 'steer'])
 
 /** Shows a photo or a video where a photo or a video was. A video starts when the frame appears. */
 export function replaceMedia(layer: ImageLayer | VideoLayer, asset: ImageAsset | VideoAsset, scene: { durationFrames: number; fps: number }): ImageLayer | VideoLayer {

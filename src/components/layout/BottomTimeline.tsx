@@ -639,6 +639,16 @@ export function BottomTimeline({ expanded: maximized, onExpand }: { expanded: bo
             {!graph && scene.audio.map((clip) => (
               <AudioRow key={clip.id} clip={clip} fps={fps} durationFrames={duration} onScrubStart={handleScrubStart} onScrubMove={handleScrubMove} />
             ))}
+            {!graph && layers.length > 0 && scene.audio.length === 0 && (
+              <div className={styles.rowContents}>
+                <div className={styles.rowLabelEmpty}>Music</div>
+                <div className={styles.track} style={{ width: trackWidth }} onPointerDown={handleScrubStart} onPointerMove={handleScrubMove}>
+                  <button type="button" className={styles.addMusic} onPointerDown={(event) => event.stopPropagation()} onClick={() => useEditorStore.getState().openLibrary('music')} data-testid="timeline-add-music">
+                    <Icons.Music /> Add music
+                  </button>
+                </div>
+              </div>
+            )}
             {!graph && layers.length === 0 && scene.audio.length === 0 && (
               <div className={styles.rowContents}>
                 <div className={styles.rowLabelEmpty}>No layers</div>

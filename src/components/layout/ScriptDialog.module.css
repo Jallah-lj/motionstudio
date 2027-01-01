@@ -1,0 +1,116 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 24px;
+  margin-bottom: 18px;
+}
+
+.script {
+  width: 100%;
+  height: min(380px, 46vh);
+  padding: 14px;
+  resize: vertical;
+  background: var(--color-input);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.count,
+.note {
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.fields {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+}
+
+.check input {
+  flex: none;
+  accent-color: var(--color-accent);
+}
+
+.pictures {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px dashed var(--color-border);
+  border-radius: 10px;
+  color: var(--color-text);
+  font-size: 14px;
+  text-align: left;
+}
+
+.pictures:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.pictures svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--color-accent-text);
+}
+
+.pictures small {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+}
+
+.note {
+  margin: 0;
+}
+
+.busy {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-right: auto;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.busy progress {
+  width: 120px;
+  height: 6px;
+  accent-color: var(--color-accent);
+}
+
+@media (max-width: 700px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .script {
+    height: 190px;
+    font-size: 16px;
+  }
+}
+
+/* On low screens the window scrolls; its buttons and the progress stay in sight. */
+.bar {
+  position: sticky;
+  bottom: -24px;
+  z-index: 1;
+  margin: 0 -24px -24px;
+  padding: 14px 24px 24px;
+  background: var(--color-panel);
+}

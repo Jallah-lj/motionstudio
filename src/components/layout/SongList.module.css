@@ -1,0 +1,292 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 4px 5px 5px;
+  border-radius: 12px;
+}
+
+.row:hover {
+  background: var(--color-hover);
+}
+
+.row[data-chosen] {
+  background: var(--color-accent-soft);
+}
+
+.listen {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.cover {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
+  background: linear-gradient(var(--turn), hsl(var(--hue) 46% 52%), hsl(calc(var(--hue) + 46) 52% 26%));
+  border-radius: 9px;
+  color: #ffffff;
+}
+
+.cover svg {
+  width: 18px;
+  height: 18px;
+  opacity: 0.92;
+}
+
+.cover[data-status='loading'] svg {
+  animation: wait 900ms ease-in-out infinite alternate;
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+.words b,
+.words small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.words b {
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.35;
+}
+
+.words small {
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.row[data-chosen] .words b {
+  color: var(--color-accent-text);
+}
+
+.heart,
+.plus {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.heart:hover {
+  color: var(--color-text);
+}
+
+.heart[aria-pressed='true'] {
+  color: var(--color-accent-text);
+}
+
+.plus {
+  background: var(--color-input);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  color: var(--color-accent-text);
+}
+
+.plus:hover:not(:disabled) {
+  background: var(--color-accent);
+  box-shadow: none;
+  color: var(--color-on-gold);
+}
+
+.plus:disabled {
+  opacity: 0.45;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 18px;
+}
+
+.bars i {
+  width: 4px;
+  height: 100%;
+  background: #ffffff;
+  border-radius: 1px;
+  transform-origin: bottom;
+  animation: beat 620ms ease-in-out infinite alternate;
+}
+
+.bars i:nth-child(2) {
+  animation-duration: 430ms;
+}
+
+.bars i:nth-child(3) {
+  animation-duration: 760ms;
+}
+
+@keyframes beat {
+  from {
+    transform: scaleY(0.25);
+  }
+}
+
+@keyframes wait {
+  from {
+    opacity: 0.3;
+  }
+}
+
+.spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: turn 800ms linear infinite;
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* Stays at the foot of the list, wherever it is scrolled to. */
+.player {
+  position: sticky;
+  z-index: 3;
+  bottom: -14px;
+  margin: 4px -14px -14px;
+  padding: 12px 14px 12px;
+  background: var(--color-panel-raised);
+  border-top: 1px solid var(--color-border);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  background: var(--color-text);
+  border-radius: 50%;
+  color: var(--color-panel);
+}
+
+.use {
+  flex: none;
+  min-width: 72px;
+  height: 38px;
+  padding: 0 18px;
+  background: var(--gradient-gold);
+  border-radius: 10px;
+  box-shadow: var(--shadow-gold);
+  color: var(--color-on-gold);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.use:hover:not(:disabled) {
+  background: var(--gradient-gold-hover);
+}
+
+.use:disabled {
+  opacity: 0.6;
+}
+
+.line {
+  position: relative;
+  height: 44px;
+  margin-top: 10px;
+  border-radius: 8px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.line svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: var(--color-text-faint);
+}
+
+.plain {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 4px;
+  margin-top: -2px;
+  background: var(--color-hover-strong);
+  border-radius: 2px;
+}
+
+/* The part that will be heard in the video. */
+.part {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--color-accent-soft);
+  border: 2px solid var(--color-accent);
+  border-right-width: 1px;
+  border-left-width: 5px;
+  border-radius: 7px;
+  pointer-events: none;
+}
+
+.now {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-playhead);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.hint {
+  margin: 7px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse) {
+  .heart,
+  .plus {
+    width: 42px;
+    height: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bars i,
+  .cover[data-status='loading'] svg {
+    animation: none;
+  }
+
+  .bars i:nth-child(2) {
+    height: 60%;
+  }
+}

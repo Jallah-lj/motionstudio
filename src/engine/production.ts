@@ -61,7 +61,7 @@ function openingTitle(kind: ProductionKind, text: string, by: string, { width, h
 }
 
 /** Slow moves that suit how near the camera is. */
-function camera(layer: Layer, size: ShotSize, index: number, width: number, from: number, to: number): Layer {
+export function camera(layer: Layer, size: ShotSize, index: number, width: number, from: number, to: number): Layer {
   const reach = width * 0.03 * (index % 2 ? 1 : -1)
   if (size === 'aerial') return animate(layer, { scale: [[from, 1.14, 'linear'], [to, 1.02]] })
   if (size === 'move') return animate(layer, { scale: [[from, 1.1], [to, 1.1]], x: [[from, -reach, 'linear'], [to, reach]] })

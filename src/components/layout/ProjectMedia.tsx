@@ -89,6 +89,7 @@ export function ProjectMedia({ onAdded }: { onAdded: () => void }) {
         event.target.value = ''
       }} />
       <button className={styles.import} type="button" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Importing…' : 'Import to project'}</button>
+      <button className={styles.import} type="button" onClick={() => useEditorStore.getState().setProjectDialog('record')} data-testid="open-recorder">Record camera or screen</button>
       <p>{items.length ? 'Pinned files stay when clips are removed.' : phone ? 'Files you import go into your video and stay here to use again.' : 'Import photos, videos and sounds to reuse in this project.'}</p>
       {items.length > 0 && <input type="search" placeholder="Search project media" aria-label="Search project media" value={query} onChange={(event) => setQuery(event.target.value)} />}
       {items.length > 0 && !results.length && <p>No matching files.</p>}

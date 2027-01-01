@@ -1,4 +1,5 @@
 import { retimeSpots, sanitizeRetouch } from './retouch'
+import { retimeSteer } from './steer'
 import { cleanEffects } from './pro-effects'
 import { clamp } from '../utils/math'
 import { dissolveSingletons } from './group-operations'
@@ -88,6 +89,7 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
     if (patch.adjust !== undefined) next.adjust = patch.adjust && sanitizeAdjust(patch.adjust)
     if (patch.crop !== undefined) next.crop = patch.crop && sanitizeCrop(patch.crop)
     if (patch.blend !== undefined) next.blend = patch.blend && sanitizeBlend(patch.blend)
+    if ('steer' in patch) next.steer = patch.steer
     if ('retouch' in patch) next.retouch = sanitizeRetouch(patch.retouch)
     if (patch.key !== undefined) next.key = patch.key && sanitizeKey(patch.key)
   } else if (patch.gradient !== undefined) next.gradient = patch.gradient && sanitizeGradient(patch.gradient)
@@ -153,6 +155,7 @@ export function applyLayerPatch<T extends Layer>(layer: T, patch: LayerPatch): T
       // The first picture stays, and the clip gets longer or shorter so the same part of the video is shown.
       next.speed = speed
       next.startFrame = layer.inFrame - (layer.inFrame - layer.startFrame) * change
+      if (layer.steer) next.steer = retimeSteer(layer.steer, change)
       if (layer.retouch) next.retouch = retimeSpots(layer.retouch, change)
       if (layer.ramp) next.ramp = { ...layer.ramp, frames: layer.ramp.frames * change }
       if (layer.outFrame !== null) next.outFrame = Math.round(clamp(layer.inFrame + (layer.outFrame - layer.inFrame) * change, layer.inFrame + 1, LIMITS.maxDurationFrames))

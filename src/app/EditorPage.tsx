@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { AutoEditAgain } from '../components/layout/AutoEditAgain'
 import { AutoEditDialog } from '../components/layout/AutoEditDialog'
 import { ProductionDialog } from '../components/layout/ProductionDialog'
+import { RecordDialog } from '../components/layout/RecordDialog'
+import { ScriptDialog } from '../components/layout/ScriptDialog'
 import { PasteLookDialog } from '../components/layout/PasteLookDialog'
 import { SettingsDialog } from '../components/layout/SettingsDialog'
 import { ReportDialog } from '../components/layout/ReportDialog'
@@ -107,6 +109,8 @@ function ProjectDialog() {
   const close = () => setDialog(null)
   if (dialog === 'auto-edit') return <AutoEditDialog onClose={close} />
   if (dialog === 'production') return <ProductionDialog onClose={close} />
+  if (dialog === 'script') return <ScriptDialog onClose={close} />
+  if (dialog === 'record') return <RecordDialog onClose={close} />
   if (dialog === 'settings') return <SettingsDialog onClose={close} />
   if (dialog === 'report') return <ReportDialog onClose={close} />
   if (dialog === 'install') return <InstallDialog onClose={close} />

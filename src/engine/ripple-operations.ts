@@ -6,7 +6,8 @@ import { layerBounds } from './geometry'
 import { cloneLayerWithNewIds, normalizeZIndices, removeLayers } from './layer-operations'
 import { closeBrokenJoins, joinOf, layerEnd } from './layer-transitions'
 import { LIMITS } from './types'
-import type { Layer, Project, Scene, VideoLayer } from './types'
+import { splitClip } from './audio-operations'
+import type { AudioClip, CaptionCue, Layer, Project, Scene, VideoLayer } from './types'
 import { shiftLayerInTime } from './video-operations'
 
 /**
@@ -55,7 +56,7 @@ function withLength(scene: Scene, durationFrames: number): Scene {
   return length === scene.durationFrames ? scene : { ...scene, durationFrames: length }
 }
 
-interface Range {
+export interface Range {
   from: number
   to: number
 }
@@ -249,6 +250,61 @@ export function cutOut(scene: Scene, id: string, stretches: readonly Range[], st
     const layers = [...next.layers].sort((a, b) => a.zIndex - b.zIndex).flatMap((candidate) => (candidate.id === id ? pieces : [candidate]))
     if (layers.length > LIMITS.layersPerScene) return next
     next = rippleDelete({ ...next, layers: layers.map((candidate, zIndex) => ({ ...candidate, zIndex })) }, [thrown.id], stage)
+  }
+  return next
+}
+
+/** What of a caption is left when stretches of time are gone. Cues keep their words' moments. */
+function captionsWithout(cues: readonly CaptionCue[], from: number, to: number): CaptionCue[] {
+  const gone = to - from
+  const at = (frame: number) => (frame <= from ? frame : frame >= to ? frame - gone : from)
+  return cues.flatMap((cue) => {
+    if (cue.end <= from) return [cue]
+    if (cue.start >= to) return [{ ...cue, start: cue.start - gone, end: cue.end - gone, ...(cue.words ? { words: cue.words.map((word) => word - gone) } : {}) }]
+    const tokens = cue.text.split(/\s+/)
+    if (!cue.words || cue.words.length !== tokens.length) return at(cue.end) > at(cue.start) ? [{ ...cue, start: at(cue.start), end: at(cue.end), ...(cue.words ? { words: cue.words.map(at) } : {}) }] : []
+    const kept = tokens.flatMap((token, index) => (cue.words![index] >= from && cue.words![index] < to ? [] : [{ token, word: at(cue.words![index]) }]))
+    const [start, end] = [Math.max(at(cue.start), 0), at(cue.end)]
+    return kept.length > 0 && end > start ? [{ ...cue, start, end, text: kept.map(({ token }) => token).join(' '), words: kept.map(({ word }) => word) }] : []
+  })
+}
+
+/**
+ * Takes stretches of time out of the whole scene: whoever speaks is cut, with
+ * picture, voice and captions alike, and everything after it moves up. Music
+ * and anything else that lies underneath goes on.
+ */
+export function cutTime(scene: Scene, stretches: readonly Range[], stage: Stage, isVoice: (clip: AudioClip) => boolean): Scene {
+  let next = scene
+  for (const range of merge(stretches).reverse()) {
+    const [from, to] = [Math.max(0, Math.round(range.from)), Math.min(next.durationFrames, Math.round(range.to))]
+    const gone = to - from
+    if (gone < 1 || gone >= next.durationFrames) continue
+    const layers = [...next.layers].sort((a, b) => a.zIndex - b.zIndex).flatMap((layer): Layer[] => {
+      const end = layerEnd(layer, next.durationFrames)
+      if (layer.type === 'text' && layer.captions) return [{ ...layer, captions: captionsWithout(layer.captions, from, to), outFrame: layer.outFrame === null ? null : layer.outFrame >= to ? layer.outFrame - gone : Math.min(layer.outFrame, from) }]
+      if (end <= from) return [layer]
+      if (layer.inFrame >= to) return [layer]
+      if (layer.type !== 'video') {
+        // A title or a picture over it only gets shorter.
+        if (layer.inFrame >= from && end <= to) return []
+        return layer.inFrame >= from ? [{ ...layer, inFrame: to }] : [layer.outFrame === null ? layer : { ...layer, outFrame: layer.outFrame >= to ? layer.outFrame - gone : from }]
+      }
+      const before = layer.inFrame < from ? cutLayer(layer, from)[0] : null
+      const after = end > to ? (layer.inFrame < to ? cutLayer(layer, to)[1] : layer) : null
+      return [...(before ? [before] : []), ...(after ? [before ? after : { ...after, id: layer.id }] : [])]
+    })
+    const audio = next.audio.flatMap((clip): AudioClip[] => {
+      const end = clip.startFrame + clip.duration * stage.fps
+      if (end <= from || clip.startFrame >= to || !isVoice(clip)) return [clip]
+      const first = clip.startFrame < from ? (splitClip(clip, from, stage.fps)?.[0] ?? null) : null
+      const last = end > to ? (clip.startFrame < to ? (splitClip(clip, to, stage.fps)?.[1] ?? null) : clip) : null
+      return [...(first ? [first] : []), ...(last ? [first ? last : { ...last, id: clip.id }] : [])]
+    })
+    if (layers.length > LIMITS.layersPerScene || audio.length > LIMITS.audioClipsPerScene) return next
+    const captions = new Set(layers.filter((layer) => layer.type === 'text' && layer.captions).map(({ id }) => id))
+    next = shiftFrom({ ...next, layers: layers.map((layer, zIndex) => ({ ...layer, zIndex })), audio }, to, -gone, captions)
+    next = { ...next, durationFrames: Math.max(1, next.durationFrames - gone) }
   }
   return next
 }

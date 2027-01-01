@@ -424,3 +424,202 @@
   color: var(--color-text-muted);
   font-size: 12px;
 }
+
+/* ---- The music tab ---- */
+.music {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+  min-height: 100%;
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tabs button {
+  flex: 1 0 auto;
+  height: 38px;
+  padding: 0 6px;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-muted);
+  font-size: 13.5px;
+  font-weight: 550;
+}
+
+.tabs button:hover {
+  color: var(--color-text);
+}
+
+.tabs button[aria-selected='true'] {
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.changing {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0;
+  padding: 11px 12px;
+  background: var(--color-accent-soft-solid);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.changing svg {
+  flex: none;
+  color: var(--color-accent-text);
+}
+
+.changing span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.changing button {
+  flex: none;
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.title {
+  margin: 8px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tiles button {
+  display: flex;
+  align-items: flex-end;
+  height: 66px;
+  padding: 9px 10px;
+  background: linear-gradient(var(--turn), hsl(var(--hue) 40% 42%), hsl(calc(var(--hue) + 46) 46% 20%));
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.tiles button:hover {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.kept {
+  display: flex;
+  gap: 8px;
+}
+
+.kept button {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  background: var(--color-input);
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 550;
+}
+
+.kept button:hover {
+  background: var(--color-hover);
+}
+
+.kept small {
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+}
+
+.kept svg {
+  color: var(--color-accent-text);
+}
+
+.shelfHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.shelfHead button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: var(--color-input);
+  border-radius: 10px;
+}
+
+.shelfHead button:hover {
+  background: var(--color-hover);
+}
+
+.shelfHead h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.shelfHead small {
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+}
+
+.write {
+  margin-bottom: 8px;
+}
+
+.ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ways button {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 13px;
+  background: var(--color-input);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  text-align: left;
+}
+
+.ways button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.ways svg {
+  width: 20px;
+  height: 20px;
+  margin-bottom: 7px;
+  color: var(--color-accent-text);
+}
+
+.ways b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.ways small {
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}

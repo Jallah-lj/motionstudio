@@ -6,7 +6,7 @@ import { createId } from '../utils/id'
 
 export type ToolId = 'select' | 'rectangle' | 'circle' | 'text'
 
-export type LibraryTab = 'media' | 'music' | 'effects' | 'text' | 'titles' | 'graphics' | 'shots' | 'finish' | 'captions' | 'shapes' | 'pro-effects' | 'decor' | 'transitions' | 'stickers' | 'brand'
+export type LibraryTab = 'media' | 'music' | 'effects' | 'voice' | 'text' | 'titles' | 'graphics' | 'shots' | 'finish' | 'captions' | 'shapes' | 'pro-effects' | 'decor' | 'transitions' | 'stickers' | 'brand'
 
 export type NotificationKind = 'info' | 'success' | 'error'
 export interface EditorNotification {
@@ -37,7 +37,7 @@ export interface EditorStoreState {
   /** Start screen with templates and recent projects. */
   welcomeOpen: boolean
   /** A tool that works on or makes a whole project. */
-  projectDialog: 'auto-edit' | 'production' | 'resize' | 'install' | 'settings' | 'report' | null
+  projectDialog: 'auto-edit' | 'production' | 'script' | 'record' | 'resize' | 'install' | 'settings' | 'report' | null
   /** Sounds, text styles, stickers and transitions to add. */
   libraryOpen: boolean
   libraryTab: LibraryTab
@@ -64,6 +64,9 @@ export interface EditorStoreState {
   setLibraryOpen: (open: boolean) => void
   /** Opens the library, or changes its section when it is open. */
   openLibrary: (tab: LibraryTab) => void
+  /** The sound on the timeline that the next chosen song takes the place of. */
+  changingSoundId: string | null
+  changeSound: (id: string | null) => void
   requestTextFocus: () => void
   setTextSheetOpen: (open: boolean) => void
   setTimelineScale: (scale: number) => void
@@ -86,12 +89,13 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   toggleMotion: () => set(state => ({
     motionOpen: !state.motionOpen, motionPreview: null, activeTool: 'select',
     isPlaying: false, isPreviewing: false, playPart: null,
-    libraryOpen: false,
+    libraryOpen: false, changingSoundId: null,
   })),
   rightPanelOpen: typeof window === 'undefined' || window.innerWidth > 900,
   welcomeOpen: false,
   projectDialog: null,
   libraryOpen: false,
+  changingSoundId: null,
   libraryTab: 'media',
   notifications: [],
   textFocusRequest: 0,
@@ -114,8 +118,9 @@ export const useEditorStore = create<EditorStoreState>()((set) => ({
   toggleRightPanel: () => set((state) => ({ rightPanelOpen: state.motionOpen || !state.rightPanelOpen, motionOpen: false, motionPreview: null })),
   setWelcomeOpen: (welcomeOpen) => set({ welcomeOpen }),
   setProjectDialog: (projectDialog) => set({ projectDialog }),
-  setLibraryOpen: (libraryOpen) => set({ libraryOpen, ...(libraryOpen ? { motionOpen: false, motionPreview: null } : {}) }),
-  openLibrary: (libraryTab) => set({ libraryOpen: true, libraryTab, motionOpen: false, motionPreview: null }),
+  changeSound: (changingSoundId) => set({ changingSoundId, ...(changingSoundId ? { libraryOpen: true, libraryTab: 'music' as const, motionOpen: false, motionPreview: null } : {}) }),
+  setLibraryOpen: (libraryOpen) => set({ libraryOpen, ...(libraryOpen ? {} : { changingSoundId: null }), ...(libraryOpen ? { motionOpen: false, motionPreview: null } : {}) }),
+  openLibrary: (libraryTab) => set({ libraryOpen: true, libraryTab, changingSoundId: null, motionOpen: false, motionPreview: null }),
   setTimelineScale: (timelineScale) => set({ timelineScale }),
   requestTextFocus: () => {
     useSectionStore.getState().setPart('text', 'text')

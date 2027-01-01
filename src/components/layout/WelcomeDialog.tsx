@@ -249,6 +249,22 @@ function Welcome() {
               <small>Shot plan, titles, colour, music and credits for 19 kinds of video</small>
             </span>
           </button>
+          <div className={styles.ways}>
+            <button type="button" className={styles.produce} disabled={busy} onClick={() => setProjectDialog('script')} data-testid="welcome-script">
+              <Icons.TextStyles />
+              <span>
+                <b>Script to video</b>
+                <small>A voice reads it, captions follow</small>
+              </span>
+            </button>
+            <button type="button" className={styles.produce} disabled={busy} onClick={() => setProjectDialog('record')} data-testid="welcome-record">
+              <Icons.Video />
+              <span>
+                <b>Record</b>
+                <small>Camera or screen, with your text</small>
+              </span>
+            </button>
+          </div>
           <div className={styles.blanks} role="group" aria-label="Blank canvas">
             <span>Blank canvas</span>
             {[...BLANK_SIZES].reverse().map((size) => (
